@@ -57,11 +57,15 @@ const NUMBER_FIELDS: {
   { key: 'tempCooldownHours', label: '临时地址冷却（小时）' },
   { key: 'permanentCooldownDays', label: '长期地址冷却（天）' },
   { key: 'trashRetentionDays', label: '回收站保留（天）' },
-  { key: 'orphanRetentionDays', label: '孤儿邮件保留（天）' },
+  {
+    key: 'orphanRetentionDays',
+    label: '无法投递邮件保留（天）',
+    hint: '收件地址不存在或已失效时，来信记录的保留天数，用于异常排查',
+  },
   {
     key: 'deletedMailboxRetentionDays',
     label: '已删除邮箱保留（天）',
-    hint: '超期后清空邮件并删除邮箱墓碑，实际清理还会等待地址冷却期结束',
+    hint: '保留期满后将彻底清除邮件及删除记录；地址冷却期未结束前仍不可被他人重新注册',
   },
 ]
 
@@ -73,14 +77,18 @@ const BOOLEAN_FIELDS: {
   {
     key: 'registrationEnabled',
     label: '开放注册',
-    hint: '关闭后新账号无法创建',
+    hint: '关闭后将暂停新用户自助注册',
   },
   {
     key: 'captchaEnabled',
-    label: '人机校验',
-    hint: '注册、密码登录、找回密码、重发验证邮件前，浏览器需完成约 1 秒的计算（工作量证明，不依赖第三方）',
+    label: '内置防刷校验',
+    hint: '在注册、密码登录、找回密码及重发验证邮件时自动启用防刷验证，无需第三方验证码服务',
   },
-  { key: 'allowTempSend', label: '允许临时邮箱发信', hint: '默认只收不发' },
+  {
+    key: 'allowTempSend',
+    label: '允许临时邮箱发信',
+    hint: '开启后允许用户使用临时邮箱对外发信（默认仅支持接收邮件）',
+  },
   { key: 'allowUserDomainChoice', label: '允许用户选择域名' },
 ]
 
@@ -246,7 +254,7 @@ function AdminSite() {
 
       <PageSection
         title="配额与有效期"
-        description="修改后对新创建生效，已存在的邮箱不追溯"
+        description="调整后仅对后续新创建的邮箱或新周期生效，不影响已存在的邮箱"
       >
         <div className="grid gap-4 md:grid-cols-3">
           {NUMBER_FIELDS.map((field) => (
@@ -263,13 +271,16 @@ function AdminSite() {
             label="站点时区"
             value={form.timezone}
             onChange={(value) => set('timezone', value)}
-            hint="IANA 时区，如 Asia/Shanghai；用于每日配额重置"
+            hint="标准时区标识（如 Asia/Shanghai），用于确定每日发件额度的零点重置时间"
             inputDir="ltr"
           />
         </div>
       </PageSection>
 
-      <PageSection title="开关" description="影响用户可执行的操作">
+      <PageSection
+        title="功能权限开关"
+        description="控制站点的注册开放状态、安全校验与邮箱使用权限"
+      >
         <div className="flex flex-col divide-y divide-separator-border">
           {BOOLEAN_FIELDS.map((field) => (
             <div

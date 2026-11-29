@@ -102,7 +102,7 @@ function ForgotPasswordPage() {
               暂不支持找回密码
             </h1>
             <p className="mt-2 text-body-regular text-text-secondary">
-              管理员尚未开启邮箱密码登录，请使用其他方式登录，或联系管理员重置密码。
+              本站未开启邮箱密码登录，请返回使用其他已启用的方式登录；如有问题请联系管理员。
             </p>
             <Link
               to="/login"
@@ -115,13 +115,13 @@ function ForgotPasswordPage() {
         ) : !canSend ? (
           <>
             <h1 className="mt-4 text-title-2-medium text-text-primary">
-              暂时无法发送邮件
+              暂无法发送重置邮件
             </h1>
             <p className="mt-2 text-body-regular text-text-secondary">
-              站点还没有配置可发信的服务商和已验证域名，重置密码邮件暂时发不出去。
+              系统发信功能尚未就绪，暂时无法发出重置密码邮件。
             </p>
             <p className="mt-2 text-caption-1-regular text-text-tertiary">
-              请联系管理员在「服务商」与「域名」中完成发信配置后再试。
+              请联系站点管理员处理后再试。
             </p>
             <Link
               to="/login"

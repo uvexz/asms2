@@ -44,7 +44,7 @@ import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 
 export const Route = createFileRoute('/admin/providers')({
-  head: () => ({ meta: [{ title: '服务商 · 管理后台' }] }),
+  head: () => ({ meta: [{ title: '发信服务 · 管理后台' }] }),
   component: AdminProviders,
 })
 
@@ -257,8 +257,8 @@ function AdminProviders() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="服务商"
-        description="保存后密钥仅用于调用服务商 API，界面只显示末四位"
+        title="发信服务"
+        description="接入第三方邮件服务商以提供发信与收件能力。密钥加密保存，界面仅展示末四位用于核对"
         actions={
           <Button leadingIcon={RiAddLine} onClick={() => setProviderOpen(true)}>
             添加服务商
@@ -280,7 +280,10 @@ function AdminProviders() {
         {!providers.isLoading &&
         !providers.isError &&
         (providers.data ?? []).length === 0 ? (
-          <EmptyHint>还没有服务商，先添加一个 Resend API Key</EmptyHint>
+          <EmptyHint>
+            暂未配置邮件服务商，请先添加 Resend、AhaSend、UnitPost
+            等任一服务商密钥以启用收发功能
+          </EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-3">
@@ -361,7 +364,7 @@ function AdminProviders() {
 
       <PageSection
         title="收件 Webhook"
-        description="在服务商控制台创建 Webhook，把下面的 URL 填进去，再把签名密钥粘贴回来"
+        description="配置收件回调以接收服务商代收的邮件。请先在此新建端点，再将生成的回调地址与签名密钥互填到服务商控制台"
         actions={
           <Button
             variant="secondary"
@@ -387,7 +390,9 @@ function AdminProviders() {
         {!webhooks.isLoading &&
         !webhooks.isError &&
         (webhooks.data ?? []).length === 0 ? (
-          <EmptyHint>还没有 Webhook 端点。收件必须配置端点才能入库。</EmptyHint>
+          <EmptyHint>
+            暂未配置收件回调端点。若需接收外部来信，请先新建端点并在服务商控制台完成绑定。
+          </EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-4">
@@ -598,14 +603,14 @@ const PROVIDER_KINDS: {
     label: 'Plunk',
     name: 'Plunk',
     keyPlaceholder: 'sk_...',
-    hint: '填 Secret Key（sk_ 开头）。收件要在域名发布入站 MX，并在 Plunk 建 email.received 工作流、Webhook 步骤指向本站端点；自建实例需填 API Base URL',
+    hint: '填 Secret Key（sk_ 开头）。收件需在域名配置入站 MX，并在 Plunk 创建 email.received 工作流将回调指向本站端点；自建实例需填 API Base URL',
   },
   {
     id: 'reloop',
     label: 'Reloop',
     name: 'Reloop',
     keyPlaceholder: 'rl_...',
-    hint: '填 API Key（rl_ 开头）。收件需在域名开启 receiving 并发布 Reloop 给的 MX，Webhook 订阅 email.received；正文由本站按 email_id 回查 inbox 接口',
+    hint: '填 API Key（rl_ 开头）。收件需在域名开启 receiving 并配置 Reloop 提供的 MX，同时在 Webhook 订阅 email.received 事件即可接收完整邮件内容',
   },
   {
     id: 'custom',
@@ -711,7 +716,7 @@ function AddProviderModal({
         <>
           <ModalHeader
             title="添加服务商"
-            description="密钥加密存储，界面只显示末四位；各家接入步骤见 docs/ 目录"
+            description="密钥将加密保存，后续界面仅展示末四位用于核对（详细接入步骤可参考项目文档）"
           />
           <ModalBody className="flex flex-col gap-4">
             <Select
@@ -733,7 +738,7 @@ function AddProviderModal({
               value={apiKey}
               onChange={setApiKey}
               inputDir="ltr"
-              hint="保存后不可回显，仅显示末四位"
+              hint="保存后不可查看完整密钥，仅显示末四位"
             />
             {meta.needsAccountId ? (
               <Input
@@ -742,7 +747,7 @@ function AddProviderModal({
                 value={accountId}
                 onChange={setAccountId}
                 inputDir="ltr"
-                hint="AhaSend 控制台 → 设置里的账号 UUID，所有 API 路径都需要它"
+                hint="AhaSend 控制台 → 设置里的账号 UUID，用于识别你的接入账号"
               />
             ) : null}
             <Input
@@ -753,8 +758,8 @@ function AddProviderModal({
               inputDir="ltr"
               hint={
                 meta.needsBaseUrl
-                  ? '必填:兼容 Resend 协议的自建网关地址'
-                  : '可选;留空使用服务商官方地址,自建/代理实例可覆盖'
+                  ? '必填：兼容 Resend 协议的服务地址'
+                  : '可选：留空则使用官方默认地址；使用自建或代理服务时可在此填写'
               }
             />
             <p className="text-caption-1-regular text-text-tertiary">
@@ -850,8 +855,8 @@ function DiscoveryModal({
                 ))}
               </div>
               <p className="text-caption-1-regular text-text-tertiary">
-                导入时沿用服务商侧的验证状态与 DNS
-                记录；邮箱新建权限默认开启，收发开关默认关闭，可在「域名」页调整。
+                导入后将保留该域名在服务商处的验证状态与 DNS
+                记录；默认允许创建新邮箱，收发开关默认关闭，请前往「域名管理」按需开启。
               </p>
             </ModalBody>
             <ModalFooter>
@@ -937,7 +942,7 @@ function AddWebhookModal({
         <>
           <ModalHeader
             title="新建 Webhook 端点"
-            description="端点 URL 会包含一段不可猜的 ID，配合签名校验使用"
+            description="系统会为每个端点生成包含随机标识的专属回调地址，并配合签名密钥验证来信安全性"
           />
           <ModalBody className="flex flex-col gap-4">
             <Select
@@ -964,7 +969,7 @@ function AddWebhookModal({
             />
             <Divider />
             <p className="text-caption-1-regular text-text-tertiary">
-              建议只订阅收件事件与投递状态事件，避免无关事件打到本站。
+              建议在服务商控制台仅勾选邮件接收与投递状态事件，以减少无效请求干扰。
             </p>
           </ModalBody>
           <ModalFooter>
@@ -1076,15 +1081,15 @@ function EditProviderModal({
               value={apiBaseUrl}
               onChange={setApiBaseUrl}
               inputDir="ltr"
-              hint="可选;留空使用服务商官方地址"
+              hint="可选；留空则使用服务商官方默认地址"
             />
             <Input
               label="Account ID"
-              placeholder="AhaSend 账号 UUID;其它服务商可留空"
+              placeholder="AhaSend 账号 UUID；其它服务商可留空"
               value={accountId}
               onChange={setAccountId}
               inputDir="ltr"
-              hint="AhaSend 必填;Plunk 可选填 projectId"
+              hint="AhaSend 必填；Plunk 可选填 projectId"
             />
             <Select
               label="状态"

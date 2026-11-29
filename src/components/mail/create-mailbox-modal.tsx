@@ -119,8 +119,8 @@ export function CreateMailboxModal({
             title="新建邮箱"
             description={
               kind === 'temp'
-                ? `创建后 ${ttlLabel(site.tempTtlMinutes)}内收到任意一封邮件,该邮箱永久保留;${ttlLabel(site.tempTtlMinutes)}无收件则自动失效。数量不限。`
-                : '长期邮箱可用于收发邮件，数量受管理员配额限制。'
+                ? `适合注册账号、接收验证码。创建后 ${ttlLabel(site.tempTtlMinutes)} 内收到任意一封邮件即自动转为长期保留；超时未收到来信则自动失效。不占用长期邮箱名额。`
+                : '适合日常通信与长期接收通知，支持正常收发邮件（受个人长期邮箱数量上限限制）。'
             }
             icon={RiAddLine}
           />
@@ -144,8 +144,8 @@ export function CreateMailboxModal({
                 label="前缀"
                 placeholder={
                   kind === 'temp'
-                    ? `至少 ${tempPrefixMin} 位`
-                    : `至少 ${permanentPrefixMin} 位`
+                    ? `仅小写字母和数字，至少 ${tempPrefixMin} 位`
+                    : `仅小写字母和数字，至少 ${permanentPrefixMin} 位`
                 }
                 value={prefix}
                 onChange={setPrefix}
@@ -156,7 +156,7 @@ export function CreateMailboxModal({
                 hint={
                   selectedDomain
                     ? `完整地址：${prefix || '…'}@${selectedDomain.hostname}`
-                    : '还没有可用域名'
+                    : '暂无可用域名，暂无法创建'
                 }
               />
               {kind === 'temp' ? (
@@ -205,7 +205,7 @@ export function CreateMailboxModal({
             ) : null}
             {!domains.isLoading && (domains.data ?? []).length === 0 ? (
               <p className="rounded-lg bg-background-tertiary-default p-3 text-caption-1-regular text-text-secondary">
-                管理员还没有配置可用域名。请先在管理后台添加域名并通过验证。
+                当前暂无可用于新建此类邮箱的域名，请联系站点管理员配置。
               </p>
             ) : null}
           </ModalBody>

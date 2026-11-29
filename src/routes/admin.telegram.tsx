@@ -136,7 +136,7 @@ function AdminTelegram() {
     <div className="flex flex-col gap-5">
       <PageSection
         title="Telegram 机器人"
-        description="Bot Token 与 Webhook Secret 加密存储，界面只显示末四位；保存不会自动注册 Webhook"
+        description="配置 Telegram 机器人以启用邮件推送与快捷管理；保存凭据后，请点击下方「注册 / 更新」完成回调绑定"
         actions={
           <Button
             leadingIcon={RiSaveLine}
@@ -193,7 +193,7 @@ function AdminTelegram() {
 
       <PageSection
         title="Webhook"
-        description="Telegram 只往固定路径推送，Secret 走请求头校验；换域名或重置 Secret 后必须重新注册"
+        description="用于接收机器人消息交互；若更换站点域名或重置签名密钥，请务必重新点击「注册 / 更新」"
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -262,8 +262,8 @@ function AdminTelegram() {
 
         {!data.expectedUrl ? (
           <p className="mt-3 text-caption-1-regular text-status-orange-text">
-            请先到「站点信息」填写站点地址（siteUrl），否则无法拼出 Webhook
-            URL。
+            请先前往「站点信息」填写可公网访问的 HTTPS
+            站点地址，系统才能生成有效的回调链接。
           </p>
         ) : null}
 
@@ -284,7 +284,7 @@ function AdminTelegram() {
 
       <PageSection
         title="接入步骤"
-        description="完整流程走一遍即可上线，详细排障见 docs/telegram.md"
+        description="按以下步骤即可完成机器人配置并启用通知（进阶排障可参阅项目 docs/telegram.md）"
       >
         <ol className="flex list-decimal flex-col gap-2 ps-5 text-caption-1-regular text-text-secondary">
           <li>
@@ -293,8 +293,8 @@ function AdminTelegram() {
           </li>
           <li>把 Token 填到上面并保存，打开「启用」开关。</li>
           <li>
-            确认「站点信息」里的 siteUrl 是公网 HTTPS 地址（Telegram 不接受
-            http）。
+            确认「站点信息」中的站点地址为可公网访问的 HTTPS 网址（Telegram
+            不支持 HTTP）。
           </li>
           <li>点「注册 / 更新」，看到已注册地址即成功。</li>
           <li>

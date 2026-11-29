@@ -32,10 +32,10 @@ export function getRouter() {
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background-full px-6 text-center">
         <p className="text-title-2-medium text-text-primary">页面不存在</p>
         <p className="text-body-regular text-text-secondary">
-          链接可能已失效，或你没有访问权限。
+          你访问的链接可能已失效、已被删除，或当前账号无权查看。
         </p>
-        <ButtonLink href="/mail" className="mt-2">
-          回到邮箱
+        <ButtonLink href="/" className="mt-2">
+          返回首页
         </ButtonLink>
       </div>
     ),

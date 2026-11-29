@@ -46,7 +46,7 @@ import {
 } from '#/server/fns/admin'
 
 export const Route = createFileRoute('/admin/auth')({
-  head: () => ({ meta: [{ title: '登录方式 · 管理后台' }] }),
+  head: () => ({ meta: [{ title: '登录设置 · 管理后台' }] }),
   component: AdminAuth,
 })
 
@@ -222,8 +222,8 @@ function AdminAuth() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="登录方式"
-        description="配置用户可以用哪些方式登录，至少保留一种。回调地址为 {站点地址}/api/auth/callback/{providerId}"
+        title="登录设置"
+        description="管理用户可用的登录与注册方式（至少保留一种）。配置第三方登录时，请将回调地址填写为 {站点地址}/api/auth/callback/{providerId}"
         actions={
           <Button
             leadingIcon={RiAddLine}
@@ -268,7 +268,7 @@ function AdminAuth() {
                   .filter(Boolean)
                   .join(' · ')
               : method.kind === 'email'
-                ? `邮箱验证：${data?.emailVerification.enabled ? '开' : '关'} · 注册白名单：${data?.emailDomainWhitelist.enabled ? '开' : '关'}`
+                ? `邮箱验证：${data?.emailVerification.enabled ? '已开启' : '已关闭'} · 注册域名白名单：${data?.emailDomainWhitelist.enabled ? '已开启' : '已关闭'}`
                 : meta.hint
 
             return (
@@ -343,8 +343,8 @@ function AdminAuth() {
                       </label>
                       <p className="text-caption-1-regular text-text-tertiary">
                         {data?.emailVerification.canSend
-                          ? '开启后未验证用户登录会被引导到验证页，验证前无法进入邮箱。'
-                          : '请先在「服务商」配置可发信的已验证域名，才能开启邮箱验证。'}
+                          ? '开启后，未验证邮箱的用户需先点击邮件链接完成验证，方可进入邮箱使用。'
+                          : '请先在「发信服务」和「域名管理」中配置好可发信的已验证域名，才能开启邮箱验证。'}
                       </p>
                     </div>
 
@@ -638,7 +638,7 @@ function AddMethodModal({
         <>
           <ModalHeader
             title="添加登录方式"
-            description="添加后立即生效，登录页会同步刷新"
+            description="保存后立即生效，用户登录页将同步展示该方式"
           />
           <ModalBody className="flex flex-col gap-3">
             <Select
@@ -690,7 +690,7 @@ function AddMethodModal({
                       value={issuer}
                       onChange={setIssuer}
                       inputDir="ltr"
-                      hint="会自动拼接 /.well-known/openid-configuration"
+                      hint="填写服务商基础地址，系统将自动读取 OIDC 发现配置（/.well-known/openid-configuration）"
                       isRequired
                     />
                   </>
@@ -833,7 +833,7 @@ function EditMethodModal({
                   value={issuer}
                   onChange={setIssuer}
                   inputDir="ltr"
-                  hint="会自动拼接 /.well-known/openid-configuration"
+                  hint="填写服务商基础地址，系统将自动读取 OIDC 发现配置（/.well-known/openid-configuration）"
                 />
               </>
             ) : null}

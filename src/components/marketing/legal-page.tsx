@@ -102,8 +102,8 @@ export function LegalPage({
         </header>
 
         <main className="flex-1 pt-14 pb-16 md:pt-20 md:pb-24">
-          <p className="text-caption-1-semibold text-text-tertiary uppercase">
-            Legal
+          <p className="text-caption-1-semibold text-text-tertiary">
+            协议与声明
           </p>
           <h1 className="mt-3 text-title-1-medium tracking-[-0.01em] text-text-primary md:text-display-4-medium">
             {title}

@@ -212,14 +212,22 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
                 aria-hidden
               />
               <p className="text-body-medium text-text-secondary">
-                这里还没有邮件
+                {search.q
+                  ? '未找到匹配的邮件'
+                  : search.folder === 'inbox'
+                    ? '收件箱空空如也'
+                    : search.folder === 'sent'
+                      ? '还没有发过邮件'
+                      : '暂无邮件'}
               </p>
               <p className="text-caption-1-regular text-text-tertiary">
                 {search.q
-                  ? '换个关键词试试'
-                  : search.folder === 'sent'
-                    ? '发出的邮件会显示在这里'
-                    : '收到的新邮件会自动出现在这里'}
+                  ? '请尝试更换主题关键词或发件人地址'
+                  : search.folder === 'inbox'
+                    ? '发往你邮箱的新邮件会自动显示在这里'
+                    : search.folder === 'sent'
+                      ? '点击左侧「写信」即可发送第一封邮件'
+                      : '移入此文件夹的邮件会集中显示在这里'}
               </p>
             </div>
           ) : null}
@@ -280,7 +288,7 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
                     ) : null}
                   </span>
                   <span className="line-clamp-1 text-caption-1-regular text-text-tertiary">
-                    {item.snippet || '（无正文摘要）'}
+                    {item.snippet || '暂无正文预览'}
                   </span>
                 </button>
 

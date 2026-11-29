@@ -164,13 +164,15 @@ export function ComposeModal({
 
             {sendable.length === 0 ? (
               <p className="rounded-lg bg-background-tertiary-default p-3 text-caption-1-regular text-text-secondary">
-                还没有可用于发信的长期邮箱，请先创建一个。
+                {allowTempSend
+                  ? '暂无可用于发信的邮箱，请先在侧边栏创建一个邮箱。'
+                  : '当前仅支持使用长期邮箱发信，请先创建一个长期邮箱。'}
               </p>
             ) : null}
 
             <Input
               label="收件人"
-              placeholder="name@example.com，多个用逗号分隔"
+              placeholder="输入收件人地址，多个用逗号分隔"
               value={to}
               onChange={setTo}
               inputDir="ltr"
@@ -208,7 +210,7 @@ export function ComposeModal({
 
             <Textarea
               label="正文"
-              placeholder="用纯文本撰写，换行会自动转换"
+              placeholder="请输入邮件正文内容"
               value={text}
               onChange={setText}
               rows={8}

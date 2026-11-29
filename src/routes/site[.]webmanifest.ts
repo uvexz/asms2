@@ -29,7 +29,8 @@ export const Route = createFileRoute('/site.webmanifest')({
         const manifest = {
           name,
           short_name: name.slice(0, 12),
-          description: site?.siteDescription ?? 'A Simple Mail Server',
+          description:
+            site?.siteDescription ?? '简洁轻量的网页邮箱与临时邮箱服务',
           lang: 'zh-CN',
           dir: 'ltr',
           start_url: '/',

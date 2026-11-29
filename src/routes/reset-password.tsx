@@ -97,7 +97,7 @@ function ResetPasswordPage() {
               设置新密码
             </h1>
             <p className="mt-2 text-body-regular text-text-secondary">
-              输入新的登录密码。重置成功后，当前账号在其他设备上的登录状态会失效。
+              请设置新的登录密码。保存后，你在其他已登录设备上的会话将自动退出，需使用新密码重新登录。
             </p>
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
               <Input

@@ -62,7 +62,7 @@ export function InputOtp({
   isDisabled = false,
   isInvalid = false,
   groupEvery,
-  "aria-label": ariaLabel = "One-time code",
+  "aria-label": ariaLabel = "验证码",
   className,
   ref,
 }: InputOtpProps) {
@@ -161,7 +161,7 @@ export function InputOtp({
               // Long enough to accept a full autofilled code in one box.
               maxLength={length}
               disabled={isDisabled}
-              aria-label={`Digit ${index + 1} of ${length}`}
+              aria-label={`第 ${index + 1} 位，共 ${length} 位`}
               aria-invalid={isInvalid || undefined}
               value={filled}
               onChange={(event) => writeFrom(index, event.target.value)}

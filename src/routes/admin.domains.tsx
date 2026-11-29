@@ -36,7 +36,7 @@ import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 
 export const Route = createFileRoute('/admin/domains')({
-  head: () => ({ meta: [{ title: '域名 · 管理后台' }] }),
+  head: () => ({ meta: [{ title: '域名管理 · 管理后台' }] }),
   component: AdminDomains,
 })
 
@@ -129,8 +129,8 @@ function AdminDomains() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="域名"
-        description="域名必须在服务商侧验证通过，才能用于收件与发件"
+        title="域名管理"
+        description="添加并完成域名验证后，用户即可使用该域名创建邮箱并收发邮件"
         actions={
           <Button leadingIcon={RiAddLine} onClick={() => setOpen(true)}>
             添加域名
@@ -154,7 +154,10 @@ function AdminDomains() {
         {!domains.isLoading &&
         !domains.isError &&
         (domains.data ?? []).length === 0 ? (
-          <EmptyHint>还没有域名，先添加一个用于收发的域名</EmptyHint>
+          <EmptyHint>
+            暂未添加任何域名。请先添加域名并完成 DNS
+            验证，随后即可提供收发服务。
+          </EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-3">
@@ -329,7 +332,7 @@ function AdminDomains() {
         title="删除域名"
         description={
           deleting
-            ? `确定删除「${deleting.hostname}」吗？域名下仍有邮箱时会被拒绝。`
+            ? `确定删除「${deleting.hostname}」吗？若该域名下仍存在未删除的邮箱，系统将阻止删除以防数据丢失。`
             : ''
         }
         confirmLabel="删除"
@@ -466,8 +469,8 @@ function AddDomainModal({
               />
             </div>
             <p className="text-caption-1-regular text-text-tertiary">
-              这两个开关只控制「新建」，不影响域名下已有邮箱的收发；创建后会自动调用服务商
-              API 生成 DNS 记录，到 DNS 服务商添加记录后回来点「验证」。
+              上述开关仅控制能否使用该域名创建新邮箱，不影响已有邮箱正常收发。保存后将获取所需
+              DNS 记录，请前往你的域名解析商处添加记录，再回到此处点击「验证」。
             </p>
           </ModalBody>
           <ModalFooter>

@@ -20,7 +20,11 @@ import { clearUserCaches, loginConfigQuery } from '#/lib/api'
 
 export const DICT: Record<string, string> = {
   'Full name': '昵称',
+  'Ada Lovelace': '你的昵称',
   Email: '邮箱',
+  'you@company.com': 'you@example.com',
+  'We use this to contact you, and never share it.':
+    '用于登录账号与接收找回密码邮件',
   Password: '密码',
   'Confirm password': '确认密码',
   'Remember me': '记住我',
@@ -31,7 +35,10 @@ export const DICT: Record<string, string> = {
   or: '或',
   'or continue with': '或使用以下方式登录',
   'Sign in': '登录',
-  'Create account': '创建账号',
+  'Create account': '注册账号',
+  'New here?': '还没有账号？',
+  'Create an account': '立即注册',
+  'Already have an account?': '已有账号？',
   'Verification code': '验证码',
   'Continue with Google': '使用 Google 继续',
   'Continue with GitHub': '使用 GitHub 继续',
@@ -196,7 +203,7 @@ function LoginPage() {
               />
             ) : (
               <p className="rounded-xl border border-dashed border-border-button-default p-4 text-center text-caption-1-regular text-text-tertiary">
-                管理员尚未配置登录方式，请联系管理员。
+                当前暂未开放任何登录方式，请联系站点管理员处理。
               </p>
             )
           }
@@ -205,9 +212,7 @@ function LoginPage() {
           forgotHref="/forgot-password"
           centered
           className="w-full max-w-[420px]"
-          footnote={
-            site.footerText ?? `${site.siteName} · A Simple Mail Server`
-          }
+          footnote={site.footerText ?? `${site.siteName} · 轻量网页邮箱服务`}
         />
       </TemplateCopyProvider>
       {emailEnabled ? (
@@ -218,7 +223,9 @@ function LoginPage() {
       ) : null}
       {passkeyBusy || socialBusy ? (
         <p className="text-caption-1-regular text-text-tertiary">
-          {socialBusy ? '正在跳转登录…' : '正在等待 Passkey 验证…'}
+          {socialBusy
+            ? '正在跳转登录…'
+            : '请在设备弹窗中完成通行密钥（Passkey）验证…'}
         </p>
       ) : null}
     </div>

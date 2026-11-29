@@ -251,7 +251,7 @@ function RailContent({
           {!loading && !error && mailboxes.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-border-button-default p-4 text-center">
               <p className="text-caption-1-regular text-text-tertiary">
-                还没有邮箱
+                暂无邮箱，创建一个即可开始收发邮件
               </p>
               <Button
                 size="small"
@@ -259,7 +259,7 @@ function RailContent({
                 className="mt-2"
                 onClick={onCreate}
               >
-                创建第一个邮箱
+                新建邮箱
               </Button>
             </div>
           ) : null}
@@ -272,7 +272,7 @@ function RailContent({
                 onClick={onLoadMore}
                 disabled={loadingMore}
               >
-                {loadingMore ? '加载中...' : '加载更早的邮箱'}
+                {loadingMore ? '加载中…' : '加载更多邮箱'}
               </Button>
             </div>
           ) : null}
@@ -307,10 +307,10 @@ function RailContent({
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
           <span className="whitespace-nowrap text-caption-1-regular text-text-tertiary">
             {quota.data
-              ? `剩余 ${quota.data.remaining} 封`
+              ? `今日还可发 ${quota.data.remaining} 封`
               : quota.isError
-                ? '配额读取失败'
-                : '配额加载中'}
+                ? '发信额度加载失败'
+                : '额度加载中…'}
           </span>
           <ThemeToggle appearance="segmented" size="small" />
         </div>
@@ -324,7 +324,7 @@ function RailContent({
         title="删除邮箱"
         description={
           deleting
-            ? `确定删除「${deleting.address}」吗？地址会进入冷却期，期间无法被重新注册。`
+            ? `确定删除「${deleting.address}」吗？删除后将无法再查看该邮箱中的邮件或继续收信，且该地址在冷却期内不能被重新注册。`
             : ''
         }
         confirmLabel="删除"
@@ -524,7 +524,7 @@ export function MailShell({ children }: { children: ReactNode }) {
               <Input
                 ref={searchRef}
                 aria-label="搜索邮件"
-                placeholder="搜索主题或发件人"
+                placeholder="搜索邮件主题或发件人"
                 leadingIcon={RiSearchLine}
                 value={q}
                 onChange={setQ}

@@ -154,34 +154,34 @@ function Section({
 
 const LIMITS = [
   {
-    title: '没有 SMTP / IMAP',
-    note: '发件走服务商 API，收件由对方代收后回传。地址背后没有一台等你的服务器。',
+    title: '仅支持网页端与 API',
+    note: '暂不提供 SMTP / IMAP 服务，无法接入 Outlook、Apple Mail 等第三方邮件客户端。',
   },
   {
-    title: '拒收不了',
-    note: '地址不存在或已过期时，邮件只能丢弃并记录，接口仍然返回 200。',
+    title: '不向发件方退信',
+    note: '发往不存在或已过期地址的邮件会被自动丢弃（仅留存排查记录），不会向发件方发送退信通知。',
   },
   {
-    title: '附件只有元数据',
-    note: '能看到文件名和大小，暂时下载不了。',
+    title: '暂不支持下载附件',
+    note: '收件时可查看附件文件名与大小，暂不支持直接下载附件内容。',
   },
   {
-    title: '没有全文检索',
-    note: '搜索只匹配主题和发件人，不翻正文。',
+    title: '搜索仅匹配主题与发件人',
+    note: '查找邮件时支持按主题关键词或发件人地址筛选，暂不支持检索正文。',
   },
   {
-    title: '没有会话线程',
-    note: '同一主题的来信各自独立，不会折叠成一串。',
+    title: '邮件按单封独立展示',
+    note: '同一主题的往来邮件不会自动折叠归并为对话，每封邮件单独显示。',
   },
   {
-    title: '管理员读不到正文',
-    note: '默认如此，要开也得自己去后台打开。',
+    title: '管理后台不提供读信功能',
+    note: '出于隐私保护，站点管理员在管理后台无法查看用户的邮件正文内容。',
   },
 ]
 
 export function LandingPage({ site, signedIn }: LandingPageProps) {
   const siteName = site?.siteName ?? 'asms2'
-  const description = site?.siteDescription ?? 'A Simple Mail Server'
+  const description = site?.siteDescription ?? '简洁轻量的网页邮箱与临时邮箱服务'
   const registrationEnabled = site?.registrationEnabled ?? true
   const ttl = ttlLabel(site?.tempTtlMinutes ?? 60)
   const tempPrefixMin = site?.tempPrefixMin ?? 8
@@ -229,15 +229,15 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               className="landing-enter text-display-3-medium tracking-[-0.02em] text-text-primary md:text-display-2-medium"
               style={{ animationDelay: '40ms' }}
             >
-              <span className="block">快速收发件，</span>
-              <span className="block">你的简单邮箱专家。</span>
+              <span className="block">在网页里收发邮件，</span>
+              <span className="block">随时开一个临时邮箱。</span>
             </h1>
 
             <p
               className="landing-enter mt-6 max-w-[34rem] text-balance text-title-3-regular leading-relaxed text-text-primary"
               style={{ animationDelay: '120ms' }}
             >
-              {`${siteName} 的收发都在网页里，不用装客户端。临时地址不限量，长期地址按配额给：开好后${ttl}内，收到任意一封邮件就永久保留；一封都没等到，就作废。`}
+              {`打开 ${siteName} 即可在网页端完成收发，无需安装客户端。适合日常通信，也适合临时注册或接收验证码：长期邮箱按账号配额创建；临时邮箱不占用长期名额，创建后 ${ttl} 内收到任意一封邮件就会为你保留，未收到来信则到期自动失效。`}
             </p>
 
             <div
@@ -251,25 +251,27 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
                 {signedIn
                   ? '进入邮箱'
                   : registrationEnabled
-                    ? '创建邮箱'
+                    ? '注册账号'
                     : '登录'}
               </PrimaryCta>
-              <Link
-                to={signedIn ? '/mail' : '/login'}
-                search={signedIn ? { folder: 'inbox' } : undefined}
-                className={QUIET_LINK_CLASS}
-              >
-                {signedIn ? '继续收件' : '已有账号，去登录'}
-                <RiArrowRightLine className="size-5 shrink-0" aria-hidden />
-              </Link>
+              {signedIn ? (
+                <Link to="/settings" className={QUIET_LINK_CLASS}>
+                  个人设置
+                  <RiArrowRightLine className="size-5 shrink-0" aria-hidden />
+                </Link>
+              ) : registrationEnabled ? (
+                <Link to="/login" className={QUIET_LINK_CLASS}>
+                  已有账号，去登录
+                  <RiArrowRightLine className="size-5 shrink-0" aria-hidden />
+                </Link>
+              ) : null}
             </div>
 
             <p
-              className="landing-enter mt-6 font-mono text-caption-2-regular text-text-secondary"
+              className="landing-enter mt-6 text-caption-1-regular text-text-secondary"
               style={{ animationDelay: '260ms' }}
             >
-              temp_ttl={site?.tempTtlMinutes ?? 60}m · prefix_min=
-              {tempPrefixMin} · no SMTP/IMAP
+              {`纯网页端收发 · 临时邮箱 ${ttl} 考察期 · 前缀至少 ${tempPrefixMin} 位 · 无需配置客户端`}
             </p>
           </section>
 
@@ -282,13 +284,17 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="temp"
-            title={`${ttl}，够收一封验证码了。`}
+            title={`${ttl} 内收到来信，自动为你保留。`}
             copy={
               <>
                 <p>
-                  临时地址创建后开始计时。这段时间里收到任意一封邮件——验证码、账单、推广都算——它就直接转正，计时器当场消失。
+                  注册网站或接收一次性验证码时，可以随手建一个临时邮箱。创建后的{' '}
+                  {ttl}{' '}
+                  内，只要收到任意一封邮件，该地址就会自动转为长期保留，方便你日后重新登录或再次验证。
                 </p>
-                <p>一封都没收到，地址作废——不续期，不复活，也不重新分配。</p>
+                <p>
+                  如果有效期内一直没有收到任何邮件，地址会自动失效清理，且冷却期内不会分配给他人，保护你的隐私。
+                </p>
               </>
             }
           >
@@ -302,12 +308,12 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               <>
                 <p>
                   绑定 Telegram
-                  之后，新邮件推到私聊：发件人、主题、摘要，识别到验证码就单独拎出来放在最上面。
+                  后，新邮件会实时推送到你的私聊窗口，展示发件人、主题与正文摘要，并自动提取加粗展示验证码，方便直接复制。
                 </p>
                 <p>
-                  也能在对话里直接 <Mono>/new</Mono>{' '}
-                  建一个临时地址，不用打开网页。Bot
-                  只处理私聊，群组消息一律拒绝。
+                  在对话里发送 <Mono>/new</Mono> 即可随时创建临时邮箱，发送{' '}
+                  <Mono>/list</Mono>{' '}
+                  即可浏览收件箱，无需打开网页。所有通知与操作仅限本人私聊，不会在群聊中触发，保护邮件隐私。
                 </p>
               </>
             }
@@ -317,15 +323,15 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="providers"
-            title="换服务商，不用换界面。"
+            title="自由切换邮件服务商，使用体验始终一致。"
             copy={
               <>
                 <p>
-                  发件走 Resend、AhaSend、UnitPost 这些 API，收件由对方代收后
-                  webhook 回推。同一个域名换服务商，地址、邮件和历史都不动。
+                  可接入 Resend、AhaSend、UnitPost
+                  等邮件服务商完成收发。即便后续更换底层服务商，原有邮箱地址和历史邮件也会完整保留，无需重新适应。
                 </p>
                 <p>
-                  每个域名单独控制能不能新建长期或临时地址，也能单独关掉发件。开关只管新建，不动已有的邮箱。
+                  管理员还能按域名灵活设置是否允许新建长期或临时邮箱、是否开放发件；调整新建权限不影响已存在的邮箱。
                 </p>
               </>
             }
@@ -335,14 +341,17 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="api"
-            title="也能当基础设施用。"
+            title="开放 API 接口，接入自动化流程。"
             copy={
               <>
                 <p>
-                  API Key 鉴权，三个接口：建邮箱、发信、读邮件。Key
-                  只显示一次，以哈希存储，可以设过期时间和限流。
+                  在个人设置页生成 API Key
+                  后，即可通过接口创建邮箱、发送邮件与读取收件箱，适合自动化测试或系统通知集成（默认每分钟
+                  120 次请求限制）。为保障安全，密钥仅在创建时完整显示一次。
                 </p>
-                <p>错误码、限流规则、字段约束都写在文档里，不用猜。</p>
+                <p>
+                  接口返回格式、错误码与参数规范均保持统一，方便脚本稳定调用与排查。
+                </p>
               </>
             }
           >
@@ -351,8 +360,8 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="limits"
-            title="我们没做什么。"
-            copy={<p>这些是故意留白的，不是排期问题。</p>}
+            title="使用前须知"
+            copy={<p>为了保持轻量与安全，以下能力采用特定设计或暂不提供：</p>}
           >
             <dl className="grid gap-px overflow-hidden rounded-2xl border border-separator-border bg-separator-border sm:grid-cols-2">
               {LIMITS.map((item) => (
@@ -376,12 +385,12 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               id="closing-title"
               className="text-title-1-medium tracking-[-0.01em] text-text-primary md:text-display-4-medium"
             >
-              就这些。剩下的都在界面里。
+              现在就开始收发邮件
             </h2>
             <p className="mt-3 max-w-[34rem] text-balance text-headline-regular leading-relaxed text-text-secondary">
-              如果只是想收一封验证码，现在就能开一个地址；
+              注册账号后即可立即创建临时或长期邮箱；
               <br className="hidden md:inline" />
-              要用 API 的，Key 在设置页里自己建。
+              如需在脚本中调用接口，可在登录后前往「个人设置」生成 API Key。
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <PrimaryCta
@@ -391,7 +400,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
                 {signedIn
                   ? '进入邮箱'
                   : registrationEnabled
-                    ? '创建邮箱'
+                    ? '注册账号'
                     : '登录'}
               </PrimaryCta>
             </div>

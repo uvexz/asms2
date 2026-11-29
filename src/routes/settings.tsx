@@ -272,12 +272,12 @@ function SettingsPage() {
 
       <PageSection
         title="API Key"
-        description="用于 /api/v1 接口；创建后只显示一次，请立即保存"
+        description="用于通过脚本或第三方程序自动创建邮箱、收发邮件；密钥仅在创建时显示一次，请妥善保存"
       >
         <div className="flex flex-wrap items-end gap-3">
           <Input
             label="名称"
-            placeholder="ci-script"
+            placeholder="例如：自动化脚本"
             value={keyName}
             onChange={setKeyName}
             className="max-w-xs"
@@ -297,7 +297,8 @@ function SettingsPage() {
         {newKey ? (
           <div className="mt-3 rounded-xl border border-accent-200 bg-accent-50 p-3">
             <p className="text-caption-1-regular text-accent-800">
-              仅显示一次，请复制保存：
+              请立即复制并保存此 API
+              Key，关闭或刷新页面后将无法再次查看完整内容：
             </p>
             <code className="mt-1 block break-all font-mono text-caption-1-medium text-accent-900">
               {newKey}
@@ -324,7 +325,7 @@ function SettingsPage() {
           !keysQuery.isError &&
           (keysQuery.data ?? []).length === 0 ? (
             <p className="text-caption-1-regular text-text-tertiary">
-              还没有 API Key
+              暂未创建 API Key。如需通过程序接口使用邮箱，可在上方新建。
             </p>
           ) : null}
           {(keysQuery.data ?? []).map((key) => (
@@ -359,7 +360,7 @@ function SettingsPage() {
         title="吊销 API Key"
         description={
           revoking
-            ? `确定吊销「${revoking.name || '未命名'}」吗？使用该 Key 的脚本会立即失效。`
+            ? `确定吊销「${revoking.name || '未命名'}」吗？吊销后所有使用此密钥的程序将立即失去访问权限，且无法恢复。`
             : ''
         }
         confirmLabel="吊销"
@@ -462,7 +463,7 @@ function TelegramSection() {
   return (
     <PageSection
       title="Telegram 通知"
-      description="绑定后新邮件实时推送；也可以在 Telegram 里创建临时邮箱、查看正文"
+      description="绑定后新邮件与验证码将在 Telegram 私聊中实时提醒，也可直接在对话里创建临时邮箱和查看来信内容"
       actions={
         <Button
           size="small"
@@ -492,7 +493,7 @@ function TelegramSection() {
 
       {data && !data.enabled ? (
         <p className="rounded-xl border border-border-button-default bg-background-secondary-default px-3 py-2 text-caption-1-regular text-text-secondary">
-          管理员尚未启用 Telegram 机器人，暂时无法绑定。
+          站点暂未开启 Telegram 机器人服务，当前无法绑定。
         </p>
       ) : null}
 
@@ -510,7 +511,7 @@ function TelegramSection() {
               ) : (
                 '机器人已启用'
               )}
-              {' · '}最多绑定 {data.maxLinks} 个会话
+              {' · '}当前账号最多可绑定 {data.maxLinks} 个 Telegram 会话
             </p>
             <Button
               size="small"
@@ -525,7 +526,8 @@ function TelegramSection() {
           {code ? (
             <div className="rounded-xl border border-accent-200 bg-accent-50 p-3">
               <p className="text-caption-1-regular text-accent-800">
-                绑定码 10 分钟内有效。在 Telegram 里向机器人发送：
+                请在 10
+                分钟内复制下方命令并在私聊中发送给机器人，或点击链接直接跳转绑定：
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <code className="font-mono text-title-3-semibold tracking-wider text-accent-900">
@@ -550,7 +552,7 @@ function TelegramSection() {
                   </a>
                 ) : null}
                 <span className="text-caption-1-regular text-accent-700">
-                  绑定完成后点「刷新状态」
+                  发送指令后，点击右上角「刷新状态」即可查看绑定结果
                 </span>
               </div>
             </div>
@@ -558,7 +560,8 @@ function TelegramSection() {
 
           {data.links.length === 0 ? (
             <p className="text-caption-1-regular text-text-tertiary">
-              尚未绑定任何 Telegram 会话。
+              暂未绑定任何 Telegram
+              会话。点击上方「生成绑定码」，即可开启新邮件实时推送。
             </p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -742,7 +745,10 @@ function SecuritySection() {
   }
 
   return (
-    <PageSection title="登录与安全" description="邮箱验证状态与 Passkey">
+    <PageSection
+      title="登录与安全"
+      description="管理账号的邮箱验证状态，以及用于快捷登录的通行密钥（Passkey）"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-body-regular text-text-primary">邮箱验证</span>
@@ -763,7 +769,7 @@ function SecuritySection() {
       </div>
       {!verificationRequired ? (
         <p className="mt-1 text-caption-1-regular text-text-tertiary">
-          站点未开启邮箱验证。
+          当前站点未强制要求验证邮箱，账号可正常使用全部功能。
         </p>
       ) : null}
 
@@ -781,11 +787,12 @@ function SecuritySection() {
 
       {!passkeyEnabled ? (
         <p className="mt-2 text-caption-1-regular text-text-tertiary">
-          管理员尚未启用 Passkey 登录。
+          本站暂未开启 Passkey 无密码登录功能。
         </p>
       ) : !supported ? (
         <p className="mt-2 text-caption-1-regular text-text-tertiary">
-          当前浏览器或环境不支持 Passkey（需要 HTTPS 或 localhost）。
+          当前浏览器或访问环境不支持 Passkey（请使用支持的现代浏览器并通过安全的
+          HTTPS 连接访问）。
         </p>
       ) : (
         <>
@@ -816,7 +823,7 @@ function SecuritySection() {
             ) : null}
             {!loading && passkeys.length === 0 ? (
               <p className="text-caption-1-regular text-text-tertiary">
-                还没有绑定 Passkey
+                暂未添加通行密钥。绑定后可使用指纹、面容或设备锁屏快捷登录。
               </p>
             ) : null}
             {passkeys.map((item) => (
@@ -977,7 +984,7 @@ function SsoSection() {
   return (
     <PageSection
       title="第三方账号"
-      description="绑定后可用对应平台直接登录；解绑前请确认还有其他可用的登录方式"
+      description="绑定外部账号后，可直接通过对应平台快捷登录本站。为避免无法登录，请至少保留一种可用的登录方式"
       actions={
         <Button
           size="small"
@@ -1009,7 +1016,7 @@ function SsoSection() {
         <div className="flex flex-col gap-2">
           {accounts.length === 0 ? (
             <p className="text-caption-1-regular text-text-tertiary">
-              还没有绑定任何登录账号。
+              暂未关联任何外部登录账号。
             </p>
           ) : null}
 
@@ -1100,7 +1107,7 @@ function SsoSection() {
           {bindable.length === 0 &&
           !accounts.some((row) => row.kind !== 'email') ? (
             <p className="text-caption-1-regular text-text-tertiary">
-              管理员尚未配置可绑定的第三方登录方式。
+              当前站点暂未开放可绑定的第三方登录方式。
             </p>
           ) : null}
 

@@ -149,7 +149,7 @@ export function Toaster({
   position = "bottom-end",
   limit = 3,
   duration = 5000,
-  "aria-label": ariaLabel = "Notifications",
+  "aria-label": ariaLabel = "系统通知",
   closeLabel,
   className,
 }: ToasterProps) {

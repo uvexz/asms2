@@ -284,7 +284,7 @@ export function InboxExhibit() {
 
             <div className="mt-auto flex items-center gap-1.5 border-t border-separator-border pt-2.5 text-caption-1-regular text-text-tertiary">
               <RiAttachment2 className="size-3.5 shrink-0" aria-hidden />2
-              个附件 · 只记录元数据
+              个附件 · 仅显示名称与大小
             </div>
           </div>
         </div>
@@ -325,8 +325,11 @@ export function TempExhibit({ ttlLabel }: { ttlLabel: string }) {
             <div className="h-full w-[78%] rounded-full bg-accent-500" />
           </div>
 
-          <p className="mt-3 font-mono text-caption-2-regular text-text-secondary">
-            expires_at 2026-11-19 01:12
+          <p className="mt-3 text-caption-1-regular text-text-secondary">
+            有效期至{' '}
+            <span dir="ltr" className="font-mono">
+              2026-11-19 01:12
+            </span>
           </p>
         </div>
 
@@ -356,18 +359,20 @@ export function TempExhibit({ ttlLabel }: { ttlLabel: string }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-1 border-t border-separator-border bg-background-secondary-default px-5 py-3 font-mono text-caption-2-regular text-text-secondary md:px-6">
+      <div className="flex flex-col gap-1 border-t border-separator-border bg-background-secondary-default px-5 py-3 text-caption-2-regular text-text-secondary md:px-6">
         <p className="flex flex-wrap gap-x-3 md:flex-nowrap">
-          <span className="whitespace-nowrap md:w-16">t+00:47</span>
-          <span className="whitespace-nowrap md:w-24">收到 1 封</span>
+          <span className="whitespace-nowrap font-mono md:w-20">第 47 分钟</span>
+          <span className="whitespace-nowrap md:w-20">收到 1 封</span>
           <span className="whitespace-nowrap text-text-primary">
-            retained_at 2026-11-19 00:47
+            已自动转为永久保留（2026-11-19 00:47）
           </span>
         </p>
         <p className="flex flex-wrap gap-x-3 md:flex-nowrap">
-          <span className="whitespace-nowrap md:w-16">t+01:00</span>
-          <span className="whitespace-nowrap md:w-24">收到 0 封</span>
-          <span className="whitespace-nowrap">expires_at 已失效，不复活</span>
+          <span className="whitespace-nowrap font-mono md:w-20">满 1 小时</span>
+          <span className="whitespace-nowrap md:w-20">未收到邮件</span>
+          <span className="whitespace-nowrap">
+            地址已失效，不再接收新邮件
+          </span>
         </p>
       </div>
     </Frame>
@@ -382,10 +387,10 @@ export function TelegramExhibit() {
           <div className="flex items-center gap-2 border-b border-separator-border pb-3">
             <Avatar size="sm" initials="A" />
             <span className="text-body-2-semibold text-text-primary">
-              asms2 bot
+              asms2 助手
             </span>
-            <span className="font-mono text-caption-2-regular text-text-tertiary">
-              private chat
+            <span className="text-caption-2-regular text-text-tertiary">
+              私聊
             </span>
           </div>
 
@@ -432,9 +437,12 @@ export function TelegramExhibit() {
         <div className="border-t border-separator-border p-5 md:border-s md:border-t-0 md:p-6">
           <dl className="flex flex-col gap-3">
             {[
-              { command: '/new [前缀]', note: '建临时地址，不填就随机' },
-              { command: '/list', note: '按未读数排的邮箱列表' },
-              { command: '/help', note: '全部命令与按钮说明' },
+              {
+                command: '/new [前缀]',
+                note: '创建临时邮箱（不填前缀则随机生成）',
+              },
+              { command: '/list', note: '查看我的邮箱列表与未读数量' },
+              { command: '/help', note: '查看全部可用命令与操作说明' },
             ].map((item) => (
               <div key={item.command}>
                 <dt
@@ -449,8 +457,8 @@ export function TelegramExhibit() {
               </div>
             ))}
           </dl>
-          <p className="mt-6 font-mono text-caption-2-regular text-text-tertiary">
-            只处理私聊 · 群组一律拒绝
+          <p className="mt-6 text-caption-2-regular text-text-tertiary">
+            仅支持私聊使用，群组内不响应
           </p>
         </div>
       </div>
@@ -602,8 +610,8 @@ curl -X POST $SITE/api/v1/mailboxes \\
         </div>
       </div>
 
-      <p className="border-t border-separator-border bg-background-secondary-default px-4 py-2.5 font-mono text-caption-2-regular text-text-secondary">
-        key 只显示一次 · 默认 120 次 / 分钟 · 超额返回 429
+      <p className="border-t border-separator-border bg-background-secondary-default px-4 py-2.5 text-caption-2-regular text-text-secondary">
+        API Key 仅在创建时显示一次 · 限流 120 次/分钟（超限返回 429）
       </p>
     </Frame>
   )

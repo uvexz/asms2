@@ -18,7 +18,7 @@ import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 
 export const Route = createFileRoute('/admin/users')({
-  head: () => ({ meta: [{ title: '用户 · 管理后台' }] }),
+  head: () => ({ meta: [{ title: '用户管理 · 管理后台' }] }),
   component: AdminUsers,
 })
 
@@ -85,8 +85,8 @@ function AdminUsers() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="用户"
-        description="配额留空表示跟随站点默认值"
+        title="用户管理"
+        description="管理用户角色、封禁状态与个人配额（配额留空即沿用站点默认设置）"
         actions={
           <div className="flex items-end gap-2">
             <Input

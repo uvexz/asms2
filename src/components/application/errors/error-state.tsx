@@ -38,7 +38,7 @@ export function ErrorState({
   const message = unauthorized
     ? '请重新登录后再试。'
     : notFound
-      ? '它可能已被删除，或你没有访问权限。'
+      ? '你要查看的内容可能已被删除，或当前账号暂无权限访问。'
       : errorMessageOf(error)
 
   return (

@@ -205,7 +205,7 @@ export function Notification({
   avatar,
   actions,
   dismissible = true,
-  closeLabel = "Dismiss notification",
+  closeLabel = "关闭通知",
   onDismiss,
   autoDismissDuration,
   paused = false,
@@ -354,7 +354,7 @@ export function NotificationViewport({
   position,
   placement,
   className,
-  "aria-label": ariaLabel = "Notifications",
+  "aria-label": ariaLabel = "系统通知",
   ...props
 }: NotificationViewportProps) {
   const direction = useDirection();

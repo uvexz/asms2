@@ -163,7 +163,7 @@ export function MessageReader({
   if (!message) {
     return (
       <div className="flex flex-1 items-center justify-center p-8 text-body-regular text-text-tertiary">
-        邮件不存在或已被删除
+        该邮件不存在或已被删除
       </div>
     )
   }
@@ -172,6 +172,10 @@ export function MessageReader({
   const canReply = Boolean(
     fromMailbox && (fromMailbox.kind === 'permanent' || site.allowTempSend),
   )
+  const replyDisabledHint =
+    !canReply && fromMailbox?.kind === 'temp' && !site.allowTempSend
+      ? '临时邮箱默认仅支持收信，暂不支持回复'
+      : undefined
 
   async function act(
     action: 'trash' | 'unread' | 'star' | 'archive' | 'spam' | 'inbox',
@@ -250,6 +254,7 @@ export function MessageReader({
             size="small"
             icon={RiCornerUpLeftLine}
             aria-label="回复"
+            title={replyDisabledHint}
             disabled={!canReply}
             onClick={() => {
               if (!canReply || !fromMailbox) return
@@ -357,7 +362,7 @@ export function MessageReader({
                 {!allowImages ? (
                   <div className="flex items-center justify-between gap-3 border-b border-separator-border bg-background-tertiary-default px-4 py-2">
                     <span className="text-caption-1-regular text-text-secondary">
-                      为保护隐私，远程图片已默认屏蔽
+                      为防止追踪你的阅读行为，邮件中的外部图片已默认隐藏
                     </span>
                     <Button
                       size="small"
@@ -382,10 +387,11 @@ export function MessageReader({
             )}
 
             {message.direction === 'inbound' ? (
-              <div className="pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Button
                   variant="secondary"
                   leadingIcon={RiCornerUpLeftLine}
+                  title={replyDisabledHint}
                   disabled={!canReply}
                   onClick={() => {
                     if (!canReply || !fromMailbox) return
@@ -400,6 +406,11 @@ export function MessageReader({
                 >
                   回复
                 </Button>
+                {replyDisabledHint ? (
+                  <span className="text-caption-1-regular text-text-tertiary">
+                    {replyDisabledHint}
+                  </span>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -417,9 +428,12 @@ export function ReaderPlaceholder() {
         className="size-12 text-foreground-icon-quaternary"
         aria-hidden
       />
-      <p className="text-body-medium text-text-secondary">选择一封邮件查看</p>
+      <p className="text-body-medium text-text-secondary">
+        选择一封邮件开始阅读
+      </p>
       <p className="max-w-xs text-caption-1-regular text-text-tertiary">
-        左侧列表默认展示全部邮箱的邮件，你也可以在侧边栏切换到单个邮箱。
+        当前默认展示全部邮箱的邮件，你也可以在左侧边栏切换指定邮箱；按 C
+        键可快速写信。
       </p>
     </section>
   )

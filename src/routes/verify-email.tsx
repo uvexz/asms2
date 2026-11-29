@@ -111,10 +111,11 @@ function VerifyEmailPage() {
           <span className="text-body-medium text-text-primary">
             {session?.email}
           </span>{' '}
-          发送了一封验证邮件。点击邮件里的链接后即可进入邮箱。
+          发送了一封验证邮件，请点击邮件中的链接完成验证，之后即可进入邮箱收发邮件。
         </p>
         <p className="mt-2 text-caption-1-regular text-text-tertiary">
-          没收到？检查一下垃圾邮件，或者重新发送。验证链接 1 小时内有效。
+          未收到邮件？请先检查垃圾邮件箱，或点击下方按钮重新发送（链接 1
+          小时内有效）。
         </p>
 
         <div className="mt-6 flex flex-col gap-2">

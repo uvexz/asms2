@@ -75,7 +75,7 @@ function RegisterPage() {
             注册已关闭
           </h1>
           <p className="mt-2 text-body-regular text-text-secondary">
-            当前站点不接受新用户注册，请联系管理员开通账号。
+            站点暂未开放自助注册，如需使用请联系管理员为你开通账号。
           </p>
         </div>
       </div>
@@ -163,7 +163,9 @@ function RegisterPage() {
 
   async function handlePasskey() {
     // Passkey 只能绑定已有账号，注册页不提供（用户可先注册再到设置里绑定）
-    toast.info('请先使用其他方式注册，然后在个人设置里绑定 Passkey')
+    toast.info(
+      'Passkey 暂不支持直接注册新账号，请先通过其他方式完成注册，登录后在「个人设置」中绑定',
+    )
   }
 
   return (
@@ -177,10 +179,10 @@ function RegisterPage() {
             !emailEnabled
               ? '选择一种登录方式创建账号'
               : whitelistBlocksAll
-                ? '邮箱注册暂不可用，请联系管理员'
+                ? '邮箱注册暂不可用，请联系站点管理员'
                 : whitelistActive
-                  ? '邮箱后缀由管理员限定，填写前缀并选择后缀即可注册'
-                  : '创建账号后即可生成长期与临时邮箱'
+                  ? '当前仅支持使用指定域名的邮箱注册：请填写邮箱前缀并在右侧选择可用后缀'
+                  : '注册账号后即可使用网页收发邮件，随时生成长期或临时邮箱'
           }
           providers={[]}
           showEmailForm={emailEnabled && !whitelistBlocksAll}
@@ -206,7 +208,7 @@ function RegisterPage() {
               />
             ) : (
               <p className="rounded-xl border border-dashed border-border-button-default p-4 text-center text-caption-1-regular text-text-tertiary">
-                管理员尚未配置登录方式，请联系管理员。
+                当前暂未开放可用的注册方式，请联系站点管理员处理。
               </p>
             )
           }
@@ -232,7 +234,7 @@ function RegisterPage() {
                 隐私政策
               </Link>
               <span className="mt-1 block">
-                {site.footerText ?? `${site.siteName} · A Simple Mail Server`}
+                {site.footerText ?? `${site.siteName} · 轻量网页邮箱服务`}
               </span>
             </>
           }

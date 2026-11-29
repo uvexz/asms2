@@ -257,14 +257,14 @@ export function ThemeToggle({
     const small = size === "small" && !glass;
     const sidebarSurface = appearance === "sidebar-segmented";
     const options = [
-      { mode: "light" as const, label: "Use light mode", Icon: RiSunLine },
-      { mode: "dark" as const, label: "Use dark mode", Icon: RiMoonLine },
+      { mode: "light" as const, label: "切换到浅色模式", Icon: RiSunLine },
+      { mode: "dark" as const, label: "切换到深色模式", Icon: RiMoonLine },
     ];
 
     return localize((
       <div
         role="group"
-        aria-label="Theme"
+        aria-label="外观主题"
         className={cx(
           "relative inline-flex w-fit items-center gap-1 rounded-full p-1",
           // Mobile: 2px padding + 28px segments = 32px tall, matching the
@@ -306,7 +306,7 @@ export function ThemeToggle({
               type="button"
               aria-label={label}
               aria-pressed={selected}
-              title={mode === "light" ? "Light mode" : "Dark mode"}
+              title={mode === "light" ? "浅色模式" : "深色模式"}
               onClick={(event) => {
                 if (selected) return;
                 const pointerOrigin =
@@ -349,9 +349,9 @@ export function ThemeToggle({
     return localize((
       <button
         type="button"
-        aria-label={dark ? "Use light mode" : "Use dark mode"}
+        aria-label={dark ? "切换到浅色模式" : "切换到深色模式"}
         aria-pressed={dark}
-        title={dark ? "Light mode" : "Dark mode"}
+        title={dark ? "浅色模式" : "深色模式"}
         onClick={(event) => {
           const pointerOrigin =
             event.clientX === 0 && event.clientY === 0
@@ -392,7 +392,7 @@ export function ThemeToggle({
           duration: transitionDuration,
         });
       }}
-      aria-label="Dark mode"
+      aria-label="深色模式"
       className={({ isFocusVisible }) =>
         cx(
           "flex w-full cursor-pointer items-center justify-between rounded-2lg p-2",
@@ -406,7 +406,7 @@ export function ThemeToggle({
         <>
           <span className="flex min-w-0 items-center gap-2">
             <RiMoonLine className="size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />
-            <span className="text-body-medium text-text-secondary">Dark mode</span>
+            <span className="text-body-medium text-text-secondary">深色模式</span>
           </span>
           <SwitchTrack state={state} size="sm" shape="pill" />
         </>

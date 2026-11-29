@@ -20,7 +20,7 @@ import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 
 export const Route = createFileRoute('/admin/logs')({
-  head: () => ({ meta: [{ title: '日志 · 管理后台' }] }),
+  head: () => ({ meta: [{ title: '系统日志 · 管理后台' }] }),
   component: AdminLogs,
 })
 
@@ -62,8 +62,8 @@ function AdminLogs() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="日志"
-        description="审计操作、Webhook 事件，以及无法投递的收件墓碑"
+        title="系统日志"
+        description="查看管理员操作审计、收发回调事件记录，以及未能投递成功的来信排查日志"
         actions={
           <SegmentedControl
             selectedKeys={[tab]}
@@ -103,10 +103,10 @@ function AdminLogs() {
         {!active.isLoading && !active.isError && rows.length === 0 ? (
           <EmptyHint>
             {tab === 'audit'
-              ? '还没有管理操作'
+              ? '暂无管理操作记录'
               : tab === 'webhook'
-                ? '还没有收到 Webhook'
-                : '没有未投递的收件'}
+                ? '暂无回调事件记录'
+                : '暂无未投递的来信记录'}
           </EmptyHint>
         ) : null}
 

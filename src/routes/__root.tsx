@@ -67,7 +67,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
           name: 'description',
           content: loaderData
             ? loaderData.site.siteDescription
-            : 'A Simple Mail Server',
+            : '简洁轻量的网页邮箱与临时邮箱服务',
         },
       ],
       links: [
