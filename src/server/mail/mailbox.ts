@@ -3,7 +3,7 @@ import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
 import { domain, mailbox, message } from '#/db/schema'
-import { AppError } from '#/server/errors'
+import { AppError, logError } from '#/server/errors'
 import { getSiteSettings } from '#/server/settings'
 import { MAILBOX_LIST_LIMIT } from '#/lib/limits'
 import { randomNameLocalPart } from '#/lib/name-prefix'
@@ -17,6 +17,7 @@ import {
   softDeleteMailbox,
   TEMP_MAILBOXES_PER_HOUR,
 } from './mailbox-quota'
+import { deliverWelcomeMessage, isFirstPermanentMailbox } from './welcome'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
 
@@ -273,6 +274,10 @@ export async function createMailbox(
   })
 
   try {
+    // 必须在写入前判断:写入后 count 至少为 1,永远拿不到「第一封」的时机
+    const firstPermanent =
+      input.kind === 'permanent' ? await isFirstPermanentMailbox(userId) : false
+
     const inserted = await db
       .insert(mailbox)
       .values({
@@ -291,7 +296,25 @@ export async function createMailbox(
       .returning()
 
     const row = inserted[0]
-    return toView({ ...row, domain: targetDomain.hostname, unread: 0 })
+
+    // 欢迎邮件是附加体验:投递失败只记日志,不能让邮箱创建失败
+    const welcomed = firstPermanent
+      ? await deliverWelcomeMessage({
+          userId,
+          mailboxId,
+          mailboxAddress: address,
+          siteName: settings.siteName,
+        }).catch((error) => {
+          logError('[welcome] deliver failed:', error)
+          return false
+        })
+      : false
+
+    return toView({
+      ...row,
+      domain: targetDomain.hostname,
+      unread: welcomed ? 1 : 0,
+    })
   } catch (error) {
     // 地址冲突/写入失败时释放预占，避免占用名额直到下一次 sweep。
     await releaseMailboxQuota(mailboxId).catch(() => undefined)

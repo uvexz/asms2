@@ -23,6 +23,8 @@ import { domainsQuery, prependMailboxToCaches } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 
+import { requestMailRefresh } from './refresh-bus'
+
 const rootApi = getRouteApi('__root__')
 
 function ttlLabel(minutes: number): string {
@@ -102,6 +104,8 @@ export function CreateMailboxModal({
         .writeText(result.data.address)
         .catch(() => undefined)
       prependMailboxToCaches(queryClient, result.data)
+      // 第一个长期邮箱会收到系统欢迎邮件,刷新列表让它在当前视图里立即出现
+      if (result.data.unreadCount > 0) requestMailRefresh()
       void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
       onOpenChange(false)
     } catch {
