@@ -3,7 +3,11 @@
 | 文档                                                 | 内容                                                                             |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
 | [architecture.md](./architecture.md)                 | 定位与边界、模块划分、数据模型、权限模型、关键流程、前端方案、安全与关键决策     |
-| [deployment.md](./deployment.md)                     | 环境变量、构建运行、Nginx、定时任务、备份回滚、观测与排障                        |
+| [deployment.md](./deployment.md)                     | 环境变量、构建运行、Nginx、定时任务、备份回滚、观测与排障、托管平台入口          |
+| [deploy/vercel.md](./deploy/vercel.md)               | Vercel 部署:Turso、函数请求体上限、外部 cron、Webhook 与验证                     |
+| [deploy/cloudflare.md](./deploy/cloudflare.md)       | Cloudflare Workers 部署:workerd、`nodejs_compat`、Wrangler、外部 cron            |
+| [deploy/amplify.md](./deploy/amplify.md)             | AWS Amplify 部署:`amplify.yml`、Bun、SSR Compute、6MB 请求体                     |
+| [deploy/edgeone.md](./deploy/edgeone.md)             | EdgeOne Pages 部署:Node 云函数、`.edgeone` 产物、构建变量与域名                  |
 | [providers/resend.md](./providers/resend.md)         | Resend 接入步骤、Webhook 配置、发件规则、限制与排查                              |
 | [providers/unitpost.md](./providers/unitpost.md)     | UnitPost 接入：API Key、Receiving 与 MX、Svix 验签、发件规则                     |
 | [providers/ahasend.md](./providers/ahasend.md)       | AhaSend 接入：Account ID、Conversation 发件、Routes 收件、Standard Webhooks 验签 |
@@ -22,7 +26,7 @@
 
 刚接手，先读 [architecture.md](./architecture.md) 的「定位与边界」——不理解"为什么不能退信"，后面一半的设计都会看着别扭。接着看 [development.md](./development.md)，跑起来再说。
 
-准备上线就照 [deployment.md](./deployment.md) 的顺序走：环境变量 → 迁移 → 构建 → Nginx → cron，中间不要跳步。
+准备上线就照 [deployment.md](./deployment.md) 的顺序走：环境变量 → 迁移 → 构建 → Nginx → cron，中间不要跳步。要部署到托管平台,从同文档的「部署到托管平台」进对应教程;平台的无持久磁盘、请求体上限和 cron 限制和自托管不一样,先看那一节再动手。
 
 收不到邮件这类问题，八成和某个具体服务商有关，直接翻对应的接入文档，末尾都有排查段；先确认 `dig MX` 指对了地方，再看后台的 Webhook 日志和未投递记录。
 

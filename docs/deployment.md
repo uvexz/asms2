@@ -32,9 +32,37 @@ node .output/server/index.mjs
 ```
 
 - 构建出来是个自包含的 Node 服务（Nitro `node-server`），默认监听 3000。
-- Node ≥ 20 就行。`better-sqlite3` 早就移掉了，不用编译原生模块，libSQL 自带绑定。
+- Node 需要 `^20.19.0 || >=22.12.0`(Vite 8 的要求,和 `nitro` 的 engines 一致)。`better-sqlite3` 早就移掉了，不用编译原生模块，libSQL 自带绑定。
 - 健康检查别只探端口，请求 `/login` 更有意义——它要过 SSR 和数据库。
 - **上线后第一件事：让管理员注册 `admin@<域名>` 长期邮箱**。`postmaster`、`abuse`、`noreply` 这些保留前缀的来信会统一转投到它，用来接功能和职能邮件；不建，这些信就按 unrouted 处理了。
+
+### 部署到托管平台(Serverless / Edge)
+
+默认产物是 `node-server`,按上面的方式跑在常驻进程里。要放到托管平台时用 `NITRO_PRESET` 切换 Nitro 预设,不需要改业务代码:
+
+```bash
+NITRO_PRESET=vercel bun run build
+NITRO_PRESET=cloudflare_module bun run build
+NITRO_PRESET=aws_amplify bun run build
+NITRO_PRESET=edgeone_pages bun run build
+```
+
+同一份代码要同时部署多个平台时,优先用环境变量;只服务一个平台也可以把 `preset` 写进 `vite.config.ts` 的 `nitro()` 配置。
+
+| 平台               | 预设                | 运行环境                         | 请求体上限        | 教程                                           |
+| ------------------ | ------------------- | -------------------------------- | ----------------- | ---------------------------------------------- |
+| Vercel             | `vercel`            | Node.js 函数                     | 4.5MB(可升 20MiB) | [deploy/vercel.md](./deploy/vercel.md)         |
+| Cloudflare Workers | `cloudflare_module` | workerd + `nodejs_compat`        | 100MB             | [deploy/cloudflare.md](./deploy/cloudflare.md) |
+| AWS Amplify        | `aws_amplify`       | Node.js 20(Lambda / SSR Compute) | 6MB               | [deploy/amplify.md](./deploy/amplify.md)       |
+| EdgeOne Pages      | `edgeone_pages`     | Node.js 20 云函数                | 6MB               | [deploy/edgeone.md](./deploy/edgeone.md)       |
+
+不管选哪个平台,有三件事和自托管不同:
+
+1. **数据库必须换成 Turso**。函数和边缘运行时没有持久磁盘,`DATABASE_URL=file:...` 每次冷启动都是空库,必须用 `libsql://` + `DATABASE_AUTH_TOKEN`,并在本地执行 `bun run db:migrate`。
+2. **cron 要自己找调度源**。平台原生定时器不一定能直接打 `POST /api/cron/sweep`(例如 Vercel Cron 只发 GET,EdgeOne/Amplify 没有 HTTP 定时器),多数情况用外部调度器带 Bearer `CRON_SECRET` 请求。见各平台教程的定时任务一节。
+3. **注意请求体上限**。发信附件合计 10MB,base64 后约 13.4MB:Cloudflare 放得下,Vercel 默认 4.5MB 会被 413,Amplify 和 EdgeOne 的 6MB 上限则要求单封附件控制在 4MB 左右。入站 Webhook 也受同一限制。
+
+平台侧的完整步骤、环境变量、Webhook、域名和验证清单在 [`deploy/`](./deploy/) 下,每个平台一篇。托管平台不需要第 3 节的 Nginx,也不需要第 4 节的系统 cron,分别用平台域名和外部调度替代。
 
 ## 3. Nginx 反向代理
 

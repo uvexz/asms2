@@ -15,6 +15,10 @@ dist-ssr
 .wrangler
 .output
 .vinxi
+.amplify*
+.edgeone
+.vercel
+.dev.vars
 __unconfig*
 todos.json
 data/*.db
