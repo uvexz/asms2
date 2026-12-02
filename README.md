@@ -14,7 +14,7 @@
 - **登录**：邮箱密码（邮箱验证可开可关）、Google / GitHub / OIDC、Passkey、对外 API Key。找回密码走系统邮件通道。
 - **防滥用**：注册 / 登录 / 找回密码前浏览器做一次工作量证明（自托管，不依赖第三方），按 IP 限流（计数存库），新账号默认 24 小时后才能发信，页面下发 nonce 版 CSP。
 - **Telegram**：新邮件推到私聊，识别到验证码会单独拎出来；`/new` 直接在对话里开临时地址。只处理私聊，群组消息一律拒绝。
-- **对外 API**：`/api/v1/mailboxes`、`/api/v1/send`、`/api/v1/messages`，Key 鉴权，带限流。
+- **对外 API**：`/api/v1/mailboxes`、`/api/v1/send`、`/api/v1/messages`，另有 addy.io 兼容的 `/api/v1/aliases`，可在 Bitwarden 生成器里直接创建临时邮箱;Key 鉴权，带限流。
 - **定时任务**：过期邮箱、回收站、墓碑、Webhook 事件、Telegram 去重记录的清理。
 
 ## 服务商

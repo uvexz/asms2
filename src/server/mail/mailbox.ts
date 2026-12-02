@@ -6,6 +6,7 @@ import { domain, mailbox, message } from '#/db/schema'
 import { AppError } from '#/server/errors'
 import { getSiteSettings } from '#/server/settings'
 import { MAILBOX_LIST_LIMIT } from '#/lib/limits'
+import { randomNameLocalPart } from '#/lib/name-prefix'
 
 import { validateLocalPart } from './address'
 import {
@@ -299,6 +300,110 @@ export async function createMailbox(
     }
     throw error
   }
+}
+
+/** 归一化调用方传入的域名:去掉 @ 前缀、末尾点与空白,统一小写。 */
+function normalizeHostname(input: string): string {
+  return input.trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '')
+}
+
+/** 按主机名找「可用于创建临时邮箱」的域名,与 resolveDomain 的准入条件一致。 */
+async function resolveTempDomainByHostname(hostname: string) {
+  return (
+    await db
+      .select()
+      .from(domain)
+      .where(
+        and(
+          eq(domain.hostname, hostname),
+          eq(domain.status, 'verified'),
+          eq(domain.receivingEnabled, true),
+          eq(domain.allowTempCreate, true),
+        ),
+      )
+      .limit(1)
+  ).at(0)
+}
+
+export interface CreateTempAliasInput {
+  /** 调用方要求的域名(addy.io 的 domain 字段);缺省时使用站点默认临时域。 */
+  domain?: string
+  /** 仅作备注,写入 displayName,截断到列上限。 */
+  description?: string
+}
+
+/**
+ * 供 addy.io 兼容接口使用:随机前缀创建临时邮箱。
+ *
+ * 随机地址撞上冷却墓碑/并发占用时重试几次;其余错误(额度、域名不可用、
+ * 站点关闭选择等)原样抛给调用方,避免把配额错误伪装成地址冲突。
+ */
+export async function createTempAlias(
+  userId: string,
+  input: CreateTempAliasInput = {},
+): Promise<MailboxView> {
+  const settings = await getSiteSettings()
+  // randomNameLocalPart 至少需要 8 位;存量站点若被改成更小值,明确报配置错误。
+  if (settings.prefixMax < 8) {
+    throw new AppError('internal', '站点前缀配置异常,请联系管理员', 500)
+  }
+
+  const requested = input.domain ? normalizeHostname(input.domain) : ''
+  if (input.domain && !requested) {
+    throw new AppError('validation_failed', '域名格式不正确')
+  }
+  let targetDomainId: string
+  if (requested) {
+    const found = await resolveTempDomainByHostname(requested)
+    if (!found) {
+      throw new AppError(
+        'validation_failed',
+        `域名 ${requested} 当前不可用于创建临时邮箱`,
+        400,
+      )
+    }
+    if (!settings.allowUserDomainChoice) {
+      // 站点关闭域名选择时只接受默认临时域,和面板/Telegram 的规则保持一致。
+      const fallback = await resolveDomain('temp', undefined)
+      if (fallback.hostname !== found.hostname) {
+        throw new AppError(
+          'validation_failed',
+          `站点已关闭域名选择,请使用 ${fallback.hostname}`,
+          400,
+        )
+      }
+    }
+    targetDomainId = found.id
+  } else {
+    targetDomainId = (await resolveDomain('temp', undefined)).id
+  }
+
+  const displayName = input.description?.trim().slice(0, 60) || undefined
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      return await createMailbox(userId, {
+        kind: 'temp',
+        localPart: randomNameLocalPart({
+          minLength: settings.tempPrefixMin,
+          maxLength: settings.prefixMax,
+        }),
+        domainId: targetDomainId,
+        displayName,
+      })
+    } catch (error) {
+      if (
+        error instanceof AppError &&
+        error.code === 'address_taken' &&
+        attempt < 4
+      ) {
+        continue
+      }
+      throw error
+    }
+  }
+
+  throw new AppError('address_taken', '生成地址失败,请重试', 409)
 }
 
 export async function removeMailbox(userId: string, mailboxId: string) {

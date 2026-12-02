@@ -106,6 +106,27 @@ export const apiCreateMailboxSchema = createMailboxSchema.extend({
   kind: createMailboxSchema.shape.kind.default('permanent'),
 })
 
+/**
+ * addy.io 兼容的创建别名请求。Bitwarden 只会发 domain + description,
+ * 两者都按可选处理(domain 缺省时回落到站点默认临时域)。
+ */
+export const apiAliasCreateSchema = z.object({
+  domain: z.preprocess(
+    (value) => (value === '' || value === null ? undefined : value),
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(253)
+      .regex(/^@?[a-z0-9.-]+$/i, '域名格式不正确')
+      .optional(),
+  ),
+  description: z.preprocess(
+    (value) => (value === '' || value === null ? undefined : value),
+    z.string().trim().min(1).max(200).optional(),
+  ),
+})
+
 // 收件人总数在 sendMail 里按 to + cc + bcc 合并校验；这里只挡住超大载荷。
 export const recipientField = z.union([
   z.string().max(4_000),

@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   RiArrowDownSLine,
   RiFileTextLine,
+  RiKey2Line,
   RiLogoutBoxRLine,
   RiMailLine,
   RiSettings4Line,
@@ -142,6 +143,13 @@ export function SidebarAccount() {
             }}
           >
             <RiSettings4Line className="size-4" aria-hidden /> 个人设置
+          </DropdownItem>
+          <DropdownItem
+            onSelect={() => {
+              void navigate({ to: '/apis' })
+            }}
+          >
+            <RiKey2Line className="size-4" aria-hidden /> API 管理
           </DropdownItem>
           {session?.role === 'admin' ? (
             inAdmin ? (

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ApisRouteImport } from './routes/apis'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MailRouteImport } from './routes/mail'
@@ -34,6 +35,7 @@ import { Route as MailMessageIdRouteImport } from './routes/mail.$messageId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram/webhook'
+import { Route as ApiV1AliasesRouteImport } from './routes/api/v1/aliases'
 import { Route as ApiV1MailboxesRouteImport } from './routes/api/v1/mailboxes'
 import { Route as ApiV1MessagesRouteImport } from './routes/api/v1/messages'
 import { Route as ApiV1SendRouteImport } from './routes/api/v1/send'
@@ -47,6 +49,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApisRoute = ApisRouteImport.update({
+  id: '/apis',
+  path: '/apis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -164,6 +171,11 @@ const ApiTelegramWebhookRoute = ApiTelegramWebhookRouteImport.update({
   path: '/api/telegram/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1AliasesRoute = ApiV1AliasesRouteImport.update({
+  id: '/api/v1/aliases',
+  path: '/api/v1/aliases',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1MailboxesRoute = ApiV1MailboxesRouteImport.update({
   id: '/api/v1/mailboxes',
   path: '/api/v1/mailboxes',
@@ -189,6 +201,7 @@ const ApiWebhooksProviderEndpointIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/apis': typeof ApisRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/mail': typeof MailRouteWithChildren
@@ -212,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/v1/aliases': typeof ApiV1AliasesRoute
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
@@ -219,6 +233,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/apis': typeof ApisRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
@@ -241,6 +256,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/v1/aliases': typeof ApiV1AliasesRoute
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
@@ -250,6 +266,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/apis': typeof ApisRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/mail': typeof MailRouteWithChildren
@@ -273,6 +290,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/v1/aliases': typeof ApiV1AliasesRoute
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
@@ -283,6 +301,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/apis'
     | '/forgot-password'
     | '/login'
     | '/mail'
@@ -306,6 +325,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
+    | '/api/v1/aliases'
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
@@ -313,6 +333,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/apis'
     | '/forgot-password'
     | '/login'
     | '/privacy'
@@ -335,6 +356,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
+    | '/api/v1/aliases'
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
@@ -343,6 +365,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/apis'
     | '/forgot-password'
     | '/login'
     | '/mail'
@@ -366,6 +389,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
+    | '/api/v1/aliases'
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
@@ -375,6 +399,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
+  ApisRoute: typeof ApisRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   MailRoute: typeof MailRouteWithChildren
@@ -388,6 +413,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronSweepRoute: typeof ApiCronSweepRoute
   ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
+  ApiV1AliasesRoute: typeof ApiV1AliasesRoute
   ApiV1MailboxesRoute: typeof ApiV1MailboxesRoute
   ApiV1MessagesRoute: typeof ApiV1MessagesRoute
   ApiV1SendRoute: typeof ApiV1SendRoute
@@ -408,6 +434,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apis': {
+      id: '/apis'
+      path: '/apis'
+      fullPath: '/apis'
+      preLoaderRoute: typeof ApisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -571,6 +604,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/aliases': {
+      id: '/api/v1/aliases'
+      path: '/api/v1/aliases'
+      fullPath: '/api/v1/aliases'
+      preLoaderRoute: typeof ApiV1AliasesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/mailboxes': {
       id: '/api/v1/mailboxes'
       path: '/api/v1/mailboxes'
@@ -641,6 +681,7 @@ const MailRouteWithChildren = MailRoute._addFileChildren(MailRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
+  ApisRoute: ApisRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   MailRoute: MailRouteWithChildren,
@@ -654,6 +695,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronSweepRoute: ApiCronSweepRoute,
   ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
+  ApiV1AliasesRoute: ApiV1AliasesRoute,
   ApiV1MailboxesRoute: ApiV1MailboxesRoute,
   ApiV1MessagesRoute: ApiV1MessagesRoute,
   ApiV1SendRoute: ApiV1SendRoute,

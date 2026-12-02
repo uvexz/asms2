@@ -64,61 +64,18 @@ export const Route = createFileRoute('/settings')({
   component: SettingsPage,
 })
 
-interface ApiKeyRow {
-  id: string
-  name?: string | null
-  start?: string | null
-  createdAt?: string | Date
-  lastRequest?: string | Date | null
-  enabled?: boolean | null
-}
-
-interface ApiKeyClient {
-  list: () => Promise<{
-    data?: { apiKeys?: ApiKeyRow[] }
-    error?: { message?: string }
-  }>
-  create: (input: { name: string }) => Promise<{
-    data?: { key?: string; id?: string }
-    error?: { message?: string }
-  }>
-  delete: (input: {
-    keyId: string
-  }) => Promise<{ error?: { message?: string } }>
-}
-
-function apiKeyClient() {
-  return (authClient as unknown as { apiKey: ApiKeyClient }).apiKey
-}
-
 function SettingsPage() {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { session } = Route.useRouteContext()
 
   const quota = useQuery(quotaQuery)
 
   const [name, setName] = useState(session?.name ?? '')
   const [saving, setSaving] = useState(false)
-  const [keyName, setKeyName] = useState('')
-  const [newKey, setNewKey] = useState<string | null>(null)
-  const [keyLoading, setKeyLoading] = useState(false)
-  const [revoking, setRevoking] = useState<ApiKeyRow | null>(null)
 
   useEffect(() => {
     setName(session?.name ?? '')
   }, [session?.name])
-
-  const keysQuery = useQuery({
-    queryKey: queryKeys.apiKeys,
-    queryFn: async () => {
-      const result = await apiKeyClient().list()
-      if (result.error) {
-        throw new Error(result.error.message ?? '读取 API Key 失败')
-      }
-      return result.data?.apiKeys ?? []
-    },
-  })
 
   async function saveProfile() {
     if (saving) return
@@ -137,58 +94,6 @@ function SettingsPage() {
     }
   }
 
-  async function createKey() {
-    if (keyLoading) return
-    setKeyLoading(true)
-    try {
-      const label = keyName.trim() || 'default'
-      // 限流参数是 server-only 字段，由服务端插件统一配置（120 次/分钟）
-      const result = await apiKeyClient().create({ name: label })
-      if (result.error || !result.data?.key) {
-        toast.error(result.error?.message ?? '创建失败')
-        return
-      }
-      setNewKey(result.data.key)
-      setKeyName('')
-      // 立即把新 Key 追加到列表，而不是等下一次整页刷新
-      queryClient.setQueryData<ApiKeyRow[]>(queryKeys.apiKeys, (old) => [
-        {
-          id: result.data?.id ?? result.data!.key!,
-          name: label,
-          start: result.data!.key!.slice(0, 6),
-          createdAt: new Date(),
-          enabled: true,
-        },
-        ...(old ?? []),
-      ])
-      toast.success('API Key 已创建，请立即保存')
-    } catch {
-      toast.error('创建失败，请检查网络后重试')
-    } finally {
-      setKeyLoading(false)
-    }
-  }
-
-  async function revokeKey() {
-    if (!revoking) return
-    let result: Awaited<ReturnType<ReturnType<typeof apiKeyClient>['delete']>>
-    try {
-      result = await apiKeyClient().delete({ keyId: revoking.id })
-    } catch {
-      toast.error('删除失败，请检查网络后重试')
-      throw new Error('API key deletion request failed')
-    }
-    if (result.error) {
-      toast.error(result.error.message ?? '删除失败')
-      throw new Error(result.error.message ?? '删除失败')
-    }
-    queryClient.setQueryData<ApiKeyRow[]>(queryKeys.apiKeys, (old) =>
-      (old ?? []).filter((item) => item.id !== revoking.id),
-    )
-    setRevoking(null)
-    toast.success('已吊销')
-  }
-
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-5 px-4 py-8">
       <div className="flex items-center justify-between">
@@ -198,8 +103,15 @@ function SettingsPage() {
             {session?.email}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ThemeToggle appearance="segmented" size="small" />
+          <Button
+            variant="secondary"
+            leadingIcon={RiKey2Line}
+            onClick={() => void navigate({ to: '/apis' })}
+          >
+            API 管理
+          </Button>
           <Button
             variant="secondary"
             leadingIcon={RiArrowLeftLine}
@@ -269,105 +181,6 @@ function SettingsPage() {
       <SsoSection />
 
       <TelegramSection />
-
-      <PageSection
-        title="API Key"
-        description="用于通过脚本或第三方程序自动创建邮箱、收发邮件；密钥仅在创建时显示一次，请妥善保存"
-      >
-        <div className="flex flex-wrap items-end gap-3">
-          <Input
-            label="名称"
-            placeholder="例如：自动化脚本"
-            value={keyName}
-            onChange={setKeyName}
-            className="max-w-xs"
-            inputDir="ltr"
-            autoCorrect="off"
-            spellCheck="false"
-          />
-          <Button
-            leadingIcon={RiKey2Line}
-            onClick={createKey}
-            disabled={keyLoading}
-          >
-            {keyLoading ? '创建中…' : '创建 Key'}
-          </Button>
-        </div>
-
-        {newKey ? (
-          <div className="mt-3 rounded-xl border border-accent-200 bg-accent-50 p-3">
-            <p className="text-caption-1-regular text-accent-800">
-              请立即复制并保存此 API
-              Key，关闭或刷新页面后将无法再次查看完整内容：
-            </p>
-            <code className="mt-1 block break-all font-mono text-caption-1-medium text-accent-900">
-              {newKey}
-            </code>
-          </div>
-        ) : null}
-
-        <div className="mt-4 flex flex-col gap-2">
-          {keysQuery.isLoading ? (
-            <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-              <Spinner className="size-4" /> 加载 API Key…
-            </div>
-          ) : null}
-          {keysQuery.isError ? (
-            <ErrorState
-              compact
-              title="读取 API Key 失败"
-              error={keysQuery.error}
-              onRetry={() => void keysQuery.refetch()}
-              className="py-4"
-            />
-          ) : null}
-          {!keysQuery.isLoading &&
-          !keysQuery.isError &&
-          (keysQuery.data ?? []).length === 0 ? (
-            <p className="text-caption-1-regular text-text-tertiary">
-              暂未创建 API Key。如需通过程序接口使用邮箱，可在上方新建。
-            </p>
-          ) : null}
-          {(keysQuery.data ?? []).map((key) => (
-            <div
-              key={key.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-border-button-default px-3 py-2"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-body-regular text-text-primary">
-                  {key.name || '未命名'}
-                </span>
-                <Chip color="gray">{key.start ?? '...'}</Chip>
-              </div>
-              <Button
-                size="small"
-                variant="ghost"
-                aria-label={`吊销 ${key.name || 'API Key'}`}
-                onClick={() => setRevoking(key)}
-              >
-                <RiDeleteBinLine className="size-4" aria-hidden />
-              </Button>
-            </div>
-          ))}
-        </div>
-      </PageSection>
-
-      <AlertDialog
-        isOpen={Boolean(revoking)}
-        onOpenChange={(open) => {
-          if (!open) setRevoking(null)
-        }}
-        title="吊销 API Key"
-        description={
-          revoking
-            ? `确定吊销「${revoking.name || '未命名'}」吗？吊销后所有使用此密钥的程序将立即失去访问权限，且无法恢复。`
-            : ''
-        }
-        confirmLabel="吊销"
-        cancelLabel="取消"
-        pendingLabel="吊销中…"
-        onConfirm={revokeKey}
-      />
     </div>
   )
 }

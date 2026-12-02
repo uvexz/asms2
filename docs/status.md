@@ -30,6 +30,7 @@
 - 失效的临时邮箱再收到信 → 进 `unrouted_message(expired)`，不复活。
 - 用假 Key 调真实 Resend → 接口 502、错误信息透出、**配额回滚为 0**。
 - API Key → `GET /api/v1/mailboxes` 200。
+- `POST /api/v1/aliases`(addy.io 兼容)→ 指定域名与缺省域名均 201,返回 `data.email`;不可用域名 400;`OPTIONS` 预检 204。
 - `sweep` 无密钥 401，带 `CRON_SECRET` 返回统计。
 - 关闭域名的「允许新建临时邮箱」→ 创建 temp 返回 400，创建 permanent 仍 201。
 - Telegram：绑定码一次性消费、绑定/改推送范围/解绑正确；Webhook 无 Secret 401、坏 JSON 400、合法 update 200、重复 `update_id` 只落一条。
@@ -97,7 +98,7 @@
 - **管理员引导提权**：只按 `BOOTSTRAP_ADMIN_EMAIL` 精确匹配；开启邮箱验证时须验证完成后提权。此前任意首个注册者都会被提权。
 - **邮箱验证服务端强制**：新增 `requireVerifiedUser()`，收发 server fn、API Key、Telegram 机器人统一拦截；开启验证时不再把存量密码账号批量标记为已验证。
 - **发信扇出**：`to + cc + bcc` 去重后合计 ≤20，cc/bcc 也校验格式；附件校验 base64、文件名与类型；发件 HTML 入库前同样净化。
-- **API Key**：插件统一配置 120 次/分钟（原默认每天 10 次），前端创建不再传 server-only 字段；绑定单邮箱的 Key 只能看到该邮箱、不能新建邮箱。
+- **API Key**：插件统一配置 120 次/分钟（原默认每天 10 次），前端创建不再传 server-only 字段；绑定单邮箱的 Key 只能看到该邮箱、不能新建邮箱或别名。
 - **Telegram**：封禁 / 未验证账号只允许解绑，推送停止；内部错误不再回显给用户。
 - **收件路由**：停用邮箱、关闭收件的域名、非域名绑定服务商推来的邮件都进 `unrouted_message`；非法时间戳退回当前时间。
 - **清理任务**：删邮件显式删除正文与附件（不依赖外键级联）；回收站按 `trashed_at`（移入时间）过期。
