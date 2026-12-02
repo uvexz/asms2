@@ -720,10 +720,31 @@ export const adminListWebhooksFn = createServerFn({ method: 'GET' }).handler(
     }),
 )
 
+/**
+ * 预生成 Webhook 端点 ID，不写库。
+ *
+ * 服务商控制台要求先填回调地址、再生成签名密钥，而本系统创建端点又依赖该密钥；
+ * 前端在弹窗打开时调用这里拿到专属地址，管理员先在服务商侧建好 Webhook，
+ * 保存时再把同一个 ID 传给 adminCreateWebhookFn 落库。关闭弹窗即作废。
+ */
+export const adminReserveWebhookIdFn = createServerFn({
+  method: 'POST',
+}).handler(async () =>
+  attempt(async () => {
+    await requireAdmin()
+    return { id: idPart() }
+  }),
+)
+
 export const adminCreateWebhookFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) =>
     z
       .object({
+        /** 弹窗打开时预生成的 ID；不传则回退为服务端现场生成 */
+        id: z
+          .string()
+          .regex(/^[A-Za-z0-9_-]{8,64}$/, '回调标识格式不正确')
+          .optional(),
         providerConfigId: z.string(),
         label: z.string().min(1).max(60),
         signingSecret: z.string().min(8),
@@ -741,7 +762,21 @@ export const adminCreateWebhookFn = createServerFn({ method: 'POST' })
           501,
         )
       }
-      const id = idPart()
+      let id = idPart()
+      if (data.id) {
+        const existing = await db
+          .select({ id: webhookEndpoint.id })
+          .from(webhookEndpoint)
+          .where(eq(webhookEndpoint.id, data.id))
+        if (existing.length > 0) {
+          throw new AppError(
+            'conflict',
+            '该回调地址已被占用，请关闭后重新打开新建窗口',
+            409,
+          )
+        }
+        id = data.id
+      }
       await db.insert(webhookEndpoint).values({
         id,
         providerConfigId: data.providerConfigId,
@@ -889,6 +924,8 @@ export const adminListLoginMethodsFn = createServerFn({
       canSendSystemMail(),
     ])
     return {
+      // OAuth 回调地址必须以 Better Auth 的 baseURL 为准,这里回传后由前端拼接展示
+      authBaseUrl: process.env.BETTER_AUTH_URL?.replace(/\/$/, '') ?? null,
       methods: rows.map((row) => ({
         id: row.id,
         kind: row.kind,

@@ -7,6 +7,7 @@ import {
   RiCloseLine,
   RiDeleteBinLine,
   RiEditLine,
+  RiFileCopyLine,
   RiFingerprintLine,
   RiGithubLine,
   RiGoogleLine,
@@ -120,6 +121,56 @@ function callbackPath(providerId: string) {
   return `/api/auth/callback/${providerId}`
 }
 
+async function copyText(text: string, message: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success(message)
+  } catch {
+    toast.error('复制失败,请手动选择')
+  }
+}
+
+/**
+ * 展示可直接粘贴到服务商控制台的完整回调地址。
+ *
+ * 地址以服务端的 BETTER_AUTH_URL 为准(与 Better Auth 实际发出的
+ * redirect_uri 一致);未配置时退回当前访问域名,便于本地开发。
+ */
+function CallbackUrl({
+  providerId,
+  baseUrl,
+  label = '回调地址',
+}: {
+  providerId: string
+  baseUrl: string
+  label?: string
+}) {
+  const url = `${baseUrl}${callbackPath(providerId)}`
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background-secondary-default px-3 py-2">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-caption-1-regular text-text-tertiary">
+          {label}
+        </span>
+        <code
+          dir="ltr"
+          className="break-all font-mono text-caption-1-medium text-text-secondary"
+        >
+          {url}
+        </code>
+      </div>
+      <Button
+        size="xs"
+        variant="secondary"
+        leadingIcon={RiFileCopyLine}
+        onClick={() => void copyText(url, '回调地址已复制')}
+      >
+        复制
+      </Button>
+    </div>
+  )
+}
+
 function AdminAuth() {
   const queryClient = useQueryClient()
   const router = useRouter()
@@ -132,9 +183,16 @@ function AdminAuth() {
   const [editing, setEditing] = useState<LoginMethodRow | null>(null)
   const [deleting, setDeleting] = useState<LoginMethodRow | null>(null)
   const [whitelistSaving, setWhitelistSaving] = useState(false)
+  // 服务端未配置 BETTER_AUTH_URL 时用当前访问域名兜底;effect 保证 SSR 期间不读 window
+  const [origin, setOrigin] = useState('')
+
+  useEffect(() => {
+    setOrigin(window.location.origin)
+  }, [])
 
   const data = query.data
   const methods = data?.methods ?? []
+  const baseUrl = (data?.authBaseUrl || origin).replace(/\/$/, '')
   const usedKinds = new Set(methods.map((item) => item.kind))
   // 通用 OIDC 支持多条，始终可以继续添加
   const available = METHOD_ORDER.filter(
@@ -223,7 +281,7 @@ function AdminAuth() {
     <div className="flex flex-col gap-5">
       <PageSection
         title="登录设置"
-        description="管理用户可用的登录与注册方式（至少保留一种）。配置第三方登录时，请将回调地址填写为 {站点地址}/api/auth/callback/{providerId}"
+        description="管理用户可用的登录与注册方式（至少保留一种）。添加或编辑第三方登录时,面板会显示完整回调地址,可直接复制到服务商控制台"
         actions={
           <Button
             leadingIcon={RiAddLine}
@@ -258,11 +316,9 @@ function AdminAuth() {
             const Icon = meta.icon
             const detail = isOAuth(method.kind)
               ? [
-                  method.kind === 'oidc'
-                    ? `回调 ${callbackPath(method.providerId)}`
-                    : method.clientId
-                      ? `Client ID 末四位 ${method.clientId.slice(-4)}`
-                      : '未填写 Client ID',
+                  method.clientId
+                    ? `Client ID 末四位 ${method.clientId.slice(-4)}`
+                    : '未填写 Client ID',
                   method.issuer ?? null,
                 ]
                   .filter(Boolean)
@@ -324,6 +380,13 @@ function AdminAuth() {
                   </div>
                 </div>
 
+                {isOAuth(method.kind) ? (
+                  <CallbackUrl
+                    providerId={method.providerId}
+                    baseUrl={baseUrl}
+                  />
+                ) : null}
+
                 {method.kind === 'email' ? (
                   <>
                     <div className="flex flex-col gap-1 border-t border-separator-border pt-3">
@@ -370,11 +433,13 @@ function AdminAuth() {
         open={addOpen}
         onOpenChange={setAddOpen}
         available={available}
+        baseUrl={baseUrl}
         onCreated={() => void refresh()}
       />
 
       <EditMethodModal
         method={editing}
+        baseUrl={baseUrl}
         onOpenChange={(open) => {
           if (!open) setEditing(null)
         }}
@@ -538,11 +603,13 @@ function AddMethodModal({
   open,
   onOpenChange,
   available,
+  baseUrl,
   onCreated,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   available: LoginMethodKind[]
+  baseUrl: string
   onCreated: () => void
 }) {
   const [kind, setKind] = useState<LoginMethodKind>('google')
@@ -681,8 +748,11 @@ function AddMethodModal({
                         )
                       }
                       inputDir="ltr"
-                      hint={`回调地址：${callbackPath(providerId || 'your-id')}`}
                       isRequired
+                    />
+                    <CallbackUrl
+                      providerId={providerId || 'your-id'}
+                      baseUrl={baseUrl}
                     />
                     <Input
                       label="Issuer"
@@ -695,6 +765,9 @@ function AddMethodModal({
                     />
                   </>
                 ) : null}
+                {isOidc ? null : (
+                  <CallbackUrl providerId={selected ?? ''} baseUrl={baseUrl} />
+                )}
                 <Input
                   label="Client ID"
                   value={clientId}
@@ -739,10 +812,12 @@ function AddMethodModal({
 
 function EditMethodModal({
   method,
+  baseUrl,
   onOpenChange,
   onSaved,
 }: {
   method: LoginMethodRow | null
+  baseUrl: string
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
@@ -755,7 +830,6 @@ function EditMethodModal({
 
   const meta = method ? methodMeta(method.kind) : null
   const isOidc = method?.kind === 'oidc'
-  const providerIdForCallback = method?.providerId ?? ''
 
   useEffect(() => {
     if (!method) return
@@ -806,6 +880,9 @@ function EditMethodModal({
           />
           <ModalBody className="flex flex-col gap-3">
             <Input label="名称" value={displayName} onChange={setDisplayName} />
+            {method && isOAuth(method.kind) ? (
+              <CallbackUrl providerId={method.providerId} baseUrl={baseUrl} />
+            ) : null}
             <Input
               label="Client ID"
               value={clientId}
@@ -821,21 +898,13 @@ function EditMethodModal({
               inputDir="ltr"
             />
             {isOidc ? (
-              <>
-                <p className="rounded-lg bg-background-secondary-default px-3 py-2 text-caption-1-regular text-text-tertiary">
-                  回调地址：
-                  <span dir="ltr" className="text-text-secondary">
-                    {callbackPath(providerIdForCallback)}
-                  </span>
-                </p>
-                <Input
-                  label="Issuer"
-                  value={issuer}
-                  onChange={setIssuer}
-                  inputDir="ltr"
-                  hint="填写服务商基础地址，系统将自动读取 OIDC 发现配置（/.well-known/openid-configuration）"
-                />
-              </>
+              <Input
+                label="Issuer"
+                value={issuer}
+                onChange={setIssuer}
+                inputDir="ltr"
+                hint="填写服务商基础地址，系统将自动读取 OIDC 发现配置（/.well-known/openid-configuration）"
+              />
             ) : null}
             <Input
               label="Scopes（可选）"

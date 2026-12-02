@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -37,6 +37,7 @@ import {
   adminImportProviderDomainsFn,
   adminListProvidersFn,
   adminListWebhooksFn,
+  adminReserveWebhookIdFn,
   adminUpdateProviderFn,
   adminUpdateWebhookFn,
 } from '#/server/fns/admin'
@@ -364,7 +365,7 @@ function AdminProviders() {
 
       <PageSection
         title="收件 Webhook"
-        description="配置收件回调以接收服务商代收的邮件。请先在此新建端点，再将生成的回调地址与签名密钥互填到服务商控制台"
+        description="配置收件回调以接收服务商代收的邮件。新建端点时会先预生成回调地址,先在服务商控制台创建 Webhook,再回来填写签名密钥保存"
         actions={
           <Button
             variant="secondary"
@@ -431,12 +432,12 @@ function AdminProviders() {
                       size="small"
                       variant="secondary"
                       leadingIcon={RiFileCopyLine}
-                      onClick={async () => {
-                        await navigator.clipboard.writeText(
+                      onClick={() =>
+                        void copyText(
                           `${window.location.origin}${path}`,
+                          'Webhook URL 已复制',
                         )
-                        toast.success('Webhook URL 已复制')
-                      }}
+                      }
                     >
                       复制 URL
                     </Button>
@@ -879,6 +880,15 @@ function DiscoveryModal({
   )
 }
 
+async function copyText(text: string, message: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success(message)
+  } catch {
+    toast.error('复制失败,请手动选择')
+  }
+}
+
 function AddWebhookModal({
   open,
   onOpenChange,
@@ -894,9 +904,44 @@ function AddWebhookModal({
   const [label, setLabel] = useState('收件回调')
   const [secret, setSecret] = useState('')
   const [loading, setLoading] = useState(false)
+  // 打开弹窗先向服务端预生成一个端点 ID:服务商控制台要求先填回调地址,
+  // 而签名密钥要等那边创建完才能拿到,所以这里只展示地址、不落库。
+  const [reservedId, setReservedId] = useState<string | null>(null)
+  const [reserving, setReserving] = useState(false)
+  const [reserveError, setReserveError] = useState<string | null>(null)
+  const [reserveAttempt, setReserveAttempt] = useState(0)
+  const [origin, setOrigin] = useState('')
+  // 关掉再快速打开时,丢弃上一次仍在途的预生成结果
+  const reserveRequest = useRef(0)
+
+  useEffect(() => {
+    setOrigin(window.location.origin)
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const request = ++reserveRequest.current
+    setReservedId(null)
+    setReserveError(null)
+    setReserving(true)
+    void (async () => {
+      const result = await adminReserveWebhookIdFn()
+      if (reserveRequest.current !== request) return
+      setReserving(false)
+      if (!result.ok) {
+        setReserveError(result.error.message)
+        return
+      }
+      setReservedId(result.data.id)
+    })()
+  }, [open, reserveAttempt])
 
   const selectedKind =
     providers.find((item) => item.id === providerId)?.kind ?? 'resend'
+  const callbackUrl =
+    reservedId && providerId
+      ? `${origin}/api/webhooks/${selectedKind}/${reservedId}`
+      : ''
   const secretHint =
     selectedKind === 'ahasend'
       ? 'AhaSend：事件用 aha-whsec-，入站路由用 aha-rsec-（原文粘贴，不要解码）'
@@ -917,9 +962,14 @@ function AddWebhookModal({
       toast.error('请选择服务商并填写签名密钥')
       return
     }
+    if (!reservedId) {
+      toast.error('回调地址尚未生成,请稍候或点击重试')
+      return
+    }
     setLoading(true)
     const result = await adminCreateWebhookFn({
       data: {
+        id: reservedId,
         providerConfigId: providerId,
         label: label.trim() || '收件回调',
         signingSecret: secret.trim(),
@@ -930,7 +980,7 @@ function AddWebhookModal({
       toast.error(result.error.message)
       return
     }
-    toast.success('端点已创建，请复制 URL 填到服务商控制台')
+    toast.success('端点已创建,回调地址已生效')
     setSecret('')
     onCreated()
     onOpenChange(false)
@@ -942,7 +992,7 @@ function AddWebhookModal({
         <>
           <ModalHeader
             title="新建 Webhook 端点"
-            description="系统会为每个端点生成包含随机标识的专属回调地址，并配合签名密钥验证来信安全性"
+            description="打开窗口时会预生成专属回调地址;先复制到服务商控制台创建 Webhook,再把拿到的签名密钥填回这里保存。关闭窗口后未保存的地址不会保留"
           />
           <ModalBody className="flex flex-col gap-4">
             <Select
@@ -958,6 +1008,55 @@ function AddWebhookModal({
               ))}
             </Select>
             <Input label="名称" value={label} onChange={setLabel} />
+            <div className="flex flex-col gap-2 rounded-lg bg-background-secondary-default px-3 py-2">
+              <span className="text-caption-1-regular text-text-tertiary">
+                回调地址(先复制到服务商控制台创建 Webhook)
+              </span>
+              {reservedId ? (
+                providerId ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <code
+                      dir="ltr"
+                      className="min-w-0 break-all font-mono text-caption-1-medium text-text-secondary"
+                    >
+                      {callbackUrl}
+                    </code>
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      leadingIcon={RiFileCopyLine}
+                      onClick={() =>
+                        void copyText(callbackUrl, '回调地址已复制')
+                      }
+                    >
+                      复制
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-caption-1-regular text-text-tertiary">
+                    选择服务商后显示完整地址
+                  </p>
+                )
+              ) : reserving ? (
+                <span className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
+                  <Spinner className="size-4" />
+                  正在生成回调地址...
+                </span>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-caption-1-regular text-text-error-primary">
+                    {reserveError ?? '回调地址生成失败'}
+                  </span>
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    onClick={() => setReserveAttempt((value) => value + 1)}
+                  >
+                    重试
+                  </Button>
+                </div>
+              )}
+            </div>
             <Input
               label="签名密钥"
               placeholder="whsec_..."
@@ -976,7 +1075,7 @@ function AddWebhookModal({
             <Button variant="secondary" onClick={renderProps.close}>
               取消
             </Button>
-            <Button onClick={submit} disabled={loading}>
+            <Button onClick={submit} disabled={loading || !reservedId}>
               {loading ? '创建中…' : '创建'}
             </Button>
           </ModalFooter>
