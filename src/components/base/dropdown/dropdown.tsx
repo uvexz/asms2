@@ -202,6 +202,10 @@ export function DropdownItem({ selected, onSelect, className, children }: Dropdo
       onClick={onSelect}
       className={cx(
         MENU_ITEM,
+        // Rows sit on the same 14/500 body-medium label as the sidebar nav
+        // items; without it they inherit the browser default 16px and read a
+        // size larger than the navigation they belong to.
+        "text-body-medium",
         selected ? MENU_ITEM_ACTIVE : MENU_ITEM_INTERACTIVE,
         className,
       )}
