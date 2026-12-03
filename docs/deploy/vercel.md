@@ -100,7 +100,7 @@ Vercel 会自动带上 `Authorization: Bearer $CRON_SECRET`,不用自己拼头�
 
 - 在 Vercel → Settings → Domains 绑定正式域名并等证书生效;证书没好之前 `BETTER_AUTH_URL` 不要改。
 - 服务商后台的 Webhook 地址填 `https://mail.example.com/api/webhooks/<provider>`。这些路径是 POST 直通,不要加 Vercel Rewrite、Edge Middleware 或 WAF 拦截。
-- `vite.config.ts` 的 `routeRules` 已经给 `/`、`/mail/**`、`/admin/**`、`/settings`、认证页和 `/api/**` 下发 `Cache-Control: private, no-store`。不要在 Vercel 上再给这些路径加 CDN 缓存规则,否则可能把别人的邮箱会话缓存给下一个人。
+- `vite.config.ts` 的 `routeRules` 已经给 `/`、`/mail/**`、`/admin/**`、`/settings/**`、认证页和 `/api/**` 下发 `Cache-Control: private, no-store`。不要在 Vercel 上再给这些路径加 CDN 缓存规则,否则可能把别人的邮箱会话缓存给下一个人。
 - 页面 CSP 是每次 SSR 生成 nonce 的(`src/server/security/csp.ts`)。不要开启任何会改写 HTML 的优化(边缘注入、HTML 压缩),否则 nonce 和脚本对不上,整站白屏。
 
 ## 7. 上线后验证

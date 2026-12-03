@@ -139,17 +139,17 @@ export function SidebarAccount() {
         <DropdownPopover aria-label="账户菜单" placement="bottom end">
           <DropdownItem
             onSelect={() => {
-              void navigate({ to: '/settings' })
+              void navigate({ to: '/settings/profile' })
             }}
           >
             <RiSettings4Line className="size-4" aria-hidden /> 个人设置
           </DropdownItem>
           <DropdownItem
             onSelect={() => {
-              void navigate({ to: '/apis' })
+              void navigate({ to: '/settings/api' })
             }}
           >
-            <RiKey2Line className="size-4" aria-hidden /> API 管理
+            <RiKey2Line className="size-4" aria-hidden /> API 访问
           </DropdownItem>
           {session?.role === 'admin' ? (
             inAdmin ? (

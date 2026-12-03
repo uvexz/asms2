@@ -255,7 +255,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
                     : '登录'}
               </PrimaryCta>
               {signedIn ? (
-                <Link to="/settings" className={QUIET_LINK_CLASS}>
+                <Link to="/settings/profile" className={QUIET_LINK_CLASS}>
                   个人设置
                   <RiArrowRightLine className="size-5 shrink-0" aria-hidden />
                 </Link>

@@ -4,7 +4,7 @@
 
 ## 1. 鉴权
 
-在 `/apis`(API 管理)创建 API Key（只显示一次），请求头二选一：
+在「个人设置 → API 访问」（`/settings/api`）创建 API Key（只显示一次），请求头二选一：
 
 ```
 x-api-key: asms_xxx
@@ -170,11 +170,11 @@ Bitwarden 的「生成器 → 用户名 → 转发邮箱别名 → Addy.io」会
 
 Bitwarden 配置:
 
-| 字段            | 值                                                           |
-| --------------- | ------------------------------------------------------------ |
-| Self-hosted URL | 本站地址,不带结尾斜杠,例如 `https://mail.example.com`        |
-| API Key         | 在 `/apis` 创建、未绑定单个邮箱的 Key                        |
-| Email domain    | 站点开启「允许创建临时邮箱」的域名,可用 `/apis` 页面直接复制 |
+| 字段            | 值                                                               |
+| --------------- | ---------------------------------------------------------------- |
+| Self-hosted URL | 本站地址,不带结尾斜杠,例如 `https://mail.example.com`            |
+| API Key         | 在 `/settings/api` 创建、未绑定单个邮箱的 Key                    |
+| Email domain    | 站点开启「允许创建临时邮箱」的域名,可在 `/settings/api` 直接复制 |
 
 接口同时支持 `OPTIONS` 预检并返回 CORS 头,便于需要在浏览器发起请求的客户端。
 

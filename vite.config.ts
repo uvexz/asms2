@@ -59,6 +59,9 @@ const config = defineConfig({
         '/admin': { headers: { 'cache-control': 'private, no-store' } },
         '/admin/**': { headers: { 'cache-control': 'private, no-store' } },
         '/settings': { headers: { 'cache-control': 'private, no-store' } },
+        '/settings/**': { headers: { 'cache-control': 'private, no-store' } },
+        // 旧路径 307 到 /settings/api，同样不能进共享缓存
+        '/apis': { headers: { 'cache-control': 'private, no-store' } },
         '/login': { headers: { 'cache-control': 'private, no-store' } },
         '/register': { headers: { 'cache-control': 'private, no-store' } },
         '/forgot-password': {

@@ -32,6 +32,9 @@ import { Route as AdminTelegramRouteImport } from './routes/admin.telegram'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as MailIndexRouteImport } from './routes/mail.index'
 import { Route as MailMessageIdRouteImport } from './routes/mail.$messageId'
+import { Route as SettingsIndexRouteImport } from './routes/settings.index'
+import { Route as SettingsApiRouteImport } from './routes/settings.api'
+import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram/webhook'
@@ -156,6 +159,21 @@ const MailMessageIdRoute = MailMessageIdRouteImport.update({
   path: '/$messageId',
   getParentRoute: () => MailRoute,
 } as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsApiRoute = SettingsApiRouteImport.update({
+  id: '/api',
+  path: '/api',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsProfileRoute = SettingsProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -208,7 +226,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/terms': typeof TermsRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -220,8 +238,11 @@ export interface FileRoutesByFullPath {
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
+  '/settings/api': typeof SettingsApiRoute
+  '/settings/profile': typeof SettingsProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -239,7 +260,6 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/settings': typeof SettingsRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/terms': typeof TermsRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -251,8 +271,11 @@ export interface FileRoutesByTo {
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
+  '/settings/api': typeof SettingsApiRoute
+  '/settings/profile': typeof SettingsProfileRoute
   '/admin': typeof AdminIndexRoute
   '/mail': typeof MailIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -273,7 +296,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/terms': typeof TermsRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -285,8 +308,11 @@ export interface FileRoutesById {
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
+  '/settings/api': typeof SettingsApiRoute
+  '/settings/profile': typeof SettingsProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -320,8 +346,11 @@ export interface FileRouteTypes {
     | '/admin/telegram'
     | '/admin/users'
     | '/mail/$messageId'
+    | '/settings/api'
+    | '/settings/profile'
     | '/admin/'
     | '/mail/'
+    | '/settings/'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -339,7 +368,6 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/register'
     | '/reset-password'
-    | '/settings'
     | '/site.webmanifest'
     | '/terms'
     | '/verify-email'
@@ -351,8 +379,11 @@ export interface FileRouteTypes {
     | '/admin/telegram'
     | '/admin/users'
     | '/mail/$messageId'
+    | '/settings/api'
+    | '/settings/profile'
     | '/admin'
     | '/mail'
+    | '/settings'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -384,8 +415,11 @@ export interface FileRouteTypes {
     | '/admin/telegram'
     | '/admin/users'
     | '/mail/$messageId'
+    | '/settings/api'
+    | '/settings/profile'
     | '/admin/'
     | '/mail/'
+    | '/settings/'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -406,7 +440,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  SettingsRoute: typeof SettingsRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   SiteDotwebmanifestRoute: typeof SiteDotwebmanifestRoute
   TermsRoute: typeof TermsRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
@@ -583,6 +617,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MailMessageIdRouteImport
       parentRoute: typeof MailRoute
     }
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/api': {
+      id: '/settings/api'
+      path: '/api'
+      fullPath: '/settings/api'
+      preLoaderRoute: typeof SettingsApiRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/profile': {
+      id: '/settings/profile'
+      path: '/profile'
+      fullPath: '/settings/profile'
+      preLoaderRoute: typeof SettingsProfileRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -678,6 +733,22 @@ const MailRouteChildren: MailRouteChildren = {
 
 const MailRouteWithChildren = MailRoute._addFileChildren(MailRouteChildren)
 
+interface SettingsRouteChildren {
+  SettingsApiRoute: typeof SettingsApiRoute
+  SettingsProfileRoute: typeof SettingsProfileRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsApiRoute: SettingsApiRoute,
+  SettingsProfileRoute: SettingsProfileRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
@@ -688,7 +759,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  SettingsRoute: SettingsRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   SiteDotwebmanifestRoute: SiteDotwebmanifestRoute,
   TermsRoute: TermsRoute,
   VerifyEmailRoute: VerifyEmailRoute,

@@ -33,7 +33,7 @@ src/
     jobs/sweep.ts       # 定时清理
     crypto/secret-box.ts
     fns/                # 面板 server functions
-  routes/               # /login /mail /settings /admin/* /api/*
+  routes/               # /login /mail /settings* /admin/* /api/*
   lib/                  # 客户端查询与格式化
 drizzle/                # 迁移（提交）
 scripts/seed-demo.ts    # 仅本地演示

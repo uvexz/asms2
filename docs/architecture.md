@@ -23,17 +23,17 @@ asms2 是**邮件应用层**，不是邮件传输代理（MTA）。这句话决�
 
 ## 2. 模块划分
 
-| 模块          | 职责                                              | 代码位置                                                                                      |
-| ------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 用户面板      | 邮箱管理、收发件、筛选、配额、个人设置、API 管理  | `src/routes/mail*`、`src/routes/settings.tsx`、`src/routes/apis.tsx`、`src/components/mail/*` |
-| 管理面板      | 站点、域名、服务商、Webhook、登录方式、用户、日志 | `src/routes/admin*`、`src/components/admin/*`                                                 |
-| 邮件适配层    | 统一收发/域名/Webhook 验签，错误归一              | `src/server/providers/*`                                                                      |
-| 收件处理      | 验签 → 去重 → 解析收件人 → 拉正文 → 净化 → 入库   | `src/server/webhooks/process.ts`、`src/server/mail/ingest.ts`                                 |
-| 发件服务      | 校验 → 配额 → 调服务商 → 落库                     | `src/server/mail/send.ts`                                                                     |
-| 认证与权限    | Better Auth、角色、API Key、守卫                  | `src/server/auth/*`                                                                           |
-| Telegram 通知 | Bot 配置、绑定码、update 分发、入站推送           | `src/server/telegram/*`、`src/routes/api/telegram/webhook.ts`                                 |
-| 数据层        | Drizzle schema、libSQL 客户端、迁移               | `src/db/*`、`drizzle/*`                                                                       |
-| 定时任务      | 过期邮箱、垃圾/墓碑清理                           | `src/server/jobs/sweep.ts`、`src/routes/api/cron/sweep.ts`                                    |
+| 模块          | 职责                                              | 代码位置                                                                                          |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 用户面板      | 邮箱管理、收发件、筛选、配额、个人设置、API 访问  | `src/routes/mail*`、`src/routes/settings*`、`src/components/mail/*`、`src/components/developer/*` |
+| 管理面板      | 站点、域名、服务商、Webhook、登录方式、用户、日志 | `src/routes/admin*`、`src/components/admin/*`                                                     |
+| 邮件适配层    | 统一收发/域名/Webhook 验签，错误归一              | `src/server/providers/*`                                                                          |
+| 收件处理      | 验签 → 去重 → 解析收件人 → 拉正文 → 净化 → 入库   | `src/server/webhooks/process.ts`、`src/server/mail/ingest.ts`                                     |
+| 发件服务      | 校验 → 配额 → 调服务商 → 落库                     | `src/server/mail/send.ts`                                                                         |
+| 认证与权限    | Better Auth、角色、API Key、守卫                  | `src/server/auth/*`                                                                               |
+| Telegram 通知 | Bot 配置、绑定码、update 分发、入站推送           | `src/server/telegram/*`、`src/routes/api/telegram/webhook.ts`                                     |
+| 数据层        | Drizzle schema、libSQL 客户端、迁移               | `src/db/*`、`drizzle/*`                                                                           |
+| 定时任务      | 过期邮箱、垃圾/墓碑清理                           | `src/server/jobs/sweep.ts`、`src/routes/api/cron/sweep.ts`                                        |
 
 依赖方向（强约束）：
 
@@ -217,7 +217,7 @@ erDiagram
 
 ### 4.3 三道闸
 
-1. **路由**：`/mail`、`/settings`、`/apis`、`/admin` 在 `beforeLoad` 校验 session；`/admin` 再校验 `role`，非管理员抛 404（不暴露存在性）。
+1. **路由**：`/mail`、`/settings`（`/settings/*` 由父路由统一守卫）、`/admin` 在 `beforeLoad` 校验 session；`/admin` 再校验 `role`，非管理员抛 404（不暴露存在性）。`/apis` 只保留 307 重定向到 `/settings/api`。
 2. **server function**：每个函数首行 `requireUser()` / `requireAdmin()`；写操作只走 POST。
 3. **查询层**：所有查询显式带 `userId`；跨资源操作先 `getMailboxOrThrow(userId, id)`。
 
@@ -321,7 +321,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 - 已启用的 OAuth 方式全部进 `trustedProviders`：管理员配置的 IdP 即本站可信来源，绑定不再依赖 IdP 返回 `email_verified`。
 - `allowDifferentEmails: true`：允许绑定邮箱不同的账号（个人 GitHub 常见）；前提是已登录并完成目标平台授权。
-- `/settings`「第三方账号」列出已绑定的 `account` 行与仍可绑定的方式，解绑走 `unlinkSsoAccountFn`（带 `userId` 兜底 + 审计日志）。
+- `/settings/profile`「第三方账号」列出已绑定的 `account` 行与仍可绑定的方式，解绑走 `unlinkSsoAccountFn`（带 `userId` 兜底 + 审计日志）。
 - 解绑后登录方式不能归零：服务端按 `account` 行 + Passkey 计数，剩最后一种时拒绝。
 - 管理员用户页按 `account` 行展示「登录来源」，OIDC 取 `auth_provider.display_name`，Passkey 单独计数。
 
@@ -329,7 +329,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 - 只影响邮箱密码注册的新用户；开启时会把存量用户回填为已验证，避免全员被锁。
 - 验证邮件复用站点服务商 + 已验证且开启发信的域名（发件人 `noreply@{hostname}`），不占用户配额。
-- 未验证用户仍可登录，但 `/mail`、`/settings`、`/admin` 会重定向到 `/verify-email`。
+- 未验证用户仍可登录，但 `/mail`、`/settings/*`、`/admin` 会重定向到 `/verify-email`。
 
 注册域名白名单（`site_settings.email_domain_whitelist_enabled` / `_json`）：
 
@@ -348,13 +348,14 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 | `/login`、`/register`                                       | 认证（按站点配置渲染登录方式）                 |
 | `/verify-email`                                             | 邮箱验证提醒与重发                             |
 | `/mail`、`/mail/$messageId`                                 | 三栏邮件界面，阅读区可深链                     |
-| `/settings`                                                 | 昵称、配额、登录与安全、第三方账号             |
-| `/apis`                                                     | API Key 管理、接口文档、Bitwarden addy.io 集成 |
+| `/settings/profile`                                         | 昵称、配额、登录与安全、第三方账号             |
+| `/settings/api`                                             | API Key 管理、接口文档、Bitwarden addy.io 集成 |
 | `/admin`、`/admin/{site,domains,providers,auth,users,logs}` | 管理后台                                       |
 
 ### 6.2 布局
 
 - 侧栏 272px（手机端抽屉）→ 列表 380–420px → 阅读区自适应；≤768px 列表与阅读二选一。
+- `/settings` 与 `/admin` 共用 `NavShell`（`src/components/shell/nav-shell.tsx`）：同一套账户卡 + 侧栏导航 + 主题切换，设置页内容限宽 4xl。
 - 写信用 Modal，新建邮箱用 Modal；管理表格用卡片行 + Switch。
 
 ### 6.3 组件
