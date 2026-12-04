@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   RiGlobalLine,
+  RiInboxLine,
   RiKey2Line,
   RiLockPasswordLine,
   RiMailLine,
@@ -24,6 +25,7 @@ const NAV: NavShellItem[] = [
   { to: '/admin/auth', label: '登录设置', icon: RiLockPasswordLine },
   { to: '/admin/telegram', label: 'Telegram', icon: RiTelegram2Line },
   { to: '/admin/users', label: '用户管理', icon: RiTeamLine },
+  { to: '/admin/mailboxes', label: '邮箱管理', icon: RiInboxLine },
   { to: '/admin/logs', label: '系统日志', icon: RiTerminalBoxLine },
 ]
 

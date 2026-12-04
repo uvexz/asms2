@@ -13,6 +13,14 @@ export interface MessageListFilters {
   q?: string
 }
 
+export interface AdminMailboxFilters {
+  q: string
+  kind: 'all' | 'permanent' | 'temp'
+  status: 'all' | 'active' | 'expired' | 'disabled' | 'deleted'
+  domainId: string | null
+  offset: number
+}
+
 export const queryKeys = {
   session: ['session'] as const,
   publicSite: ['public-site'] as const,
@@ -43,6 +51,11 @@ export const queryKeys = {
       all: ['admin', 'users'] as const,
       list: (search: string, offset: number) =>
         ['admin', 'users', search, offset] as const,
+    },
+    mailboxes: {
+      all: ['admin', 'mailboxes'] as const,
+      list: (filters: AdminMailboxFilters) =>
+        ['admin', 'mailboxes', filters] as const,
     },
     audit: (offset: number) => ['admin', 'audit', offset] as const,
     webhookEvents: (offset: number) =>
