@@ -28,7 +28,7 @@ import { ErrorState } from '#/components/application/errors/error-state'
 import { PageSection, KeyValue } from '#/components/admin/ui'
 import { authClient } from '#/lib/auth-client'
 import { usePowHeaders } from '#/lib/pow-client'
-import { loginConfigQuery, quotaQuery, unwrap } from '#/lib/api'
+import { formatDateTime, loginConfigQuery, quotaQuery, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { listSsoAccountsFn, unlinkSsoAccountFn } from '#/server/fns/account'
 import {
@@ -347,13 +347,20 @@ function TelegramSection() {
                   key={link.id}
                   className="flex flex-col gap-3 rounded-xl border border-border-button-default px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-body-medium text-text-primary">
-                      {link.chatLabel}
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-body-medium text-text-primary">
+                        {link.chatLabel}
+                      </span>
+                      <Chip color={link.notifyEnabled ? 'lime' : 'gray'}>
+                        {link.notifyEnabled ? '推送中' : '已暂停'}
+                      </Chip>
+                    </div>
+                    <span className="truncate text-caption-1-regular text-text-tertiary">
+                      {link.lastNotifiedAt
+                        ? `最近推送 ${formatDateTime(link.lastNotifiedAt)}`
+                        : '还没有推送过'}
                     </span>
-                    <Chip color={link.notifyEnabled ? 'lime' : 'gray'}>
-                      {link.notifyEnabled ? '推送中' : '已暂停'}
-                    </Chip>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <Select

@@ -183,7 +183,23 @@ function AdminLogs() {
                           {row.subject || '(无主题)'}
                         </p>
                         <p className="truncate text-caption-1-regular text-text-tertiary">
-                          {row.from} · {formatDateTime(row.createdAt)}
+                          发件：
+                          <span className="text-text-secondary">
+                            {row.from}
+                          </span>
+                        </p>
+                        <p
+                          className="truncate text-caption-1-regular text-text-tertiary"
+                          title={
+                            row.to.length > 0 ? row.to.join(', ') : undefined
+                          }
+                        >
+                          拟投递：
+                          <span className="text-text-secondary">
+                            {row.to.length > 0 ? row.to.join(', ') : '未记录'}
+                          </span>
+                          {' · '}
+                          {formatDateTime(row.createdAt)}
                         </p>
                       </div>
                       <Chip className="shrink-0" color="yellow">

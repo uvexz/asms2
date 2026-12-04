@@ -61,6 +61,7 @@ NITRO_PRESET=edgeone_pages bun run build
 1. **数据库必须换成 Turso**。函数和边缘运行时没有持久磁盘,`DATABASE_URL=file:...` 每次冷启动都是空库,必须用 `libsql://` + `DATABASE_AUTH_TOKEN`,并在本地执行 `bun run db:migrate`。
 2. **cron 要自己找调度源**。平台原生定时器不一定能直接打 `POST /api/cron/sweep`(例如 Vercel Cron 只发 GET,EdgeOne/Amplify 没有 HTTP 定时器),多数情况用外部调度器带 Bearer `CRON_SECRET` 请求。见各平台教程的定时任务一节。
 3. **注意请求体上限**。发信附件合计 10MB,base64 后约 13.4MB:Cloudflare 放得下,Vercel 默认 4.5MB 会被 413,Amplify 和 EdgeOne 的 6MB 上限则要求单封附件控制在 4MB 左右。入站 Webhook 也受同一限制。
+4. **后台任务只在响应期间存活**。入站邮件的 Telegram 推送在收件响应后执行:每次请求结束时 Nitro 会把任务挂到运行时的 `waitUntil`(Vercel / Cloudflare 支持),没有 `waitUntil` 的平台则在响应前最多等 4 秒。把实例当常驻进程用时不受影响;在会冻结实例的平台上,不要在响应后自行 `void` 长任务。
 
 平台侧的完整步骤、环境变量、Webhook、域名和验证清单在 [`deploy/`](./deploy/) 下,每个平台一篇。托管平台不需要第 3 节的 Nginx,也不需要第 4 节的系统 cron,分别用平台域名和外部调度替代。
 

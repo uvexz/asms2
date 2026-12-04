@@ -4,6 +4,7 @@ import { AppError, logError } from '#/server/errors'
 import { ProviderError } from '#/server/providers'
 import { readLimitedText } from '#/server/mail/validation'
 import { processWebhook } from '#/server/webhooks/process'
+import type { BackgroundRunner } from '#/server/mail/ingest'
 
 export const Route = createFileRoute('/api/webhooks/$provider/$endpointId')({
   server: {
@@ -23,6 +24,7 @@ export const Route = createFileRoute('/api/webhooks/$provider/$endpointId')({
             endpointId: params.endpointId,
             rawBody,
             headers,
+            background: backgroundRunner(request),
           })
           return Response.json(result)
         } catch (error) {
@@ -56,3 +58,23 @@ export const Route = createFileRoute('/api/webhooks/$provider/$endpointId')({
     },
   },
 })
+
+/**
+ * Serverless 平台在响应结束后会冻结函数实例，之后才完成的 Promise 会被丢掉。
+ * Nitro 的平台适配器把 waitUntil 挂在请求对象上（Vercel / Cloudflare / srvx）；
+ * 没有这个能力的平台返回 undefined，由 ingestInbound 的限时等待兜底。
+ */
+function backgroundRunner(request: Request): BackgroundRunner | undefined {
+  const waitUntil = (
+    request as Request & { waitUntil?: (task: Promise<unknown>) => void }
+  ).waitUntil
+  if (typeof waitUntil !== 'function') return undefined
+
+  return (task) => {
+    try {
+      waitUntil.call(request, task)
+    } catch {
+      // 托管失败时任务本身已经开始执行：常驻进程仍会跑完，Serverless 只能放弃。
+    }
+  }
+}

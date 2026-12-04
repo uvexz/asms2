@@ -15,6 +15,7 @@ import { invalidatePublicLoginConfig } from '#/server/auth/public-providers'
 import { decryptSecret } from '#/server/crypto/secret-box'
 import { AppError, logError } from '#/server/errors'
 import { ingestInbound } from '#/server/mail/ingest'
+import type { BackgroundRunner } from '#/server/mail/ingest'
 import { getProvider } from '#/server/providers'
 import type {
   MessageStatus,
@@ -48,6 +49,8 @@ export interface ProcessWebhookInput {
   endpointId: string
   rawBody: string
   headers: Record<string, string>
+  /** 入站推送的后台任务托管（Serverless 的 waitUntil），见 ingestInbound */
+  background?: BackgroundRunner
 }
 
 type EndpointRow = typeof webhookEndpoint.$inferSelect
@@ -284,6 +287,7 @@ async function handleEvent(params: {
   config: ConfigRow
   runtime: ProviderRuntimeConfig
   provider: ReturnType<typeof getProvider>
+  background?: BackgroundRunner
 }) {
   const { event, endpoint, config, runtime, provider } = params
 
@@ -316,6 +320,7 @@ async function handleEvent(params: {
         provider,
         runtime,
         data: event.data,
+        background: params.background,
       })
       await markProcessed()
       return { outcome }
@@ -426,7 +431,14 @@ export async function processWebhook(input: ProcessWebhookInput) {
   const results: unknown[] = []
   for (const event of events) {
     results.push(
-      await handleEvent({ event, endpoint, config, runtime, provider }),
+      await handleEvent({
+        event,
+        endpoint,
+        config,
+        runtime,
+        provider,
+        background: input.background,
+      }),
     )
   }
 

@@ -62,7 +62,16 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
   const matched = links.filter(
     (link) => link.notifyScope === 'all' || link.notifyScope === row.kind,
   )
-  if (matched.length === 0) return 0
+  if (matched.length === 0) {
+    // 绑定了会话但关掉通知 / 推送范围不匹配时，最容易误判成「推送坏了」。
+    // 只在该用户确实有绑定时留一条日志，避免没绑定的账号刷屏。
+    if (links.length > 0) {
+      console.warn(
+        `[telegram] notify skipped for ${messageId}: ${links.length} link(s), none enabled for ${row.kind}`,
+      )
+    }
+    return 0
+  }
 
   const bodyText = (
     await db

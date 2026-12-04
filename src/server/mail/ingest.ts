@@ -40,6 +40,11 @@ const MAX_INBOUND_TEXT_CHARS = 2_000_000
 const MAX_SUBJECT_CHARS = 1_000
 const MAX_INBOUND_ATTACHMENTS = 100
 const MAX_INBOUND_RECIPIENTS = 100
+/**
+ * 没有 waitUntil 的运行时（部分托管平台、脚本调用）在响应前最多等推送这么久。
+ * Telegram 正常几百毫秒，4 秒足够，又不至于把服务商回调拖到超时。
+ */
+const NOTIFY_FALLBACK_WAIT_MS = 4_000
 
 export type UnroutedReason =
   | 'unknown'
@@ -53,6 +58,24 @@ export type IngestOutcome =
   | { status: 'stored'; messageId: string }
   | { status: 'unrouted'; reason: UnroutedReason }
   | { status: 'duplicate' }
+
+/** 把后台任务交给运行时托管（Serverless 的 waitUntil）；返回即代表已托管 */
+export type BackgroundRunner = (task: Promise<unknown>) => void
+
+/** 最多等 task 到 ms，超时后不再阻塞；无论谁先完成都清掉定时器 */
+async function waitFor(task: Promise<unknown>, ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      task,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, ms)
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
 
 function threadKeyFor(
   subject: string | null | undefined,
@@ -119,6 +142,11 @@ export async function ingestInbound(params: {
   provider: MailProvider
   runtime: ProviderRuntimeConfig
   data: InboundEventData
+  /**
+   * 响应后执行推送。自托管有常驻进程，传不传都能跑完；Serverless 必须在
+   * 响应结束前把 Promise 交给 waitUntil，否则实例冻结后推送会被直接丢弃。
+   */
+  background?: BackgroundRunner
 }): Promise<IngestOutcome> {
   const { providerConfigId, provider, runtime } = params
   const settings = await getSiteSettings()
@@ -368,11 +396,18 @@ export async function ingestInbound(params: {
     throw error
   }
 
-  // Telegram 推送是附加能力：不 await，避免 Telegram 抖动拖慢 Resend 的 webhook 响应；
-  // Node 常驻进程会继续把推送跑完，失败只记日志。
-  void notifyInboundMessage(messageId).catch((error) => {
+  // Telegram 推送是附加能力，失败只记日志，不影响 ingestInbound 的返回值。
+  // Serverless 平台在响应结束后会冻结实例，裸的 `void promise` 会被丢掉，
+  // 所以优先交给调用方注入的 waitUntil 托管；没有 waitUntil 时最多等 4 秒。
+  const notification = notifyInboundMessage(messageId).catch((error) => {
     logError('[telegram] notify failed after ingest:', error)
   })
+
+  if (params.background) {
+    params.background(notification)
+  } else {
+    await waitFor(notification, NOTIFY_FALLBACK_WAIT_MS)
+  }
 
   return { status: 'stored', messageId }
 }

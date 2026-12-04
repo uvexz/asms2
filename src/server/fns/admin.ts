@@ -1783,6 +1783,19 @@ export const adminListWebhookEventsFn = createServerFn({ method: 'POST' })
     }),
   )
 
+/** 未投递记录里的拟投递地址（to_json）；历史行可能为空或脏数据，解析失败按空处理 */
+function parseUnroutedRecipients(raw: string | null): string[] {
+  if (!raw) return []
+  try {
+    const value: unknown = JSON.parse(raw)
+    return Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
 export const adminListUnroutedFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => logQuerySchema.parse(data ?? {}))
   .handler(async ({ data }) =>
@@ -1794,6 +1807,7 @@ export const adminListUnroutedFn = createServerFn({ method: 'POST' })
         .select({
           id: unroutedMessage.id,
           from: unroutedMessage.fromAddress,
+          toJson: unroutedMessage.toJson,
           subject: unroutedMessage.subject,
           reason: unroutedMessage.reason,
           createdAt: unroutedMessage.createdAt,
@@ -1804,10 +1818,13 @@ export const adminListUnroutedFn = createServerFn({ method: 'POST' })
         .offset(offset)
       const hasMore = rows.length > limit
       return {
-        rows: (hasMore ? rows.slice(0, limit) : rows).map((row) => ({
-          ...row,
-          createdAt: row.createdAt.getTime(),
-        })),
+        rows: (hasMore ? rows.slice(0, limit) : rows).map(
+          ({ toJson, ...row }) => ({
+            ...row,
+            to: parseUnroutedRecipients(toJson),
+            createdAt: row.createdAt.getTime(),
+          }),
+        ),
         hasMore,
       }
     }),
