@@ -97,10 +97,17 @@ server {
 - 页面使用 nonce 版 CSP：每次 SSR 生成随机 nonce，`script-src` 只放行同源文件和带 nonce 的脚本（`src/server/security/csp.ts`）。不要在 Nginx / CDN 上缓存或改写 HTML 的 `Content-Security-Policy` 头，否则 nonce 对不上，页面脚本全部失效。
 - `CSP_MODE` 可选 `enforce`（默认）/ `report-only` / `off`。上线后若页面异常，先切 `report-only` 并在浏览器控制台看被拦截的资源。
 - 其余响应（API、静态资源）由 `src/server/plugins/request-timing.ts` 补 `frame-ancestors 'none'`、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`Permissions-Policy`，Nginx 无需重复设置。
-- 登录 / 注册 / 找回密码按 IP 限流，计数存在 `rate_limit` 表，多实例共享、重启不清零；IP 取自 `X-Forwarded-For`，且 Better Auth 只接受**单个 IP** 的值（多个 IP 会落进一个共享桶）。所以 Nginx 要用 `$remote_addr` **覆盖**该头，不能用 `$proxy_add_x_forwarded_for` 追加。前面还有 CDN 时，改用 CDN 提供的真实 IP 头（如 `CF-Connecting-IP`），并配合 `set_real_ip_from` 只信任 CDN 回源地址。
+- **必须配置 `TRUSTED_PROXIES`**（见 `.env.example`）。Better Auth 在该变量为空时只接受**单个 IP** 的转发头，遇到 CDN 常见的多值链（`client, cdn-edge`）会放弃解析，限流退化成 `no-trusted-ip|<path>` 的**全站共享桶**——配合本站 `/sign-in/email` 10 次/分钟的规则，单个攻击者即可让全站用户无法登录。配置后从右往左跳过可信跳数、取第一个不可信地址，同时解决客户端伪造问题。审计日志的 IP 走同一份配置（`src/server/auth/client-ip.ts`），口径与限流一致。
+- Nginx 用 `$remote_addr` **覆盖** `X-Forwarded-For`，不要用 `$proxy_add_x_forwarded_for` 追加。前面还有 CDN 时，`CLIENT_IP_HEADERS` 改用 CDN 的真实 IP 头（`cf-connecting-ip` / `eo-connecting-ip`），`TRUSTED_PROXIES` 填 CDN 回源网段，并配合 `set_real_ip_from` 只信任 CDN 回源地址。
+- 启动后检查日志：**不得出现** `Rate limiting could not determine a client IP and is falling back to a single shared per-path bucket`。出现即说明 IP 解析失败，限流已退化为全站共享桶。
 - 注册、密码登录、找回密码、重发验证邮件需要浏览器先完成工作量证明（站点设置里可关），依赖 `crypto.subtle`，所以站点必须走 HTTPS（localhost 除外）。
 - 若前面还有 CDN，确认 Webhook 路径没有被缓存或拦截（`/api/webhooks/*` 与 `/api/telegram/webhook` 应为 POST 直通）。
 - 构建会在 `public/assets` 下生成 gzip/brotli 预压缩文件，Nitro 会按 `Accept-Encoding` 直接返回；如需压缩 SSR HTML，可在 Nginx 额外开启 `gzip on; gzip_types text/html text/css application/javascript application/json;`。
+- `nitro` 固定在 `3.0.260610-beta`（beta 版本，非稳定通道）。升级前必须回归三条链路，任何一条失败都回滚：
+  1. **Webhook**：Serverless 平台的 `waitUntil` 注入（`src/routes/api/webhooks/$provider/$endpointId.ts` 的 `backgroundRunner`）——升级后若 `request.waitUntil` 形态变化，入站 Telegram 推送会在响应结束后被丢弃；
+  2. **CSP**：nonce 响应头能否从 `setResponseHeader` 正确合并进最终响应（升级后用 `curl -I /` 确认 `content-security-policy` 含 `nonce-`）；
+  3. **routeRules**：`/api/**` 与页面路径的 `Cache-Control: private, no-store` 是否仍生效。
+- 响应头分工：nonce 版 CSP 由 `src/server/security/csp.ts` 下发（`getRouter()` 对每个请求调用，实测连 JSON API 都带 nonce）；`src/server/plugins/request-timing.ts` 补 `X-Frame-Options`、`X-Content-Type-Options`、`Referrer-Policy: no-referrer`、`Permissions-Policy`、`Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Resource-Policy: same-origin`，以及 CSP_MODE=off / 开发态时的 CSP 兜底。Nginx 无需重复设置。
 
 ## 4. 定时任务
 
@@ -165,6 +172,7 @@ turso db dump <db-name> > backup-$(date +%F).sql
 ## 7. 上线检查清单
 
 - [ ] 环境变量齐全，`SECRET_ENCRYPTION_KEY` 已备份到密钥管理
+- [ ] **`TRUSTED_PROXIES` 已按实际反代/CDN 回源网段配置；启动日志中没有 `falling back to a single shared per-path bucket` 警告**
 - [ ] 管理员账号已用 `BOOTSTRAP_ADMIN_EMAIL` 注册并提权成功；提权完成后可清空该变量
 - [ ] Nginx 已下发 HSTS
 - [ ] 生产构建下打开登录页、写信、查看一封 HTML 邮件，浏览器控制台无 CSP 报错

@@ -1,4 +1,15 @@
-import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
@@ -80,12 +91,13 @@ function toView(row: {
   }
 }
 
-/** 临时邮箱未收到邮件而失效后不再出现在列表中；已保留的（retained）例外 */
-function isVisible(item: MailboxView) {
-  return !(item.kind === 'temp' && !item.retained && item.status === 'expired')
-}
-
-/** 侧栏邮箱列表：上限见 MAILBOX_LIST_LIMIT，未读数用一条 GROUP BY 聚合 */
+/**
+ * 侧栏邮箱列表：上限见 MAILBOX_LIST_LIMIT，未读数用一条 GROUP BY 聚合。
+ *
+ * 「未保留且已过期的临时邮箱不显示」必须下推到 SQL：过滤若发生在 LIMIT 之后，
+ * 一页里只要有 1 行被剔除，返回长度就小于 MAILBOX_LIST_LIMIT，客户端的
+ * `getNextPageParam` 会判定没有下一页，侧栏后面的邮箱永远不显示（审计 H3）。
+ */
 export async function listMailboxes(
   userId: string,
   offset = 0,
@@ -107,7 +119,19 @@ export async function listMailboxes(
     })
     .from(mailbox)
     .leftJoin(domain, eq(domain.id, mailbox.domainId))
-    .where(and(eq(mailbox.userId, userId), ne(mailbox.status, 'deleted')))
+    .where(
+      and(
+        eq(mailbox.userId, userId),
+        ne(mailbox.status, 'deleted'),
+        // 与 message.ts 的列表口径一致：未保留且已过期的临时邮箱不出现
+        or(
+          ne(mailbox.kind, 'temp'),
+          isNotNull(mailbox.retainedAt),
+          isNull(mailbox.expiresAt),
+          gt(mailbox.expiresAt, new Date()),
+        ),
+      ),
+    )
     .orderBy(desc(mailbox.createdAt), desc(mailbox.id))
     .limit(MAILBOX_LIST_LIMIT)
     .offset(offset)
@@ -137,9 +161,9 @@ export async function listMailboxes(
     unreadRows.map((row) => [row.mailboxId, Number(row.count)]),
   )
 
-  return rows
-    .map((row) => toView({ ...row, unread: unreadByMailbox.get(row.id) ?? 0 }))
-    .filter(isVisible)
+  return rows.map((row) =>
+    toView({ ...row, unread: unreadByMailbox.get(row.id) ?? 0 }),
+  )
 }
 
 export async function getMailboxOrThrow(

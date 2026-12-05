@@ -137,7 +137,7 @@ export function renderMessageDetail(input: MessageDetailInput): string {
   }
   head.push(`时间：${formatShortTime(input.receivedAt, input.timezone)}`)
   if (input.attachmentCount > 0) {
-    head.push(`附件：${input.attachmentCount} 个（请在网页端查看）`)
+    head.push(`附件：${input.attachmentCount} 个（本站暂不支持下载附件）`)
   }
 
   const body = truncateText(normalizeBody(input.body ?? ''), 3200)

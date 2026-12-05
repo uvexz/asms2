@@ -14,6 +14,7 @@ import {
   userAgent,
 } from '#/server/auth/guards'
 import { encryptSecret, last4, decryptSecret } from '#/server/crypto/secret-box'
+import { escapeHtml } from '#/server/mail/content'
 import { AppError, attempt } from '#/server/errors'
 import { getSiteSettings } from '#/server/settings'
 import {
@@ -371,9 +372,11 @@ export const adminTestTelegramFn = createServerFn({ method: 'POST' }).handler(
         try {
           await sendMessage(runtime.token, {
             chatId: link.chatId,
+            // parse_mode 是 HTML：站点名含 & 或 < 会让整条消息解析失败，
+            // 管理员会误判成 Bot Token 失效（审计 M6）
             text: [
               '<b>asms2 测试消息</b>',
-              `站点：${settings.siteName}`,
+              `站点：${escapeHtml(settings.siteName)}`,
               '如果你收到这条消息，说明 Bot Token 与推送通道正常。',
             ].join('\n'),
           })

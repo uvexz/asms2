@@ -22,8 +22,13 @@ const SLOW_REQUEST_MS = 1_000
  * 全站安全响应头。只放不影响脚本加载的部分：
  *   - frame-ancestors / X-Frame-Options：禁止被他站嵌套（防点击劫持）；
  *     邮件正文是 srcdoc iframe，不受影响；
- *   - 页面的完整 nonce 版 CSP 由 src/server/security/csp.ts 在 SSR 时下发，
- *     这里只给没有 CSP 的响应（API、静态资源、report-only 模式下的页面）兜底。
+ *   - 页面与 API 的完整 nonce 版 CSP 由 src/server/security/csp.ts 在 SSR 时下发
+ *     （`getRouter()` 对每个请求都会调用，实测连 JSON API 都带 nonce）。
+ *     因此这里的 CSP 只在 CSP_MODE=off / 开发态（不下发 nonce CSP）时作为兜底生效。
+ *   - Referrer-Policy 用 no-referrer：邮件正文里的外链会把站点 origin 泄露给目标站，
+ *     邮件客户端场景不需要这个头（审计 L2）。
+ *   - COOP / CORP：OAuth 是整页跳转、Passkey 是页内 WebAuthn，都不依赖 window.opener，
+ *     因此可以安全收紧，防御跨源窗口引用类 XS-Leaks（审计 L3）。
  * HSTS 由 TLS 终结的 Nginx 下发，见 docs/deployment.md。
  */
 const SECURITY_HEADERS: Record<string, string> = {
@@ -31,9 +36,11 @@ const SECURITY_HEADERS: Record<string, string> = {
     "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
   'x-frame-options': 'DENY',
   'x-content-type-options': 'nosniff',
-  'referrer-policy': 'strict-origin-when-cross-origin',
+  'referrer-policy': 'no-referrer',
   'permissions-policy':
     'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
 }
 
 function requestIdFor(headers: Headers) {

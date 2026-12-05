@@ -50,7 +50,11 @@ import { canSendSystemMail } from '#/server/mail/system'
 import { normalizeApiBaseUrl } from '#/server/mail/provider-url'
 import { getProvider } from '#/server/providers'
 import type { DnsRecord } from '#/server/providers'
-import { bumpAuthConfigVersion, getSiteSettings } from '#/server/settings'
+import {
+  bumpAuthConfigVersion,
+  bumpSiteSettingsVersion,
+  getSiteSettings,
+} from '#/server/settings'
 import { containsInsensitive } from '#/server/sql'
 import {
   MAX_REGISTRATION_DOMAINS,
@@ -181,6 +185,8 @@ export const adminUpdateSettingsFn = createServerFn({ method: 'POST' })
         .update(siteSettings)
         .set({ ...data, updatedAt: new Date(), updatedBy: actor.id })
         .where(eq(siteSettings.id, 'default'))
+      // bump 版本号让其他实例在下一个 TTL 窗口内重载；本实例由 force 立即重载
+      await bumpSiteSettingsVersion()
       // 站点配置参与登录页展示（邮箱验证开关），同步失效公开登录配置缓存
       invalidatePublicLoginConfig()
       await audit(actor.id, 'site.update', 'site', 'default', data)
@@ -1017,7 +1023,11 @@ export const adminCreateLoginMethodFn = createServerFn({ method: 'POST' })
         clientId: oauth ? (data.clientId?.trim() ?? null) : null,
         clientSecretEnc:
           oauth && data.clientSecret ? encryptSecret(data.clientSecret) : null,
-        issuer: kind === 'oidc' ? (data.issuer?.trim() ?? null) : null,
+        // issuer 会拼成 discoveryUrl 交给 Better Auth 去 fetch，与服务商 apiBaseUrl
+        // 同属「管理员可填、但会被服务端请求的地址」，因此复用同一套 SSRF 校验
+        // （https + 拒绝本机/内网），避免两处策略不一致（审计 M2）。
+        issuer:
+          kind === 'oidc' ? (normalizeApiBaseUrl(data.issuer) ?? null) : null,
         scopes: oauth ? data.scopes?.trim() || null : null,
         sortOrder: LOGIN_METHOD_KINDS.indexOf(kind),
         createdAt: new Date(),
@@ -1095,16 +1105,18 @@ export const adminUpdateLoginMethodFn = createServerFn({ method: 'POST' })
         throw new AppError('conflict', '至少保留一种可用的登录方式', 409)
       }
 
-      const { id, clientSecret, ...rest } = data
+      // issuer / clientId 单独处理：从 rest 里摘掉，避免非 OIDC 行被写入原始值
+      const { id, clientSecret, issuer, clientId, ...rest } = data
       await db
         .update(authProvider)
         .set({
           ...rest,
-          ...(kind === 'oidc' && data.issuer !== undefined
-            ? { issuer: data.issuer?.trim() || null }
+          // 与创建路径一致：issuer 会被 Better Auth 请求，必须过 SSRF 校验（审计 M2）
+          ...(kind === 'oidc' && issuer !== undefined
+            ? { issuer: normalizeApiBaseUrl(issuer) ?? null }
             : {}),
-          ...(oauth && data.clientId !== undefined
-            ? { clientId: data.clientId?.trim() || null }
+          ...(oauth && clientId !== undefined
+            ? { clientId: clientId?.trim() || null }
             : {}),
           ...(clientSecret
             ? { clientSecretEnc: encryptSecret(clientSecret) }
@@ -1181,6 +1193,8 @@ export const adminSetEmailVerificationFn = createServerFn({ method: 'POST' })
         await exemptExistingUsersFromVerification()
       }
 
+      // 权限开关：必须让其他实例尽快重载，否则未验证账号还能继续用 10 秒
+      await bumpSiteSettingsVersion()
       await getSiteSettings(true)
       await invalidateLoginMethodCaches()
       await audit(
@@ -1242,6 +1256,7 @@ export const adminSetEmailDomainWhitelistFn = createServerFn({ method: 'POST' })
         .where(eq(siteSettings.id, 'default'))
 
       // 写后立刻回填缓存：注册钩子与登录页读取的都是这份配置
+      await bumpSiteSettingsVersion()
       await getSiteSettings(true)
       invalidatePublicLoginConfig()
       await audit(
@@ -1455,6 +1470,45 @@ export const adminUpdateUserFn = createServerFn({ method: 'POST' })
 
       await audit(actor.id, 'user.update', 'user', id, patch)
       return { id }
+    }),
+  )
+
+/**
+ * 管理员强制下线：撤销指定用户的全部会话。
+ *
+ * 此前只有封禁/降权会删会话（见 adminUpdateUserFn），账号疑似泄露但还不该封禁时
+ * 管理员没有处置手段（审计 H4）。这里单独提供一个入口，不改角色、不写 banned。
+ */
+export const adminRevokeUserSessionsFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => z.object({ id: z.string() }).parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const actor = await requireAdmin()
+      if (data.id === actor.id) {
+        throw new AppError(
+          'validation_failed',
+          '不能撤销自己的会话，请到「个人设置 → 登录设备」操作',
+        )
+      }
+
+      const target = (
+        await db
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, data.id))
+          .limit(1)
+      ).at(0)
+      if (!target) throw new AppError('not_found', '用户不存在', 404)
+
+      const revoked = await db
+        .delete(session)
+        .where(eq(session.userId, data.id))
+        .returning({ id: session.id })
+
+      await audit(actor.id, 'user.revoke_sessions', 'user', data.id, {
+        revoked: revoked.length,
+      })
+      return { id: data.id, revoked: revoked.length }
     }),
   )
 

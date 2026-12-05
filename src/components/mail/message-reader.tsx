@@ -345,6 +345,9 @@ export function MessageReader({
                 {message.attachments.map((file) => (
                   <span
                     key={file.id}
+                    // 附件只存元数据，没有下载/代理路径（见 docs/status.md「未实现」）。
+                    // 不加 title 会让人以为可以点击下载（审计 L9）。
+                    title="本站暂不支持下载附件，仅展示附件名与大小"
                     className="inline-flex items-center gap-2 rounded-lg border border-border-button-default px-3 py-2 text-caption-1-regular text-text-secondary"
                   >
                     <RiAttachment2 className="size-4" aria-hidden />
@@ -375,7 +378,13 @@ export function MessageReader({
                 ) : null}
                 <iframe
                   title="邮件正文"
-                  sandbox="allow-popups"
+                  // allow-scripts 故意不给：邮件内容无法执行脚本。
+                  // allow-popups-to-escape-sandbox 必须给：否则用户点链接打开的新标签页
+                  // 会继承沙箱标志（等于未授予 allow-scripts），目标站点 JS 被禁用，
+                  // 登录/支付类页面直接白屏（审计 H1）。逃逸后的弹窗是独立顶层上下文，
+                  // 邮件内容无法控制它；链接已强制 rel="noopener noreferrer nofollow"。
+                  sandbox="allow-popups allow-popups-to-escape-sandbox"
+                  referrerPolicy="no-referrer"
                   srcDoc={srcDoc}
                   className="h-[60vh] w-full bg-white"
                 />

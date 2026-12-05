@@ -10,8 +10,10 @@ import { AppError } from '#/server/errors'
 export type SiteSettings = typeof siteSettings.$inferSelect
 
 const CACHE_TTL = 10_000
+/** app_meta 里的站点配置版本键；每次写站点配置都 bump，供其他实例检测变化 */
+const SETTINGS_VERSION_KEY = 'site_settings_version'
 
-let cache: { value: SiteSettings; at: number } | null = null
+let cache: { value: SiteSettings; version: string; at: number } | null = null
 let inflight: Promise<SiteSettings> | null = null
 let epoch = 0
 
@@ -45,7 +47,15 @@ async function loadSiteSettings(): Promise<SiteSettings> {
   return row
 }
 
-/** 单行站点配置；不存在时惰性建默认行，避免额外的 seed 步骤 */
+/**
+ * 单行站点配置；不存在时惰性建默认行，避免额外的 seed 步骤。
+ *
+ * 跨实例一致性（审计 M1）：进程内 10s TTL 之外，每个 TTL 窗口还会读一次
+ * `app_meta.site_settings_version`（单行主键查询，成本极低）。其他实例写配置时
+ * bump 该版本号，本实例检测到变化就重载——否则管理员关闭注册 / 开启邮箱验证后，
+ * 其他实例最多 10 秒仍用旧值，`emailVerificationRequired` 这类权限开关会有可利用窗口。
+ * 这与 `getAuth()` 的 `auth_config_version` 是同一套做法。
+ */
 export async function getSiteSettings(force = false): Promise<SiteSettings> {
   if (!force && cache && Date.now() - cache.at < CACHE_TTL) {
     return cache.value
@@ -59,19 +69,32 @@ export async function getSiteSettings(force = false): Promise<SiteSettings> {
   }
 
   const taskEpoch = epoch
-  const task = loadSiteSettings().then((row) => {
+  const task = (async () => {
+    // 先读版本号：与缓存一致就只刷新时间戳，不必整行重载
+    const version = (await getMeta(SETTINGS_VERSION_KEY)) ?? '0'
+    if (!force && cache && cache.version === version) {
+      cache.at = Date.now()
+      return cache.value
+    }
+
+    const row = await loadSiteSettings()
     // 只有当前代际未被 force/失效推进时才回填缓存，防止慢请求覆盖新配置
     if (taskEpoch === epoch) {
-      cache = { value: row, at: Date.now() }
+      cache = { value: row, version, at: Date.now() }
     }
     return row
-  })
+  })()
   inflight = task
   try {
     return await task
   } finally {
     if (inflight === task) inflight = null
   }
+}
+
+/** 写站点配置后调用：让其他实例在下一个 TTL 窗口（≤10s）内重载 */
+export async function bumpSiteSettingsVersion(): Promise<void> {
+  await setMeta(SETTINGS_VERSION_KEY, String(Date.now()))
 }
 
 /**

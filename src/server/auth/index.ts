@@ -4,11 +4,15 @@ import { apiKey } from '@better-auth/api-key'
 import { passkey } from '@better-auth/passkey'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from 'better-auth/api'
 import { admin } from 'better-auth/plugins'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import * as schema from '#/db/schema'
@@ -24,6 +28,7 @@ import {
   getSiteSettings,
 } from '#/server/settings'
 
+import { ipAddressOptions } from './client-ip'
 import { sendPasswordResetEmail, sendVerificationEmail } from './mailer'
 import { powCaptcha } from './pow'
 
@@ -76,6 +81,9 @@ async function promoteBootstrapAdmin() {
     .where(eq(schema.user.id, candidate.id))
 }
 
+/** before 钩子上下文类型；直接取 getSessionFromCtx 的入参类型，避免手写一份不完整的结构 */
+type BeforeHookContext = Parameters<typeof getSessionFromCtx>[0]
+
 /**
  * 注册邮箱域名白名单守卫。
  *
@@ -85,15 +93,13 @@ async function promoteBootstrapAdmin() {
  *
  * 域名比较忽略大小写与首尾空格，且为精确匹配（example.com 不放行子域名）。
  */
-const signUpEmailDomainGuard = createAuthMiddleware(async (ctx) => {
-  if (!ctx.path.endsWith('/sign-up/email')) return
-
+async function assertSignUpEmailDomainAllowed(ctx: BeforeHookContext) {
   // 配置读取失败时不拦截：站点配置自身故障不该把所有注册入口锁死，
   // 与 registrationEnabled 读取失败时的策略保持一致。
   const policy = await getRegistrationDomainPolicy().catch(() => null)
   if (!policy?.enabled) return
 
-  const body = (ctx as unknown as { body?: { email?: unknown } }).body
+  const body = ctx.body as { email?: unknown } | undefined
   const email = typeof body?.email === 'string' ? body.email : ''
   // 缺失或格式错误的邮箱交给下游校验，别用域名提示掩盖真正的原因
   if (!email.trim()) return
@@ -102,6 +108,60 @@ const signUpEmailDomainGuard = createAuthMiddleware(async (ctx) => {
   throw new APIError('FORBIDDEN', {
     message: emailDomainWhitelistMessage(policy.domains),
   })
+}
+
+/** 单账号可同时保留的 API Key 数量；每个 Key 自带独立限流额度，不设上限等于可以倍增配额 */
+export const MAX_API_KEYS_PER_USER = 10
+
+/**
+ * API Key 数量上限。
+ *
+ * 限流额度是按 Key 计的（`rate_limit_max` / `rate_limit_time_window` 存在 apikey 行上），
+ * 且 Better Auth 已禁止客户端传这些 server-only 字段，所以单 Key 无法突破 120 次/分钟。
+ * 但创建数量本身没有上限：建 N 个 Key 就得到 N 倍额度，可用于绕过发件/建箱的速率约束。
+ * 这里在创建端点做服务端硬上限。
+ */
+async function assertApiKeyQuotaAvailable(ctx: BeforeHookContext) {
+  // 未登录时交给下游返回 401，不要在这里抢先报错
+  const session = await getSessionFromCtx(ctx, { disableCookieCache: true })
+  if (!session) return
+
+  const rows = await db
+    .select({ id: schema.apikey.id })
+    .from(schema.apikey)
+    .where(
+      and(
+        eq(schema.apikey.referenceId, session.user.id),
+        // 已停用或已过期的 Key 不占名额
+        sql`coalesce(${schema.apikey.enabled}, 1) = 1`,
+        or(
+          isNull(schema.apikey.expiresAt),
+          gt(schema.apikey.expiresAt, new Date()),
+        ),
+      ),
+    )
+    .limit(MAX_API_KEYS_PER_USER)
+
+  if (rows.length < MAX_API_KEYS_PER_USER) return
+
+  throw new APIError('BAD_REQUEST', {
+    message: `最多同时保留 ${MAX_API_KEYS_PER_USER} 个 API Key，请先吊销不再使用的密钥`,
+  })
+}
+
+/**
+ * Better Auth 的 `hooks.before` 只接受单个中间件，因此按路径分发两个守卫。
+ * 守卫本身是普通异步函数，不做中间件嵌套，避免 better-call 组合语义带来的不确定性。
+ */
+const beforeGuard = createAuthMiddleware(async (ctx) => {
+  const path = ctx.path
+  if (path.endsWith('/sign-up/email')) {
+    await assertSignUpEmailDomainAllowed(ctx)
+    return
+  }
+  if (path.endsWith('/api-key/create')) {
+    await assertApiKeyQuotaAvailable(ctx)
+  }
 })
 
 async function buildAuth(): Promise<AuthInstance> {
@@ -278,9 +338,14 @@ async function buildAuth(): Promise<AuthInstance> {
       },
     },
     socialProviders,
-    // 注册域名白名单在端点层拦截，早于用户写入数据库
+    // 注册域名白名单与 API Key 数量上限在端点层拦截，早于用户写入数据库
     hooks: {
-      before: signUpEmailDomainGuard,
+      before: beforeGuard,
+    },
+    // 客户端 IP 解析：必须配置 TRUSTED_PROXIES，否则多值 X-Forwarded-For（CDN 常态）
+    // 会让限流退化成全站共享桶。详见 ./client-ip.ts 与 docs/deployment.md。
+    advanced: {
+      ipAddress: ipAddressOptions(),
     },
     session: {
       expiresIn: 60 * 60 * 24 * 30,

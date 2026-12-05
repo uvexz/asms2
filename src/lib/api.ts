@@ -38,8 +38,10 @@ export function unwrap<T>(result: Result<T>): T {
 export const sessionQuery = queryOptions({
   queryKey: queryKeys.session,
   queryFn: () => getSessionFn(),
-  // 30s 缓存拦截 Link hover 意图预取与高频切页 RPC；登出、修改密码、降权时由前端主动 invalidate 驱动刷新
-  staleTime: 30_000,
+  // 10s 缓存仍能拦截 Link hover 意图预取与连续切页，但把「管理员封禁/降权后
+  // 用户还能渲染页面、一点就 403」的错位窗口从 30s 压到 10s（审计 M7）。
+  // 服务端每个 fn 都重新校验，所以这只是体验问题，不是越权。
+  staleTime: 10_000,
 })
 
 /** 公开站点信息：根 loader 复用 30s 缓存，避免 router.invalidate() 后无差别重拉 */

@@ -69,8 +69,14 @@ const OPTIONS: sanitizeHtml.IOptions = {
     img: ['src', 'alt', 'title', 'width', 'height', 'srcset'],
     font: ['color', 'face', 'size'],
   },
-  allowedSchemes: ['http', 'https', 'mailto', 'cid', 'data'],
-  allowedSchemesByTag: { img: ['http', 'https', 'cid', 'data'] },
+  allowedSchemes: ['http', 'https', 'mailto'],
+  // a 与 img 的协议必须分别收紧：只写 allowedSchemesByTag.img 时，a 会回落到
+  // allowedSchemes，从而放行 <a href="data:text/html;base64,...">（审计 H2）。
+  // data: / cid: 只对图片有意义（内联附件与 base64 图片）。
+  allowedSchemesByTag: {
+    a: ['http', 'https', 'mailto'],
+    img: ['http', 'https', 'cid', 'data'],
+  },
   allowProtocolRelative: false,
   transformTags: {
     a: (tagName, attribs) => ({

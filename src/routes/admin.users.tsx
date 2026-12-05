@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { RiSaveLine, RiSearchLine } from '@remixicon/react'
+import { RiLogoutCircleRLine, RiSaveLine, RiSearchLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
@@ -13,7 +13,11 @@ import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
 import { PageSection } from '#/components/admin/ui'
-import { adminListUsersFn, adminUpdateUserFn } from '#/server/fns/admin'
+import {
+  adminListUsersFn,
+  adminRevokeUserSessionsFn,
+  adminUpdateUserFn,
+} from '#/server/fns/admin'
 import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 
@@ -168,6 +172,7 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
     row.sendLimit === null ? '' : String(row.sendLimit),
   )
   const [saving, setSaving] = useState(false)
+  const [revoking, setRevoking] = useState(false)
 
   // 查询刷新后表单要跟着同步，否则会一直显示挂载时的旧值
   useEffect(() => {
@@ -195,6 +200,27 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
     }
     toast.success('用户已更新')
     onSaved()
+  }
+
+  async function revokeSessions() {
+    if (revoking) return
+    setRevoking(true)
+    try {
+      const result = await adminRevokeUserSessionsFn({ data: { id: row.id } })
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+      toast.success(
+        result.data.revoked > 0
+          ? `已强制下线 ${result.data.revoked} 个会话`
+          : '该用户当前没有有效会话',
+      )
+    } catch {
+      toast.error('操作失败，请检查网络后重试')
+    } finally {
+      setRevoking(false)
+    }
   }
 
   return (
@@ -243,6 +269,16 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
             封禁
             <Switch isSelected={banned} onChange={setBanned} />
           </label>
+          <Button
+            size="small"
+            variant="ghost"
+            leadingIcon={RiLogoutCircleRLine}
+            onClick={() => void revokeSessions()}
+            disabled={revoking}
+            title="强制该用户的所有设备下线，不改变角色与封禁状态"
+          >
+            {revoking ? '处理中…' : '强制下线'}
+          </Button>
           <Button
             size="small"
             variant="secondary"

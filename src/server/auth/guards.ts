@@ -1,12 +1,13 @@
 import {
   getRequestHeader,
   getRequestHeaders,
-  getRequestIP,
 } from '@tanstack/react-start/server'
+import { getIP } from 'better-auth/api'
 
 import { AppError } from '#/server/errors'
 import { isEmailVerificationSatisfied } from '#/server/settings'
 
+import { ipAddressOptions } from './client-ip'
 import { getAuth } from './index'
 
 export interface SessionUser {
@@ -69,9 +70,18 @@ export async function requireAdmin(): Promise<SessionUser> {
   return user
 }
 
+/**
+ * 审计日志里的客户端 IP。与 Better Auth 的限流口径保持一致：
+ * 复用同一个 `getIP()` 与同一份可信代理配置，而不是直接取首个 X-Forwarded-For
+ * （后者可被客户端伪造，且在多值链下会记成 CDN 边缘 IP）。
+ */
 export function clientIp(): string | undefined {
   try {
-    return getRequestIP({ xForwardedFor: true })
+    return (
+      getIP(getRequestHeaders(), {
+        advanced: { ipAddress: ipAddressOptions() },
+      }) ?? undefined
+    )
   } catch {
     return undefined
   }
