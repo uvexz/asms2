@@ -31,6 +31,7 @@ import {
 } from '#/lib/email-address'
 
 import { getReservedWords } from './address'
+import { isSenderBlocked } from './blocklist'
 import { makeSnippet, sanitizeEmailHtml, sanitizedHtmlToText } from './content'
 import { usageDateFor } from './quota'
 
@@ -53,6 +54,7 @@ export type UnroutedReason =
   | 'mailbox_disabled'
   | 'account_disabled'
   | 'provider_mismatch'
+  | 'blocked'
 
 export type IngestOutcome =
   | { status: 'stored'; messageId: string }
@@ -219,11 +221,14 @@ export async function ingestInbound(params: {
     })
     .find(Boolean)
 
-  const unrouted = async (reason: UnroutedReason): Promise<IngestOutcome> => {
+  const unrouted = async (
+    reason: UnroutedReason,
+    fromOverride?: string,
+  ): Promise<IngestOutcome> => {
     await recordUnrouted({
       providerConfigId,
       providerMessageId: data.providerMessageId,
-      from: data.from,
+      from: fromOverride ?? data.from,
       to: addresses,
       subject: data.subject,
       reason,
@@ -270,6 +275,13 @@ export async function ingestInbound(params: {
     .limit(1)
   if (seen.length > 0) return { status: 'duplicate' }
 
+  // 黑名单：Webhook 已带 from 时先判一次，避免为被拉黑的邮件白拉一次正文。
+  // 放在幂等判断之后：已入库的邮件重投时仍按 duplicate 处理，不会再写墓碑。
+  const webhookFrom = data.from ? parseAddress(data.from).address : ''
+  if (webhookFrom && (await isSenderBlocked(target.userId, webhookFrom))) {
+    return unrouted('blocked')
+  }
+
   // Webhook 已带正文的服务商（AhaSend 路由事件）直接用；缺收件人时已经回查过，复用结果
   const content =
     prefetched ??
@@ -286,6 +298,13 @@ export async function ingestInbound(params: {
     MAX_SUBJECT_CHARS,
   )
   const from = parseAddress(data.from)
+  if (!webhookFrom) {
+    // Webhook 没带 from（如 Mailtrap 的入站事件）：正文回查后再判一次黑名单
+    const lateFrom = from.address || parseAddress(content.from ?? '').address
+    if (lateFrom && (await isSenderBlocked(target.userId, lateFrom))) {
+      return unrouted('blocked', lateFrom)
+    }
+  }
   // 服务商给的时间串非法时退回当前时间，否则入库报错会让服务商无限重投
   const parsedReceivedAt = data.receivedAt ? new Date(data.receivedAt) : null
   const receivedAt =

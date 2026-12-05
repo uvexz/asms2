@@ -204,3 +204,21 @@ export const updateMessageSchema = z.object({
   isStarred: z.boolean().optional(),
   folder: messageFolderSchema.optional(),
 })
+
+export const blockKindSchema = z.enum(['address', 'domain'])
+
+/** 设置页手动新增：值由服务端归一化并校验，这里只挡空值与超长载荷 */
+export const addBlockEntrySchema = z.object({
+  kind: blockKindSchema,
+  value: z.string().trim().min(1).max(320),
+})
+
+/** 邮件详情拉黑：只传邮件 ID 与类型，发件人由服务端按归属取出 */
+export const blockMessageSenderSchema = z.object({
+  messageId: z.string().min(1).max(200),
+  kind: blockKindSchema,
+})
+
+export const removeBlockEntrySchema = z.object({
+  id: z.string().min(1).max(200),
+})

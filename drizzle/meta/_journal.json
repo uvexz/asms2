@@ -127,6 +127,13 @@
       "when": 1795448918171,
       "tag": "0017_faithful_songbird",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796474185395,
+      "tag": "0018_stormy_katie_power",
+      "breakpoints": true
     }
   ]
 }

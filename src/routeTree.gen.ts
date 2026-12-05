@@ -35,6 +35,7 @@ import { Route as MailIndexRouteImport } from './routes/mail.index'
 import { Route as MailMessageIdRouteImport } from './routes/mail.$messageId'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsApiRouteImport } from './routes/settings.api'
+import { Route as SettingsBlocklistRouteImport } from './routes/settings.blocklist'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
@@ -175,6 +176,11 @@ const SettingsApiRoute = SettingsApiRouteImport.update({
   path: '/api',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsBlocklistRoute = SettingsBlocklistRouteImport.update({
+  id: '/blocklist',
+  path: '/blocklist',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsProfileRoute = SettingsProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -246,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
+  '/settings/blocklist': typeof SettingsBlocklistRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
@@ -280,6 +287,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
+  '/settings/blocklist': typeof SettingsBlocklistRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/admin': typeof AdminIndexRoute
   '/mail': typeof MailIndexRoute
@@ -318,6 +326,7 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
+  '/settings/blocklist': typeof SettingsBlocklistRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
@@ -357,6 +366,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/mail/$messageId'
     | '/settings/api'
+    | '/settings/blocklist'
     | '/settings/profile'
     | '/admin/'
     | '/mail/'
@@ -391,6 +401,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/mail/$messageId'
     | '/settings/api'
+    | '/settings/blocklist'
     | '/settings/profile'
     | '/admin'
     | '/mail'
@@ -428,6 +439,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/mail/$messageId'
     | '/settings/api'
+    | '/settings/blocklist'
     | '/settings/profile'
     | '/admin/'
     | '/mail/'
@@ -650,6 +662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsApiRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/blocklist': {
+      id: '/settings/blocklist'
+      path: '/blocklist'
+      fullPath: '/settings/blocklist'
+      preLoaderRoute: typeof SettingsBlocklistRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/profile': {
       id: '/settings/profile'
       path: '/profile'
@@ -756,12 +775,14 @@ const MailRouteWithChildren = MailRoute._addFileChildren(MailRouteChildren)
 
 interface SettingsRouteChildren {
   SettingsApiRoute: typeof SettingsApiRoute
+  SettingsBlocklistRoute: typeof SettingsBlocklistRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsApiRoute: SettingsApiRoute,
+  SettingsBlocklistRoute: SettingsBlocklistRoute,
   SettingsProfileRoute: SettingsProfileRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 }

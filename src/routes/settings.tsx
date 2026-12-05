@@ -4,7 +4,12 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
-import { RiKey2Line, RiMailLine, RiUser3Line } from '@remixicon/react'
+import {
+  RiForbidLine,
+  RiKey2Line,
+  RiMailLine,
+  RiUser3Line,
+} from '@remixicon/react'
 
 import { IconButton } from '#/components/base/buttons/icon-button'
 import { NavShell } from '#/components/shell/nav-shell'
@@ -13,6 +18,7 @@ import { SidebarNavButton } from '#/components/shell/sidebar'
 
 const NAV: NavShellItem[] = [
   { to: '/settings/profile', label: '个人资料', icon: RiUser3Line },
+  { to: '/settings/blocklist', label: '黑名单', icon: RiForbidLine },
   { to: '/settings/api', label: 'API 访问', icon: RiKey2Line },
 ]
 

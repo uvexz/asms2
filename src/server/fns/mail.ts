@@ -4,11 +4,20 @@ import { z } from 'zod'
 import { requireVerifiedUser } from '#/server/auth/guards'
 import { attempt } from '#/server/errors'
 import {
+  addBlockEntrySchema,
+  blockMessageSenderSchema,
   createMailboxSchema,
   listMessagesSchema,
+  removeBlockEntrySchema,
   sendSchema,
   updateMessageSchema,
 } from '#/server/mail/validation'
+import {
+  addBlockEntry,
+  blockSenderOfMessage,
+  listBlockEntries,
+  removeBlockEntry,
+} from '#/server/mail/blocklist'
 import {
   createMailbox,
   listMailboxes,
@@ -134,3 +143,40 @@ export const getQuotaFn = createServerFn({ method: 'GET' }).handler(async () =>
     }
   }),
 )
+
+/* ---------------------------------------------------------------- 黑名单 */
+
+export const listBlockEntriesFn = createServerFn({ method: 'GET' }).handler(
+  async () =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return listBlockEntries(user.id)
+    }),
+)
+
+export const addBlockEntryFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => addBlockEntrySchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return addBlockEntry(user.id, data)
+    }),
+  )
+
+export const blockMessageSenderFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => blockMessageSenderSchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return blockSenderOfMessage(user.id, data.messageId, data.kind)
+    }),
+  )
+
+export const removeBlockEntryFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => removeBlockEntrySchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return removeBlockEntry(user.id, data.id)
+    }),
+  )

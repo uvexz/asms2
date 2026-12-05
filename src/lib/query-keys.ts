@@ -41,6 +41,7 @@ export const queryKeys = {
   },
 
   apiKeys: ['api-keys'] as const,
+  blocklist: ['blocklist'] as const,
   telegramStatus: ['telegram', 'status'] as const,
   ssoAccounts: ['sso-accounts'] as const,
 

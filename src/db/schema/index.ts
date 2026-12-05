@@ -1,4 +1,5 @@
 export * from './auth'
+export * from './blocklist'
 export * from './mailbox'
 export * from './ops'
 export * from './provider'

@@ -7,6 +7,7 @@ import {
   RiAttachment2,
   RiCornerUpLeftLine,
   RiDeleteBinLine,
+  RiForbidLine,
   RiInboxLine,
   RiMailOpenLine,
   RiMailUnreadLine,
@@ -19,6 +20,12 @@ import { Button } from '#/components/base/buttons/button'
 import { IconButton } from '#/components/base/buttons/icon-button'
 import { Chip } from '#/components/base/badges/chip'
 import { Divider } from '#/components/base/divider/divider'
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+} from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import {
@@ -31,8 +38,9 @@ import {
   setMailboxUnread,
   unwrap,
 } from '#/lib/api'
+import { splitMailboxAddress } from '#/lib/email-address'
 import { queryKeys } from '#/lib/query-keys'
-import { updateMessageFn } from '#/server/fns/mail'
+import { blockMessageSenderFn, updateMessageFn } from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { ErrorState } from '#/components/application/errors/error-state'
 import {
@@ -71,6 +79,7 @@ export function MessageReader({
   const { openCompose } = useCompose()
   const { site } = rootApi.useLoaderData()
   const [allowImages, setAllowImages] = useState(false)
+  const [blockOpen, setBlockOpen] = useState(false)
   const { progress, onScroll, reset } = useScrollFade()
   const markUnreadId = useRef<string | null>(null)
   const autoReadId = useRef<string | null>(null)
@@ -78,6 +87,7 @@ export function MessageReader({
   useEffect(() => {
     // 换邮件必须重置：上一封放行过的远程图片不能延续到下一封（隐私）
     setAllowImages(false)
+    setBlockOpen(false)
     markUnreadId.current = null
     autoReadId.current = null
     reset()
@@ -135,6 +145,13 @@ export function MessageReader({
     runUpdate({ id: message.id, isRead: true })
   }, [message, runUpdate])
 
+  const { mutateAsync: runBlock, isPending: blocking } = useMutation({
+    mutationFn: async (input: {
+      messageId: string
+      kind: 'address' | 'domain'
+    }) => unwrap(await blockMessageSenderFn({ data: input })),
+  })
+
   const srcDoc = useMemo(
     () => (message?.html ? buildSrcDoc(message.html, allowImages) : ''),
     [message?.html, allowImages],
@@ -176,6 +193,7 @@ export function MessageReader({
     !canReply && fromMailbox?.kind === 'temp' && !site.allowTempSend
       ? '临时邮箱默认仅支持收信，暂不支持回复'
       : undefined
+  const senderDomain = splitMailboxAddress(message.fromAddress).domain
 
   async function act(
     action: 'trash' | 'unread' | 'star' | 'archive' | 'spam' | 'inbox',
@@ -236,6 +254,34 @@ export function MessageReader({
     }
   }
 
+  async function blockSender(kind: 'address' | 'domain') {
+    if (!message || blocking) return
+    try {
+      const result = await runBlock({ messageId: message.id, kind })
+      // 存量邮件已移入回收站，当前这封可能也在其中：先从缓存摘掉再回列表
+      removeMessageFromCaches(queryClient, message.id)
+      void queryClient.invalidateQueries({
+        predicate: (q) =>
+          q.queryKey[0] === queryKeys.messages.all[0] &&
+          (q.queryKey[1] as { folder?: string } | undefined)?.folder ===
+            'trash',
+      })
+      // 侧栏未读数按邮箱聚合，批量移动后没法本地推算，只能整体重取
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mailboxes })
+      setBlockOpen(false)
+      toast.success(
+        result.trashedCount > 0
+          ? `已拉黑 ${result.entry.value}，${result.trashedCount} 封邮件移入回收站`
+          : `已拉黑 ${result.entry.value}`,
+      )
+      void navigate({ to: '/mail', search: (prev) => ({ ...prev }) })
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : '拉黑失败，请稍后重试',
+      )
+    }
+  }
+
   return (
     <section className="flex min-w-0 flex-1 flex-col bg-background-primary-default">
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-separator-border px-3">
@@ -291,6 +337,17 @@ export function MessageReader({
           disabled={updating}
           onClick={() => void act(message.folder === 'spam' ? 'inbox' : 'spam')}
         />
+        {/* 发件箱里的邮件没有可拉黑的发件人：from 是自己的邮箱 */}
+        {message.direction === 'inbound' ? (
+          <IconButton
+            size="small"
+            icon={RiForbidLine}
+            aria-label="拉黑发件人"
+            title="拉黑发件地址或发件域名"
+            disabled={blocking}
+            onClick={() => setBlockOpen(true)}
+          />
+        ) : null}
         <IconButton
           size="small"
           icon={RiMailUnreadLine}
@@ -426,6 +483,47 @@ export function MessageReader({
         </div>
         <ScrollFade progress={progress} />
       </div>
+
+      <Modal isOpen={blockOpen} onOpenChange={setBlockOpen} size="sm">
+        {(renderProps) => (
+          <>
+            <ModalHeader
+              title="拉黑发件人"
+              description="拉黑后，来自该地址或域名的新邮件会被直接丢弃，不进入任何文件夹；已有的邮件会移入回收站，可在回收站里恢复。"
+              icon={RiForbidLine}
+            />
+            <ModalBody className="flex flex-col gap-2">
+              <Button
+                variant="secondary"
+                className="justify-start"
+                disabled={blocking}
+                onClick={() => void blockSender('address')}
+              >
+                拉黑发件地址 {message.fromAddress}
+              </Button>
+              {senderDomain ? (
+                <Button
+                  variant="secondary"
+                  className="justify-start"
+                  disabled={blocking}
+                  onClick={() => void blockSender('domain')}
+                >
+                  拉黑发件域名 @{senderDomain}
+                </Button>
+              ) : null}
+            </ModalBody>
+            <ModalFooter>
+              <Button
+                variant="secondary"
+                disabled={blocking}
+                onClick={renderProps.close}
+              >
+                取消
+              </Button>
+            </ModalFooter>
+          </>
+        )}
+      </Modal>
     </section>
   )
 }
