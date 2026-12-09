@@ -53,6 +53,11 @@ export interface InboundAttachmentMeta {
   contentType: string
   size: number
   contentId?: string | null
+  /**
+   * 服务商随事件/取件直接给出的附件 base64（AhaSend、Groundmail）。
+   * 只用于入站时转存对象存储，绝不写入数据库。
+   */
+  inlineBase64?: string | null
 }
 
 export interface InboundContent {
@@ -185,6 +190,16 @@ export interface MailProvider {
     providerMessageId: string,
     config: ProviderRuntimeConfig,
   ) => Promise<InboundContent>
+
+  /** 下载入站附件内容；未实现时前端不提供下载 */
+  getAttachment?: (
+    params: {
+      providerMessageId: string
+      providerAttachmentId: string
+      maxBytes: number
+    },
+    config: ProviderRuntimeConfig,
+  ) => Promise<{ body: Uint8Array; contentType?: string }>
 
   /**
    * 验签并归一化 Webhook。大多数服务商一次推一个事件，返回单个对象；

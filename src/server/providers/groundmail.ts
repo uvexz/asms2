@@ -365,6 +365,32 @@ export const groundmailProvider: MailProvider = {
     }
   },
 
+  async getAttachment(params, config) {
+    // 检索接口直接带附件 base64；Groundmail 附件无 ID，入库时按序号记为 att_<index>
+    const payload = await request<{
+      received_email?: GroundmailReceivedEmail
+    }>(
+      config,
+      `/received-emails/${encodeURIComponent(params.providerMessageId)}`,
+      { timeoutMs: INBOUND_TIMEOUT_MS },
+    )
+    const list = payload.received_email?.attachments ?? []
+    const match = /^att_(\d+)$/.exec(params.providerAttachmentId)
+    const item = match ? list[Number(match[1])] : undefined
+    if (!item?.data) {
+      throw new ProviderError('Groundmail 未返回附件内容', {
+        code: 'attachment_missing',
+      })
+    }
+    const body = new Uint8Array(Buffer.from(item.data, 'base64'))
+    if (body.byteLength > params.maxBytes) {
+      throw new ProviderError('Groundmail 附件超过大小上限', {
+        code: 'attachment_too_large',
+      })
+    }
+    return { body, contentType: item.content_type ?? undefined }
+  },
+
   verifyWebhook(
     rawBody: string,
     headers: Record<string, string>,

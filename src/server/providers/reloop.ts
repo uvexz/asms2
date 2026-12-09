@@ -3,7 +3,12 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { formatAddress } from '#/lib/email-address'
 
 import { asAddressList, asRecord, asString } from './email-event'
-import { requestJson, trimBaseUrl } from './http'
+import {
+  downloadBinary,
+  pickDownloadUrl,
+  requestJson,
+  trimBaseUrl,
+} from './http'
 import { ProviderError } from './types'
 import type {
   DnsRecord,
@@ -422,6 +427,28 @@ export const reloopProvider: MailProvider = {
         fromName && fromAddress ? `${fromName} <${fromAddress}>` : fromAddress,
       subject: asString(data.subject),
       receivedAt: asString(data.date) ?? asString(data.createdAt) ?? undefined,
+    }
+  },
+
+  async getAttachment(params, config) {
+    const payload = await request<{ contentType?: string }>(
+      config,
+      `/api/inbox/v1/messages/${encodeURIComponent(params.providerMessageId)}/attachments/${encodeURIComponent(params.providerAttachmentId)}`,
+    )
+    const url = pickDownloadUrl(payload)
+    if (!url) {
+      throw new ProviderError('Reloop 未返回附件下载地址', {
+        code: 'attachment_missing',
+      })
+    }
+    const file = await downloadBinary({
+      url,
+      label: 'Reloop 附件',
+      maxBytes: params.maxBytes,
+    })
+    return {
+      body: file.body,
+      contentType: payload.contentType ?? file.contentType,
     }
   },
 

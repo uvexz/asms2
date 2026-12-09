@@ -71,3 +71,70 @@ export function trimBaseUrl(
 ) {
   return (value?.trim() || fallback).replace(/\/+$/, '')
 }
+
+/** 拉取二进制内容（附件），超时/非 2xx/超限统一转 ProviderError */
+export async function downloadBinary(params: {
+  url: string
+  label: string
+  maxBytes: number
+  headers?: Record<string, string>
+}): Promise<{ body: Uint8Array; contentType?: string }> {
+  if (!params.url.startsWith('https://')) {
+    throw new ProviderError(`${params.label} 下载地址必须是 https`, {
+      code: 'invalid_download_url',
+    })
+  }
+  let response: Response
+  try {
+    response = await fetch(params.url, {
+      headers: params.headers,
+      signal: AbortSignal.timeout(60_000),
+    })
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : '未知错误'
+    throw new ProviderError(`${params.label} 下载失败：${reason}`, {
+      code: 'network_error',
+      retryable: true,
+    })
+  }
+  if (!response.ok) {
+    throw new ProviderError(`${params.label} 返回 HTTP ${response.status}`, {
+      code: `http_${response.status}`,
+      httpStatus: response.status,
+      retryable: response.status === 429 || response.status >= 500,
+    })
+  }
+  const declared = Number(response.headers.get('content-length') ?? 0)
+  if (declared > params.maxBytes) {
+    throw new ProviderError(`${params.label} 超过大小上限`, {
+      code: 'attachment_too_large',
+    })
+  }
+  const body = new Uint8Array(await response.arrayBuffer())
+  if (body.byteLength > params.maxBytes) {
+    throw new ProviderError(`${params.label} 超过大小上限`, {
+      code: 'attachment_too_large',
+    })
+  }
+  return {
+    body,
+    contentType: response.headers.get('content-type') ?? undefined,
+  }
+}
+
+/** 从各家「附件下载地址」响应里取 URL：兼容顶层 / data 包裹与多种字段名 */
+export function pickDownloadUrl(payload: unknown): string | null {
+  const root = (
+    payload && typeof payload === 'object' ? payload : {}
+  ) as Record<string, unknown>
+  const data = (
+    root.data && typeof root.data === 'object' ? root.data : {}
+  ) as Record<string, unknown>
+  for (const source of [root, data]) {
+    for (const key of ['download_url', 'downloadUrl', 'url', 'signed_url']) {
+      const value = source[key]
+      if (typeof value === 'string' && value) return value
+    }
+  }
+  return null
+}

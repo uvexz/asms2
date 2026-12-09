@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { formatAddress } from '#/lib/email-address'
 
 import { normalizeEmailWebhook } from './email-event'
+import { downloadBinary, requestJson, trimBaseUrl } from './http'
 import { ProviderError } from './types'
 import type {
   DnsRecord,
@@ -149,6 +150,33 @@ export const resendProvider: MailProvider = {
         size: item.size,
         contentId: item.content_id,
       })),
+    }
+  },
+
+  async getAttachment(params, config) {
+    // 接收附件接口返回带时效的 download_url，再拉二进制
+    const base = trimBaseUrl(config.apiBaseUrl, 'https://api.resend.com')
+    const meta = await requestJson<{
+      download_url?: string
+      content_type?: string
+    }>({
+      url: `${base}/emails/receiving/${encodeURIComponent(params.providerMessageId)}/attachments/${encodeURIComponent(params.providerAttachmentId)}`,
+      headers: { Authorization: `Bearer ${config.apiKey}` },
+      label: 'Resend 附件',
+    })
+    if (!meta.download_url) {
+      throw new ProviderError('Resend 未返回附件下载地址', {
+        code: 'attachment_missing',
+      })
+    }
+    const file = await downloadBinary({
+      url: meta.download_url,
+      label: 'Resend 附件',
+      maxBytes: params.maxBytes,
+    })
+    return {
+      body: file.body,
+      contentType: meta.content_type ?? file.contentType,
     }
   },
 

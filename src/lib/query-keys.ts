@@ -38,16 +38,20 @@ export const queryKeys = {
   message: {
     all: ['message'] as const,
     detail: (id: string) => ['message', id] as const,
+    thread: (id: string) => ['message', id, 'thread'] as const,
   },
 
   apiKeys: ['api-keys'] as const,
   blocklist: ['blocklist'] as const,
+  inboundRules: ['inbound-rules'] as const,
   telegramStatus: ['telegram', 'status'] as const,
   ssoAccounts: ['sso-accounts'] as const,
 
   admin: {
     all: ['admin'] as const,
     overview: ['admin', 'overview'] as const,
+    trends: ['admin', 'trends'] as const,
+    storage: ['admin', 'storage'] as const,
     users: {
       all: ['admin', 'users'] as const,
       list: (search: string, offset: number) =>

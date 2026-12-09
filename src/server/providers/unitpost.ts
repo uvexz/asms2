@@ -1,7 +1,12 @@
 import { formatAddress } from '#/lib/email-address'
 
 import { normalizeEmailWebhook, asRecord, asString } from './email-event'
-import { requestJson, trimBaseUrl } from './http'
+import {
+  downloadBinary,
+  pickDownloadUrl,
+  requestJson,
+  trimBaseUrl,
+} from './http'
 import { svixSignatureKeys, verifyStandardSignature } from './signature'
 import { ProviderError } from './types'
 import type {
@@ -209,6 +214,25 @@ export const unitpostProvider: MailProvider = {
         contentId: item.content_id,
       })),
     }
+  },
+
+  async getAttachment(params, config) {
+    // 返回短时签名 URL，再拉二进制
+    const payload = await request<unknown>(
+      config,
+      `/email/received/${encodeURIComponent(params.providerMessageId)}/attachments/${encodeURIComponent(params.providerAttachmentId)}`,
+    )
+    const url = pickDownloadUrl(payload)
+    if (!url) {
+      throw new ProviderError('UnitPost 未返回附件下载地址', {
+        code: 'attachment_missing',
+      })
+    }
+    return downloadBinary({
+      url,
+      label: 'UnitPost 附件',
+      maxBytes: params.maxBytes,
+    })
   },
 
   verifyWebhook(

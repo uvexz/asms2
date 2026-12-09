@@ -74,6 +74,7 @@ export function mapInboundAttachments(
         contentType: asString(item.content_type) ?? 'application/octet-stream',
         size,
         contentId: asString(item.content_id),
+        inlineBase64: base64,
       },
     ]
   })

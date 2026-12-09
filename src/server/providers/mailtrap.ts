@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
 import { asRecord, asString, mapInboundAttachments } from './email-event'
-import { requestJson, trimBaseUrl } from './http'
+import { downloadBinary, requestJson, trimBaseUrl } from './http'
 import { ProviderError } from './types'
 import type {
   DnsRecord,
@@ -88,6 +88,8 @@ interface MailtrapMessage {
   attachments?:
     | {
         attachment_id?: string
+        /** 一小时内有效的下载地址 */
+        download_url?: string | null
         filename?: string | null
         content_type?: string | null
         content_id?: string | null
@@ -441,6 +443,41 @@ export const mailtrapProvider: MailProvider = {
       from: asString(data.from) ?? undefined,
       subject: asString(data.subject),
       receivedAt: asString(data.received_at) ?? undefined,
+    }
+  },
+
+  async getAttachment(params, config) {
+    // 取件接口为每个附件给出 1 小时有效的 download_url
+    const parsed = splitInboundMessageId(params.providerMessageId)
+    if (!parsed) {
+      throw new ProviderError(
+        'Mailtrap 入站消息 ID 缺少 inbox 前缀，无法取件',
+        {
+          code: 'invalid_message_id',
+        },
+      )
+    }
+    const data = await request<MailtrapMessage>(
+      config,
+      `/api/inbound/inboxes/${encodeURIComponent(parsed.inboxId)}/messages/${encodeURIComponent(parsed.messageId)}`,
+      { timeoutMs: INBOUND_TIMEOUT_MS },
+    )
+    const item = (data.attachments ?? []).find(
+      (entry) => entry.attachment_id === params.providerAttachmentId,
+    )
+    if (!item?.download_url) {
+      throw new ProviderError('Mailtrap 未返回附件下载地址', {
+        code: 'attachment_missing',
+      })
+    }
+    const file = await downloadBinary({
+      url: item.download_url,
+      label: 'Mailtrap 附件',
+      maxBytes: params.maxBytes,
+    })
+    return {
+      body: file.body,
+      contentType: item.content_type ?? file.contentType,
     }
   },
 
