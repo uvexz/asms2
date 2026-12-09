@@ -3,8 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 
 import { Spinner } from '#/components/base/spinner/spinner'
 import { ErrorState } from '#/components/application/errors/error-state'
-import { StatTile } from '#/components/admin/ui'
-import { adminOverviewFn } from '#/server/fns/admin'
+import { StatTile, PageSection } from '#/components/admin/ui'
+import { adminOverviewFn, adminTrendsFn } from '#/server/fns/admin'
+import {
+  DailyVolumeChart,
+  ProviderFailureBars,
+} from '#/components/admin/charts'
 import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 
@@ -18,6 +22,11 @@ function AdminOverview() {
     queryKey: queryKeys.admin.overview,
     queryFn: async () => unwrap(await adminOverviewFn()),
     staleTime: 5_000,
+  })
+  const trends = useQuery({
+    queryKey: queryKeys.admin.trends,
+    queryFn: async () => unwrap(await adminTrendsFn()),
+    staleTime: 60_000,
   })
 
   if (query.isLoading) {
@@ -65,6 +74,23 @@ function AdminOverview() {
           hint="建议前往系统日志排查"
         />
       </div>
+
+      {trends.data ? (
+        <div className="grid gap-5 xl:grid-cols-2">
+          <PageSection
+            title="近 14 天收发量"
+            description="按站点时区分日；红条表示当天有投诉"
+          >
+            <DailyVolumeChart days={trends.data.days} />
+          </PageSection>
+          <PageSection
+            title="服务商发件失败率"
+            description="近 14 天退信、失败、抑制占比；超过 5% 标红"
+          >
+            <ProviderFailureBars providers={trends.data.providers} />
+          </PageSection>
+        </div>
+      ) : null}
 
       <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-4 sm:p-5">
         <h3 className="text-headline-medium text-text-primary">初始化指引</h3>

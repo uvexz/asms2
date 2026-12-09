@@ -29,6 +29,7 @@ import { Route as AdminLogsRouteImport } from './routes/admin.logs'
 import { Route as AdminMailboxesRouteImport } from './routes/admin.mailboxes'
 import { Route as AdminProvidersRouteImport } from './routes/admin.providers'
 import { Route as AdminSiteRouteImport } from './routes/admin.site'
+import { Route as AdminStorageRouteImport } from './routes/admin.storage'
 import { Route as AdminTelegramRouteImport } from './routes/admin.telegram'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as MailIndexRouteImport } from './routes/mail.index'
@@ -37,6 +38,7 @@ import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsApiRouteImport } from './routes/settings.api'
 import { Route as SettingsBlocklistRouteImport } from './routes/settings.blocklist'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
+import { Route as ApiAttachmentsAttachmentIdRouteImport } from './routes/api/attachments/$attachmentId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram/webhook'
@@ -146,6 +148,11 @@ const AdminSiteRoute = AdminSiteRouteImport.update({
   path: '/site',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminStorageRoute = AdminStorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminTelegramRoute = AdminTelegramRouteImport.update({
   id: '/telegram',
   path: '/telegram',
@@ -186,6 +193,12 @@ const SettingsProfileRoute = SettingsProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => SettingsRoute,
 } as any)
+const ApiAttachmentsAttachmentIdRoute =
+  ApiAttachmentsAttachmentIdRouteImport.update({
+    id: '/api/attachments/$attachmentId',
+    path: '/api/attachments/$attachmentId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -248,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/admin/mailboxes': typeof AdminMailboxesRoute
   '/admin/providers': typeof AdminProvidersRoute
   '/admin/site': typeof AdminSiteRoute
+  '/admin/storage': typeof AdminStorageRoute
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
@@ -257,6 +271,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/api/attachments/$attachmentId': typeof ApiAttachmentsAttachmentIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -283,6 +298,7 @@ export interface FileRoutesByTo {
   '/admin/mailboxes': typeof AdminMailboxesRoute
   '/admin/providers': typeof AdminProvidersRoute
   '/admin/site': typeof AdminSiteRoute
+  '/admin/storage': typeof AdminStorageRoute
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
@@ -292,6 +308,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/mail': typeof MailIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/api/attachments/$attachmentId': typeof ApiAttachmentsAttachmentIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -322,6 +339,7 @@ export interface FileRoutesById {
   '/admin/mailboxes': typeof AdminMailboxesRoute
   '/admin/providers': typeof AdminProvidersRoute
   '/admin/site': typeof AdminSiteRoute
+  '/admin/storage': typeof AdminStorageRoute
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
@@ -331,6 +349,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/api/attachments/$attachmentId': typeof ApiAttachmentsAttachmentIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -362,6 +381,7 @@ export interface FileRouteTypes {
     | '/admin/mailboxes'
     | '/admin/providers'
     | '/admin/site'
+    | '/admin/storage'
     | '/admin/telegram'
     | '/admin/users'
     | '/mail/$messageId'
@@ -371,6 +391,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/mail/'
     | '/settings/'
+    | '/api/attachments/$attachmentId'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -397,6 +418,7 @@ export interface FileRouteTypes {
     | '/admin/mailboxes'
     | '/admin/providers'
     | '/admin/site'
+    | '/admin/storage'
     | '/admin/telegram'
     | '/admin/users'
     | '/mail/$messageId'
@@ -406,6 +428,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/mail'
     | '/settings'
+    | '/api/attachments/$attachmentId'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -435,6 +458,7 @@ export interface FileRouteTypes {
     | '/admin/mailboxes'
     | '/admin/providers'
     | '/admin/site'
+    | '/admin/storage'
     | '/admin/telegram'
     | '/admin/users'
     | '/mail/$messageId'
@@ -444,6 +468,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/mail/'
     | '/settings/'
+    | '/api/attachments/$attachmentId'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -468,6 +493,7 @@ export interface RootRouteChildren {
   SiteDotwebmanifestRoute: typeof SiteDotwebmanifestRoute
   TermsRoute: typeof TermsRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  ApiAttachmentsAttachmentIdRoute: typeof ApiAttachmentsAttachmentIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronSweepRoute: typeof ApiCronSweepRoute
   ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
@@ -620,6 +646,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSiteRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/storage': {
+      id: '/admin/storage'
+      path: '/storage'
+      fullPath: '/admin/storage'
+      preLoaderRoute: typeof AdminStorageRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/telegram': {
       id: '/admin/telegram'
       path: '/telegram'
@@ -675,6 +708,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/profile'
       preLoaderRoute: typeof SettingsProfileRouteImport
       parentRoute: typeof SettingsRoute
+    }
+    '/api/attachments/$attachmentId': {
+      id: '/api/attachments/$attachmentId'
+      path: '/api/attachments/$attachmentId'
+      fullPath: '/api/attachments/$attachmentId'
+      preLoaderRoute: typeof ApiAttachmentsAttachmentIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -742,6 +782,7 @@ interface AdminRouteChildren {
   AdminMailboxesRoute: typeof AdminMailboxesRoute
   AdminProvidersRoute: typeof AdminProvidersRoute
   AdminSiteRoute: typeof AdminSiteRoute
+  AdminStorageRoute: typeof AdminStorageRoute
   AdminTelegramRoute: typeof AdminTelegramRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -754,6 +795,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminMailboxesRoute: AdminMailboxesRoute,
   AdminProvidersRoute: AdminProvidersRoute,
   AdminSiteRoute: AdminSiteRoute,
+  AdminStorageRoute: AdminStorageRoute,
   AdminTelegramRoute: AdminTelegramRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -805,6 +847,7 @@ const rootRouteChildren: RootRouteChildren = {
   SiteDotwebmanifestRoute: SiteDotwebmanifestRoute,
   TermsRoute: TermsRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  ApiAttachmentsAttachmentIdRoute: ApiAttachmentsAttachmentIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronSweepRoute: ApiCronSweepRoute,
   ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
