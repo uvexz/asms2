@@ -25,3 +25,4 @@ data/*.db
 data/*.db-*
 *.db
 *.db-*
+.bun-cache
