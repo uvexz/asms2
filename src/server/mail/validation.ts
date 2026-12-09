@@ -142,6 +142,7 @@ export const sendSchema = z.object({
     .max(200)
     .regex(/^[^\s/]+(?:\/[^\s/]+){0,4}$/, '幂等键格式不正确')
     .optional(),
+  inReplyTo: z.string().min(1).max(64).optional(),
   to: recipientField,
   cc: recipientField.optional(),
   bcc: recipientField.optional(),
@@ -207,9 +208,12 @@ export const updateMessageSchema = z.object({
 
 export const blockKindSchema = z.enum(['address', 'domain'])
 
+/** 手动新增可用的全部类型；不传时服务端按输入自动判断 */
+export const blockEntryKindSchema = z.enum(['address', 'domain', 'pattern'])
+
 /** 设置页手动新增：值由服务端归一化并校验，这里只挡空值与超长载荷 */
 export const addBlockEntrySchema = z.object({
-  kind: blockKindSchema,
+  kind: blockEntryKindSchema.optional(),
   value: z.string().trim().min(1).max(320),
 })
 
@@ -220,5 +224,23 @@ export const blockMessageSenderSchema = z.object({
 })
 
 export const removeBlockEntrySchema = z.object({
+  id: z.string().min(1).max(200),
+})
+
+export const inboundRuleActionSchema = z.enum([
+  'archive',
+  'star',
+  'mark_read',
+  'trash',
+])
+
+/** 收件规则：match 自动判断类型并由服务端归一化 */
+export const addInboundRuleSchema = z.object({
+  match: z.string().trim().min(1).max(320),
+  subjectContains: z.string().trim().max(200).optional(),
+  action: inboundRuleActionSchema,
+})
+
+export const removeInboundRuleSchema = z.object({
   id: z.string().min(1).max(200),
 })

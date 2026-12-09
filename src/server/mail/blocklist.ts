@@ -1,18 +1,35 @@
-import { and, desc, eq, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
-import { blockEntry, message } from '#/db/schema'
+import { blockEntry, inboundRule, message } from '#/db/schema'
 import { parseAddress, splitMailboxAddress } from '#/lib/email-address'
 import { AppError, isUniqueConstraintError } from '#/server/errors'
 import { escapeLike } from '#/server/sql'
+
+import {
+  DOMAIN_PATTERN,
+  decideInboundPlacement,
+  detectBlockKind,
+  domainSuffixes,
+  matchesSender,
+  normalizeDomain,
+  normalizePattern,
+} from './blocklist-match'
+import type {
+  BlockKind,
+  InboundPlacement,
+  InboundRuleAction,
+} from './blocklist-match'
+
+export type { BlockKind, InboundRuleAction } from './blocklist-match'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
 
 /** 单用户黑名单条数上限：够用，又不至于让列表与收件校验失控 */
 export const MAX_BLOCK_ENTRIES = 500
-
-export type BlockKind = 'address' | 'domain'
+/** 单用户收件规则上限：每封收件都要逐条匹配 */
+export const MAX_INBOUND_RULES = 100
 
 export interface BlockEntryView {
   id: string
@@ -29,32 +46,40 @@ export interface AddBlockEntryResult {
   trashedCount: number
 }
 
-/**
- * 主机名：至少两段标签，仅小写字母 / 数字 / 连字符。
- * 限定字符集后 value 不会含 LIKE 通配符，域名匹配可以安全地下推到 SQL。
- * 国际化域名需先转成 punycode（xn--…）再填。
- */
-const DOMAIN_PATTERN =
-  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
+export interface InboundRuleView {
+  id: string
+  matchKind: BlockKind
+  matchValue: string
+  subjectContains: string | null
+  action: InboundRuleAction
+  createdAt: number
+}
 
-/** 归一化并校验用户输入：地址全小写；域名去 @ 前缀与末尾点后全小写 */
+/**
+ * 归一化并校验用户输入：地址全小写；域名去 @ 前缀与末尾点后全小写（匹配含子域名）；
+ * 通配串全小写、合并连续 *。
+ */
 export function normalizeBlockValue(kind: BlockKind, input: string): string {
   if (kind === 'domain') {
-    const value = input
-      .trim()
-      .toLowerCase()
-      .replace(/^@+/, '')
-      .replace(/\.+$/, '')
-    if (!DOMAIN_PATTERN.test(value)) {
-      throw new AppError('validation_failed', '域名格式不正确', 400)
+    const value = normalizeDomain(input)
+    if (!value) throw new AppError('validation_failed', '域名格式不正确', 400)
+    return value
+  }
+  if (kind === 'pattern') {
+    const value = normalizePattern(input)
+    if (!value) {
+      throw new AppError(
+        'validation_failed',
+        '通配规则格式不正确：仅支持字母、数字、. - _ + @ 与 *，且不能只有通配符',
+        400,
+      )
     }
     return value
   }
 
   const { address } = parseAddress(input)
   const { localPart, domain } = splitMailboxAddress(address)
-  // parseAddress 只做拆分，不拦多地址串与空白：这里必须挡住，否则
-  // "a@b.com, c@d.com" 会被当成一个合法地址存进黑名单，永远匹配不到任何邮件
+  // parseAddress 只做拆分，不拦多地址串与空白：这里必须挡住
   if (
     !localPart ||
     !domain ||
@@ -77,14 +102,14 @@ function toView(row: typeof blockEntry.$inferSelect): BlockEntryView {
 }
 
 /**
- * 收件链路的黑名单判定：地址精确命中，或发件域名命中。
- * 走 (user_id, kind, value) 唯一索引，单次查询即可。
+ * 收件链路的黑名单判定：地址精确、发件域名及其父域名走唯一索引；
+ * 通配规则数量有限（受总条数上限约束），取出后用安全的 glob 匹配。
  */
 export async function isSenderBlocked(
   userId: string,
   fromAddress: string,
 ): Promise<boolean> {
-  const address = parseAddress(fromAddress).address
+  const address = parseAddress(fromAddress).address.toLowerCase()
   if (!address) return false
 
   const { domain } = splitMailboxAddress(address)
@@ -93,7 +118,10 @@ export async function isSenderBlocked(
   ]
   if (domain) {
     matches.push(
-      and(eq(blockEntry.kind, 'domain'), eq(blockEntry.value, domain)),
+      and(
+        eq(blockEntry.kind, 'domain'),
+        inArray(blockEntry.value, domainSuffixes(domain)),
+      ),
     )
   }
 
@@ -102,8 +130,16 @@ export async function isSenderBlocked(
     .from(blockEntry)
     .where(and(eq(blockEntry.userId, userId), or(...matches)))
     .limit(1)
+  if (rows.length > 0) return true
 
-  return rows.length > 0
+  const patterns = await db
+    .select({ value: blockEntry.value })
+    .from(blockEntry)
+    .where(and(eq(blockEntry.userId, userId), eq(blockEntry.kind, 'pattern')))
+    .limit(MAX_BLOCK_ENTRIES)
+  return patterns.some((row) =>
+    matchesSender({ kind: 'pattern', value: row.value }, address),
+  )
 }
 
 export async function listBlockEntries(
@@ -119,6 +155,18 @@ export async function listBlockEntries(
   return rows.map(toView)
 }
 
+/** 把归一化后的规则转成 SQL 条件（value 字符集受限，LIKE 统一转义） */
+function senderCondition(kind: BlockKind, value: string) {
+  const from = sql`lower(${message.fromAddress})`
+  if (kind === 'address') return eq(message.fromAddress, value)
+  if (kind === 'domain') {
+    const escaped = escapeLike(value)
+    return sql`(${from} like ${`%@${escaped}`} escape '\\' or ${from} like ${`%@%.${escaped}`} escape '\\')`
+  }
+  const like = escapeLike(value).replace(/\*/g, '%')
+  return sql`${from} like ${like} escape '\\'`
+}
+
 /**
  * 拉黑时把该发件人已有的收件全部移入回收站（不硬删，按回收站保留期清理）。
  * 只动 inbound：发件箱里的邮件 fromAddress 是自己的邮箱，不该被误伤。
@@ -128,11 +176,6 @@ async function trashMessagesFromSender(
   kind: BlockKind,
   value: string,
 ): Promise<number> {
-  const sender =
-    kind === 'address'
-      ? eq(message.fromAddress, value)
-      : sql`lower(${message.fromAddress}) like ${`%@${escapeLike(value)}`} escape '\\'`
-
   const result = await db
     .update(message)
     .set({ folder: 'trash', trashedAt: new Date() })
@@ -141,21 +184,33 @@ async function trashMessagesFromSender(
         eq(message.userId, userId),
         eq(message.direction, 'inbound'),
         ne(message.folder, 'trash'),
-        sender,
+        senderCondition(kind, value),
       ),
     )
 
   return Number(result.rowsAffected)
 }
 
+async function countRows(
+  table: typeof blockEntry | typeof inboundRule,
+  userId: string,
+): Promise<number> {
+  const rows = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(table)
+    .where(eq(table.userId, userId))
+  return Number(rows[0]?.count ?? 0)
+}
+
 export async function addBlockEntry(
   userId: string,
-  input: { kind: BlockKind; value: string },
+  input: { kind?: BlockKind; value: string },
 ): Promise<AddBlockEntryResult> {
-  const value = normalizeBlockValue(input.kind, input.value)
+  const kind = input.kind ?? detectBlockKind(input.value)
+  const value = normalizeBlockValue(kind, input.value)
   const match = and(
     eq(blockEntry.userId, userId),
-    eq(blockEntry.kind, input.kind),
+    eq(blockEntry.kind, kind),
     eq(blockEntry.value, value),
   )
 
@@ -163,11 +218,7 @@ export async function addBlockEntry(
   let created = false
 
   if (!row) {
-    const countRows = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(blockEntry)
-      .where(eq(blockEntry.userId, userId))
-    if (Number(countRows[0]?.count ?? 0) >= MAX_BLOCK_ENTRIES) {
+    if ((await countRows(blockEntry, userId)) >= MAX_BLOCK_ENTRIES) {
       throw new AppError(
         'validation_failed',
         `黑名单最多 ${MAX_BLOCK_ENTRIES} 条，请先解除部分规则`,
@@ -178,13 +229,7 @@ export async function addBlockEntry(
     try {
       const inserted = await db
         .insert(blockEntry)
-        .values({
-          id: idPart(),
-          userId,
-          kind: input.kind,
-          value,
-          createdAt: new Date(),
-        })
+        .values({ id: idPart(), userId, kind, value, createdAt: new Date() })
         .returning()
       row = inserted[0]
       created = true
@@ -196,9 +241,8 @@ export async function addBlockEntry(
     }
   }
 
-  // 存量清理放在规则落库之后：即使重复拉黑也再扫一次，
-  // 把规则生效前刚入库的邮件一并收走，行为与「拉黑」语义一致
-  const trashedCount = await trashMessagesFromSender(userId, input.kind, value)
+  // 存量清理放在规则落库之后：即使重复拉黑也再扫一次
+  const trashedCount = await trashMessagesFromSender(userId, kind, value)
 
   return { entry: toView(row), created, trashedCount }
 }
@@ -207,7 +251,7 @@ export async function addBlockEntry(
 export async function blockSenderOfMessage(
   userId: string,
   messageId: string,
-  kind: BlockKind,
+  kind: 'address' | 'domain',
 ): Promise<AddBlockEntryResult> {
   const row = (
     await db
@@ -247,4 +291,97 @@ export async function removeBlockEntry(
     throw new AppError('not_found', '黑名单条目不存在', 404)
   }
   return { id }
+}
+
+/* ---------------------------------------------------------------- 收件规则 */
+
+function toRuleView(row: typeof inboundRule.$inferSelect): InboundRuleView {
+  return {
+    id: row.id,
+    matchKind: row.matchKind,
+    matchValue: row.matchValue,
+    subjectContains: row.subjectContains,
+    action: row.action,
+    createdAt: row.createdAt.getTime(),
+  }
+}
+
+export async function listInboundRules(
+  userId: string,
+): Promise<InboundRuleView[]> {
+  const rows = await db
+    .select()
+    .from(inboundRule)
+    .where(eq(inboundRule.userId, userId))
+    .orderBy(desc(inboundRule.createdAt), desc(inboundRule.id))
+    .limit(MAX_INBOUND_RULES)
+  return rows.map(toRuleView)
+}
+
+export async function addInboundRule(
+  userId: string,
+  input: {
+    match: string
+    subjectContains?: string
+    action: InboundRuleAction
+  },
+): Promise<InboundRuleView> {
+  const matchKind = detectBlockKind(input.match)
+  const matchValue = normalizeBlockValue(matchKind, input.match)
+  const subjectContains = input.subjectContains?.trim() || null
+
+  if ((await countRows(inboundRule, userId)) >= MAX_INBOUND_RULES) {
+    throw new AppError(
+      'validation_failed',
+      `收件规则最多 ${MAX_INBOUND_RULES} 条，请先删除部分规则`,
+      400,
+    )
+  }
+
+  const inserted = await db
+    .insert(inboundRule)
+    .values({
+      id: idPart(),
+      userId,
+      matchKind,
+      matchValue,
+      subjectContains,
+      action: input.action,
+      createdAt: new Date(),
+    })
+    .returning()
+  return toRuleView(inserted[0])
+}
+
+export async function removeInboundRule(
+  userId: string,
+  id: string,
+): Promise<{ id: string }> {
+  const removed = await db
+    .delete(inboundRule)
+    .where(and(eq(inboundRule.id, id), eq(inboundRule.userId, userId)))
+    .returning({ id: inboundRule.id })
+  if (removed.length === 0) {
+    throw new AppError('not_found', '收件规则不存在', 404)
+  }
+  return { id }
+}
+
+/** ingest 用：取该用户全部规则并决定新邮件落点；查询失败时退回收件箱默认值 */
+export async function decideInboundForUser(
+  userId: string,
+  fromAddress: string,
+  subject: string,
+): Promise<InboundPlacement> {
+  const rules = await db
+    .select({
+      matchKind: inboundRule.matchKind,
+      matchValue: inboundRule.matchValue,
+      subjectContains: inboundRule.subjectContains,
+      action: inboundRule.action,
+    })
+    .from(inboundRule)
+    .where(eq(inboundRule.userId, userId))
+    .limit(MAX_INBOUND_RULES)
+  return decideInboundPlacement(rules, { from: fromAddress, subject })
 }

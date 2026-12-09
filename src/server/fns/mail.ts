@@ -5,18 +5,23 @@ import { requireVerifiedUser } from '#/server/auth/guards'
 import { attempt } from '#/server/errors'
 import {
   addBlockEntrySchema,
+  addInboundRuleSchema,
   blockMessageSenderSchema,
   createMailboxSchema,
   listMessagesSchema,
   removeBlockEntrySchema,
+  removeInboundRuleSchema,
   sendSchema,
   updateMessageSchema,
 } from '#/server/mail/validation'
 import {
   addBlockEntry,
+  addInboundRule,
   blockSenderOfMessage,
   listBlockEntries,
+  listInboundRules,
   removeBlockEntry,
+  removeInboundRule,
 } from '#/server/mail/blocklist'
 import {
   createMailbox,
@@ -24,7 +29,12 @@ import {
   listSelectableDomains,
   removeMailbox,
 } from '#/server/mail/mailbox'
-import { getMessage, listMessages, updateMessage } from '#/server/mail/message'
+import {
+  getMessage,
+  listMessages,
+  listThread,
+  updateMessage,
+} from '#/server/mail/message'
 import {
   getPermanentMailboxCount,
   getSendUsage,
@@ -103,6 +113,17 @@ export const getMessageFn = createServerFn({ method: 'POST' })
     }),
   )
 
+export const getThreadFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z.object({ id: z.string().max(64) }).parse(data),
+  )
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return listThread(user.id, data.id)
+    }),
+  )
+
 export const updateMessageFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => updateMessageSchema.parse(data))
   .handler(async ({ data }) =>
@@ -178,5 +199,33 @@ export const removeBlockEntryFn = createServerFn({ method: 'POST' })
     attempt(async () => {
       const user = await requireVerifiedUser()
       return removeBlockEntry(user.id, data.id)
+    }),
+  )
+
+/* ---------------------------------------------------------------- 收件规则 */
+
+export const listInboundRulesFn = createServerFn({ method: 'GET' }).handler(
+  async () =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return listInboundRules(user.id)
+    }),
+)
+
+export const addInboundRuleFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => addInboundRuleSchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return addInboundRule(user.id, data)
+    }),
+  )
+
+export const removeInboundRuleFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => removeInboundRuleSchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return removeInboundRule(user.id, data.id)
     }),
   )
