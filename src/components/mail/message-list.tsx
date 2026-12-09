@@ -114,14 +114,20 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
     reset()
   }, [filters.folder, filters.mailboxId, filters.q, reset])
 
+  // 服务端已按会话分页（每行即一个会话的最新一封），这里只按 id 去重
   const items = useMemo(() => {
+    type Item = NonNullable<typeof query.data>['pages'][number]['items'][number]
     const seen = new Set<string>()
-    const result: NonNullable<typeof query.data>['pages'][number]['items'] = []
+    const result: { item: Item; count: number }[] = []
     for (const page of query.data?.pages ?? []) {
       for (const item of page.items) {
         if (seen.has(item.id)) continue
         seen.add(item.id)
-        result.push(item)
+        result.push({
+          // 会话内任一未读即加粗；本地标记代表行未读也算
+          item: { ...item, isRead: !(item.threadUnread || !item.isRead) },
+          count: item.threadCount,
+        })
       }
     }
     return result
@@ -171,7 +177,7 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
     >
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-separator-border px-4">
         <span className="text-caption-1-semibold text-text-tertiary">
-          {query.isError ? '加载失败' : `${items.length} 封邮件`}
+          {query.isError ? '加载失败' : `${items.length} 个会话`}
         </span>
         {query.isFetching && !query.isLoading ? (
           <Spinner className="size-4" />
@@ -233,7 +239,7 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
           ) : null}
 
           <ul>
-            {items.map((item) => (
+            {items.map(({ item, count }) => (
               <li
                 key={item.id}
                 className="group relative border-b border-separator-border"
@@ -280,6 +286,14 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
                     >
                       {item.subject || '(无主题)'}
                     </span>
+                    {count > 1 ? (
+                      <span
+                        className="shrink-0 rounded-full bg-background-tertiary-default px-1.5 text-caption-2-regular text-text-secondary"
+                        aria-label={`本会话共 ${count} 封`}
+                      >
+                        {count}
+                      </span>
+                    ) : null}
                     {item.hasAttachments ? (
                       <RiAttachment2
                         className="size-3.5 shrink-0 text-foreground-icon-quaternary"

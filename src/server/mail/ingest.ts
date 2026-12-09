@@ -31,8 +31,11 @@ import {
 } from '#/lib/email-address'
 
 import { getReservedWords } from './address'
-import { isSenderBlocked } from './blocklist'
+import { decideInboundForUser, isSenderBlocked } from './blocklist'
 import { makeSnippet, sanitizeEmailHtml, sanitizedHtmlToText } from './content'
+import { storeInlineAttachments } from './attachment-store'
+import { ftsInsert } from './fts'
+import { threadKeyFor } from './thread'
 import { usageDateFor } from './quota'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
@@ -77,20 +80,6 @@ async function waitFor(task: Promise<unknown>, ms: number) {
   } finally {
     if (timer) clearTimeout(timer)
   }
-}
-
-function threadKeyFor(
-  subject: string | null | undefined,
-  from: string,
-  headers: Record<string, string>,
-): string {
-  const references = headers['references'] ?? headers['in-reply-to']
-  if (references) return references.split(/\s+/)[0].slice(0, 120)
-  const normalized = (subject ?? '')
-    .replace(/^(re|fw|fwd)\s*:\s*/gi, '')
-    .trim()
-    .toLowerCase()
-  return `${from.toLowerCase()}|${normalized}`.slice(0, 190)
 }
 
 async function recordUnrouted(params: {
@@ -318,7 +307,15 @@ export async function ingestInbound(params: {
       : (data.attachments ?? [])
   ).slice(0, MAX_INBOUND_ATTACHMENTS)
 
+  // 收件规则：入库时直接决定落点（归档 / 回收站）与星标、已读
+  const placement = await decideInboundForUser(
+    target.userId,
+    from.address,
+    subject,
+  )
+
   const messageId = idPart()
+  const attachmentIds = attachmentMetas.map(() => idPart())
   const now = new Date()
   const usageDate = usageDateFor(settings.timezone, receivedAt)
 
@@ -328,7 +325,8 @@ export async function ingestInbound(params: {
       userId: target.userId,
       mailboxId: target.id,
       direction: 'inbound',
-      folder: 'inbox',
+      folder: placement.folder,
+      ...(placement.folder === 'trash' ? { trashedAt: now } : {}),
       providerConfigId,
       providerMessageId: data.providerMessageId,
       internetMessageId: headers['message-id'] ?? null,
@@ -344,8 +342,8 @@ export async function ingestInbound(params: {
       subject,
       snippet: makeSnippet(plain),
       status: 'received',
-      isRead: false,
-      isStarred: false,
+      isRead: placement.isRead,
+      isStarred: placement.isStarred,
       hasAttachments: attachmentMetas.length > 0,
       attachmentCount: attachmentMetas.length,
       size: new TextEncoder().encode(sanitized || plain).length,
@@ -389,11 +387,22 @@ export async function ingestInbound(params: {
       }),
   ]
 
+  statements.push(
+    ftsInsert({
+      messageId,
+      userId: target.userId,
+      subject,
+      fromName: from.name ?? null,
+      fromAddress: from.address,
+      text: plain || null,
+    }) as never,
+  )
+
   if (attachmentMetas.length > 0) {
     statements.push(
       db.insert(attachment).values(
-        attachmentMetas.map((item) => ({
-          id: idPart(),
+        attachmentMetas.map((item, index) => ({
+          id: attachmentIds[index] ?? idPart(),
           messageId,
           providerAttachmentId: item.providerAttachmentId,
           filename: item.filename,
@@ -413,6 +422,12 @@ export async function ingestInbound(params: {
       return { status: 'duplicate' }
     }
     throw error
+  }
+
+  try {
+    await storeInlineAttachments(messageId, attachmentMetas, attachmentIds)
+  } catch (error) {
+    logError('[ingest] 附件转存失败:', error)
   }
 
   // Telegram 推送是附加能力，失败只记日志，不影响 ingestInbound 的返回值。

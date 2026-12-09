@@ -584,6 +584,7 @@ export function MailShell({ children }: { children: ReactNode }) {
         defaultFromId={composeOptions.fromMailboxId}
         defaultTo={composeOptions.to}
         defaultSubject={composeOptions.subject}
+        defaultInReplyTo={composeOptions.inReplyTo}
       />
       <CreateMailboxModal isOpen={createOpen} onOpenChange={setCreateOpen} />
     </>

@@ -1,0 +1,1 @@
+CREATE INDEX `message_user_thread_idx` ON `message` (`user_id`,`thread_key`);

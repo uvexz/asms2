@@ -1,3 +1,4 @@
+import { ftsDelete, ftsPurgeOrphans } from '#/server/mail/fts'
 import { and, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
@@ -109,6 +110,7 @@ async function purgeMessages(where: SQL): Promise<number> {
     await db.batch([
       db.delete(attachment).where(inArray(attachment.messageId, ids)),
       db.delete(messageBody).where(inArray(messageBody.messageId, ids)),
+      ftsDelete(ids),
       db.delete(message).where(inArray(message.id, ids)),
     ])
     total += ids.length
@@ -399,6 +401,7 @@ export async function sweep(): Promise<SweepStats> {
     chunk: 1_000,
   })
 
+  await ftsPurgeOrphans().catch(() => undefined)
   await optimizePlanner()
   await sweepMailboxQuota()
 

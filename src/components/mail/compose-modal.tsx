@@ -28,6 +28,7 @@ export function ComposeModal({
   defaultFromId,
   defaultTo,
   defaultSubject,
+  defaultInReplyTo,
 }: {
   isOpen: boolean
   onOpenChange: (open: boolean) => void
@@ -36,6 +37,7 @@ export function ComposeModal({
   defaultFromId?: string
   defaultTo?: string
   defaultSubject?: string
+  defaultInReplyTo?: string
 }) {
   const queryClient = useQueryClient()
   const quota = useQuery({ ...quotaQuery, enabled: isOpen })
@@ -103,6 +105,7 @@ export function ComposeModal({
           subject: subject.trim() || undefined,
           text,
           idempotencyKey: draftKey,
+          inReplyTo: defaultInReplyTo,
         },
       })
       if (!result.ok) {

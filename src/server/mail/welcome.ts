@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
+import { ftsInsert } from '#/server/mail/fts'
 import { mailbox, message, messageBody, user } from '#/db/schema'
 import { isUniqueConstraintError } from '#/server/errors'
 
@@ -165,6 +166,14 @@ export async function deliverWelcomeMessage(params: {
         htmlSanitized: html,
         textBody: text,
         headersJson: JSON.stringify(headers).slice(0, 20_000),
+      }),
+      ftsInsert({
+        messageId,
+        userId: params.userId,
+        subject,
+        fromName: FROM_NAME,
+        fromAddress: FROM_ADDRESS,
+        text,
       }),
     ])
     return true

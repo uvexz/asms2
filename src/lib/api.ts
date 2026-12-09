@@ -6,6 +6,7 @@ import type { MailboxView } from '#/server/mail/mailbox'
 import type { MessageListItem } from '#/server/mail/message'
 import {
   getMessageFn,
+  getThreadFn,
   getQuotaFn,
   listDomainsFn,
   listMailboxesFn,
@@ -103,6 +104,14 @@ export function messageQuery(messageId: string) {
 }
 
 /** 列表的唯一数据源：组件与路由 loader 共用同一份 query key/参数 */
+export function threadQuery(messageId: string) {
+  return queryOptions({
+    queryKey: queryKeys.message.thread(messageId),
+    queryFn: async () => unwrap(await getThreadFn({ data: { id: messageId } })),
+    staleTime: 30_000,
+  })
+}
+
 export function messagesInfiniteQuery(filters: MessageListFilters) {
   return infiniteQueryOptions({
     queryKey: queryKeys.messages.list(filters),

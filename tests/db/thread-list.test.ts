@@ -1,0 +1,113 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+
+import {
+  TEST_DOMAIN,
+  TEST_PROVIDER,
+  TEST_USER,
+  client,
+  setupTestDb,
+  truncate,
+} from '../setup/db'
+
+import { listMessages } from '#/server/mail/message'
+
+const MAILBOX = 'mb_thread'
+
+beforeAll(async () => {
+  await setupTestDb()
+  await client.execute({
+    sql: `INSERT OR IGNORE INTO mailbox (id, user_id, domain_id, local_part, address, kind, status)
+          VALUES (?, ?, ?, 'thread', 'thread@t.local', 'permanent', 'active')`,
+    args: [MAILBOX, TEST_USER, TEST_DOMAIN],
+  })
+})
+
+beforeEach(() => truncate('message', 'message_fts'))
+
+async function add(
+  id: string,
+  opts: {
+    thread?: string | null
+    at: number
+    folder?: string
+    read?: boolean
+    subject?: string
+  },
+) {
+  await client.execute({
+    sql: `INSERT INTO message (id, user_id, mailbox_id, direction, folder, provider_config_id,
+          provider_message_id, thread_key, from_address, to_json, subject, is_read, received_at)
+          VALUES (?, ?, ?, 'inbound', ?, ?, ?, ?, 'a@example.com', '[]', ?, ?, ?)`,
+    args: [
+      id,
+      TEST_USER,
+      MAILBOX,
+      opts.folder ?? 'inbox',
+      TEST_PROVIDER,
+      id,
+      opts.thread ?? null,
+      opts.subject ?? 's',
+      opts.read === false ? 0 : 1,
+      opts.at,
+    ],
+  })
+}
+
+const BASE = 1_700_000_000
+
+describe('按会话分页', () => {
+  it('35 个会话：首页 30 + 游标，第二页 5', async () => {
+    for (let i = 0; i < 35; i++) {
+      // 每个会话两封，确保按会话而非按邮件计数
+      await add(`a${i}`, { thread: `<t${i}>`, at: BASE + i * 10 })
+      await add(`b${i}`, { thread: `<t${i}>`, at: BASE + i * 10 + 1 })
+    }
+    const first = await listMessages(TEST_USER, { folder: 'inbox' })
+    expect(first.items).toHaveLength(30)
+    expect(first.nextCursor).not.toBeNull()
+    expect(first.items[0].id).toBe('b34')
+    const second = await listMessages(TEST_USER, {
+      folder: 'inbox',
+      cursor: first.nextCursor!,
+    })
+    expect(second.items).toHaveLength(5)
+    expect(second.nextCursor).toBeNull()
+    const all = [...first.items, ...second.items].map((i) => i.threadKey)
+    expect(new Set(all).size).toBe(35)
+  })
+
+  it('3 封会话只出现一次，代表最新一封，回收站不计数', async () => {
+    await add('x1', { thread: '<x>', at: BASE + 1 })
+    await add('x2', { thread: '<x>', at: BASE + 3 })
+    await add('x3', { thread: '<x>', at: BASE + 2 })
+    await add('x4', { thread: '<x>', at: BASE + 9, folder: 'trash' })
+    await add('solo', { at: BASE + 5 })
+    const { items } = await listMessages(TEST_USER, { folder: 'inbox' })
+    expect(items.map((i) => i.id)).toEqual(['solo', 'x2'])
+    expect(items[1].threadCount).toBe(3)
+    expect(items[0].threadCount).toBe(1)
+  })
+
+  it('会话内任一未读 -> threadUnread', async () => {
+    await add('u1', { thread: '<u>', at: BASE + 1, read: false })
+    await add('u2', { thread: '<u>', at: BASE + 2 })
+    await add('r1', { thread: '<r>', at: BASE + 3 })
+    const { items } = await listMessages(TEST_USER, { folder: 'inbox' })
+    const byId = Object.fromEntries(items.map((i) => [i.id, i]))
+    expect(byId.u2.isRead).toBe(true)
+    expect(byId.u2.threadUnread).toBe(true)
+    expect(byId.r1.threadUnread).toBe(false)
+  })
+
+  it('搜索仍可用，代表为最新匹配邮件', async () => {
+    await add('s1', { thread: '<s>', at: BASE + 1, subject: '发票已开具' })
+    await add('s2', { thread: '<s>', at: BASE + 2, subject: '回复' })
+    await add('o1', { at: BASE + 3, subject: '周报' })
+    const { items } = await listMessages(TEST_USER, {
+      folder: 'inbox',
+      q: '发票',
+    })
+    expect(items.map((i) => i.id)).toEqual(['s1'])
+    expect(items[0].threadCount).toBe(2)
+  })
+})

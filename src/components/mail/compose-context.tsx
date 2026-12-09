@@ -4,6 +4,8 @@ export interface ComposeOptions {
   fromMailboxId?: string
   to?: string
   subject?: string
+  /** 回复的本站邮件 ID，用于会话归并 */
+  inReplyTo?: string
 }
 
 export const ComposeContext = createContext<{

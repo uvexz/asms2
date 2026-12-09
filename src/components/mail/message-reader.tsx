@@ -32,6 +32,7 @@ import {
   formatBytes,
   formatDateTime,
   messageQuery,
+  threadQuery,
   noteMessageWrite,
   patchMessageCaches,
   removeMessageFromCaches,
@@ -94,6 +95,7 @@ export function MessageReader({
   }, [messageId, reset])
 
   const query = useQuery(messageQuery(messageId))
+  const thread = useQuery(threadQuery(messageId))
 
   const message = query.data
 
@@ -307,6 +309,7 @@ export function MessageReader({
               openCompose({
                 fromMailboxId: fromMailbox.id,
                 to: message.fromAddress,
+                inReplyTo: message.id,
                 subject: message.subject?.startsWith('Re:')
                   ? message.subject
                   : `Re: ${message.subject ?? ''}`,
@@ -395,25 +398,80 @@ export function MessageReader({
               </div>
             </div>
 
+            {thread.data && thread.data.length > 1 ? (
+              <div className="flex flex-col gap-1 rounded-xl border border-separator-border p-2">
+                <p className="px-2 text-caption-1-regular text-text-tertiary">
+                  本会话共 {thread.data.length} 封
+                </p>
+                {thread.data.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={item.id === messageId}
+                    aria-current={item.id === messageId ? 'true' : undefined}
+                    onClick={() =>
+                      void navigate({
+                        to: '/mail/$messageId',
+                        params: { messageId: item.id },
+                        search: (prev) => ({ ...prev }),
+                      })
+                    }
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-caption-1-regular hover:bg-background-tertiary-default disabled:bg-background-tertiary-default"
+                  >
+                    <span
+                      className={`shrink-0 ${item.isRead ? 'text-text-secondary' : 'text-text-primary'}`}
+                    >
+                      {item.direction === 'outbound'
+                        ? '我'
+                        : item.fromName || item.fromAddress}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-text-tertiary">
+                      {item.snippet}
+                    </span>
+                    <span className="shrink-0 text-text-tertiary">
+                      {new Date(item.receivedAt).toLocaleString()}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
             <Divider />
 
             {message.attachments.length > 0 ? (
               <div className="flex flex-wrap gap-2">
-                {message.attachments.map((file) => (
-                  <span
-                    key={file.id}
-                    // 附件只存元数据，没有下载/代理路径（见 docs/status.md「未实现」）。
-                    // 不加 title 会让人以为可以点击下载（审计 L9）。
-                    title="本站暂不支持下载附件，仅展示附件名与大小"
-                    className="inline-flex items-center gap-2 rounded-lg border border-border-button-default px-3 py-2 text-caption-1-regular text-text-secondary"
-                  >
-                    <RiAttachment2 className="size-4" aria-hidden />
-                    {file.filename}
-                    <span className="text-text-tertiary">
-                      {formatBytes(file.size)}
+                {message.attachments.map((file) => {
+                  const inner = (
+                    <>
+                      <RiAttachment2 className="size-4" aria-hidden />
+                      {file.filename}
+                      <span className="text-text-tertiary">
+                        {formatBytes(file.size)}
+                      </span>
+                    </>
+                  )
+                  const cls =
+                    'inline-flex items-center gap-2 rounded-lg border border-border-button-default px-3 py-2 text-caption-1-regular text-text-secondary'
+                  return message.attachmentDownload ? (
+                    <a
+                      key={file.id}
+                      href={`/api/attachments/${encodeURIComponent(file.id)}`}
+                      rel="noreferrer"
+                      title="下载附件"
+                      className={`${cls} hover:bg-background-tertiary-default`}
+                    >
+                      {inner}
+                    </a>
+                  ) : (
+                    <span
+                      key={file.id}
+                      title="管理员未开启附件下载，仅展示附件名与大小"
+                      className={cls}
+                    >
+                      {inner}
                     </span>
-                  </span>
-                ))}
+                  )
+                })}
               </div>
             ) : null}
 

@@ -159,6 +159,8 @@ export const message = sqliteTable(
       table.providerMessageId,
     ),
     index('message_thread_idx').on(table.threadKey),
+    // 会话计数按 (user, thread) 聚合
+    index('message_user_thread_idx').on(table.userId, table.threadKey),
     index('message_imap_id_idx').on(table.internetMessageId),
   ],
 )
@@ -191,6 +193,8 @@ export const attachment = sqliteTable(
       .notNull()
       .default(false),
     contentId: text('content_id'),
+    /** 已转存到对象存储的键；空表示尚未下载过 */
+    storageKey: text('storage_key'),
   },
   (table) => [index('attachment_message_idx').on(table.messageId)],
 )

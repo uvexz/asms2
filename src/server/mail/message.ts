@@ -1,7 +1,9 @@
 import {
   and,
   desc,
+  asc,
   eq,
+  inArray,
   gt,
   isNotNull,
   isNull,
@@ -13,8 +15,10 @@ import {
 
 import { db } from '#/db/client'
 import { attachment, mailbox, message, messageBody } from '#/db/schema'
+import { isAttachmentDownloadEnabled } from '#/server/storage/config'
 import { AppError } from '#/server/errors'
 import { containsInsensitive } from '#/server/sql'
+import { ftsMatchIds } from '#/server/mail/fts'
 
 import { getMailboxOrThrow } from './mailbox'
 
@@ -45,6 +49,12 @@ export interface MessageListItem {
   hasAttachments: boolean
   receivedAt: number
   createdAt: number
+  /** 会话键；列表按它折叠 */
+  threadKey: string | null
+  /** 同会话可见邮件数（跨文件夹，不含回收站） */
+  threadCount: number
+  /** 当前文件夹（及筛选条件）内该会话是否有未读 */
+  threadUnread: boolean
 }
 
 /** 邮箱软删后其邮件立即从列表/详情/操作中隐藏，保留期后再由 sweep 硬删 */
@@ -95,25 +105,21 @@ export async function listMessages(
 
   const q = filters.q?.trim()
   if (q) {
+    // 主题/发件人仍走 LIKE（短词也能搜），正文与长词走 FTS
+    const ftsIds = ftsMatchIds(userId, q)
     conditions.push(
       or(
         containsInsensitive(sql`coalesce(${message.subject}, '')`, q),
         containsInsensitive(message.fromAddress, q),
+        ...(ftsIds ? [inArray(message.id, ftsIds)] : []),
       )!,
     )
   }
 
-  const cursor = parseCursor(filters.cursor)
-  if (cursor) {
-    conditions.push(
-      or(
-        lt(message.receivedAt, cursor.at),
-        and(eq(message.receivedAt, cursor.at), lt(message.id, cursor.id)),
-      )!,
-    )
-  }
-
-  const rows = await db
+  // 按会话分页：先在筛选范围内给每个会话的邮件排名，取最新一封作代表行；
+  // 游标作用在代表行上（外层），否则翻页会改变会话代表
+  const threadKeyExpr = sql`coalesce(${message.threadKey}, 'id:' || ${message.id})`
+  const ranked = db
     .select({
       id: message.id,
       mailboxId: message.mailboxId,
@@ -129,8 +135,16 @@ export async function listMessages(
       isRead: message.isRead,
       isStarred: message.isStarred,
       hasAttachments: message.hasAttachments,
+      threadKey: message.threadKey,
       receivedAt: message.receivedAt,
       createdAt: message.createdAt,
+      rn: sql<number>`row_number() over (partition by ${threadKeyExpr} order by ${message.receivedAt} desc, ${message.id} desc)`.as(
+        'rn',
+      ),
+      threadUnread:
+        sql<number>`max(case when ${message.isRead} = 0 then 1 else 0 end) over (partition by ${threadKeyExpr})`.as(
+          'thread_unread',
+        ),
     })
     .from(message)
     // 归属校验并进 join，省掉列表请求前的一次 getMailboxOrThrow 往返
@@ -139,7 +153,48 @@ export async function listMessages(
       and(eq(mailbox.id, message.mailboxId), eq(mailbox.userId, userId)),
     )
     .where(and(...conditions))
-    .orderBy(desc(message.receivedAt), desc(message.id))
+    .as('t')
+
+  const outer = [eq(ranked.rn, 1)]
+  const cursor = parseCursor(filters.cursor)
+  if (cursor) {
+    outer.push(
+      or(
+        lt(ranked.receivedAt, cursor.at),
+        and(eq(ranked.receivedAt, cursor.at), lt(ranked.id, cursor.id)),
+      )!,
+    )
+  }
+
+  const rows = await db
+    .select({
+      id: ranked.id,
+      mailboxId: ranked.mailboxId,
+      mailboxAddress: ranked.mailboxAddress,
+      direction: ranked.direction,
+      folder: ranked.folder,
+      fromName: ranked.fromName,
+      fromAddress: ranked.fromAddress,
+      toJson: ranked.toJson,
+      subject: ranked.subject,
+      snippet: ranked.snippet,
+      status: ranked.status,
+      isRead: ranked.isRead,
+      isStarred: ranked.isStarred,
+      hasAttachments: ranked.hasAttachments,
+      threadKey: ranked.threadKey,
+      threadUnread: ranked.threadUnread,
+      threadCount: sql<number>`case when ${ranked.threadKey} is null then 1 else (
+        select count(*) from message m2
+        where m2.user_id = ${userId} and m2.thread_key = ${ranked.threadKey}
+          and m2.folder <> 'trash'
+      ) end`,
+      receivedAt: ranked.receivedAt,
+      createdAt: ranked.createdAt,
+    })
+    .from(ranked)
+    .where(and(...outer))
+    .orderBy(desc(ranked.receivedAt), desc(ranked.id))
     .limit(limit + 1)
 
   const hasMore = rows.length > limit
@@ -169,6 +224,9 @@ export async function listMessages(
       isRead: row.isRead,
       isStarred: row.isStarred,
       hasAttachments: row.hasAttachments,
+      threadKey: row.threadKey,
+      threadCount: Math.max(Number(row.threadCount) || 1, 1),
+      threadUnread: Number(row.threadUnread) === 1,
       receivedAt,
       createdAt: row.createdAt.getTime(),
     }
@@ -227,9 +285,12 @@ export async function getMessage(
           .where(eq(attachment.messageId, messageId))
       : []
 
+  const attachmentDownload =
+    attachments.length > 0 && (await isAttachmentDownloadEnabled())
   const m = row.message
   return {
     ...m,
+    attachmentDownload,
     mailboxAddress: row.mailboxAddress,
     html: row.body?.htmlSanitized ?? null,
     text: row.body?.textBody ?? null,
@@ -347,4 +408,65 @@ export async function updateMessage(
     mailboxId: affected.mailboxId,
     unreadCount: Number(rows[0]?.count ?? 0),
   }
+}
+
+export interface ThreadItem {
+  id: string
+  direction: 'inbound' | 'outbound'
+  folder: MessageFolder
+  fromName: string | null
+  fromAddress: string
+  snippet: string | null
+  isRead: boolean
+  receivedAt: number
+}
+
+/** 同一会话键下当前用户可见的邮件（不含回收站），按时间正序，最多 50 封 */
+export async function listThread(
+  userId: string,
+  messageId: string,
+): Promise<ThreadItem[]> {
+  const base = (
+    await db
+      .select({ threadKey: message.threadKey })
+      .from(message)
+      .where(and(eq(message.id, messageId), eq(message.userId, userId)))
+      .limit(1)
+  ).at(0)
+  if (!base?.threadKey) return []
+
+  const rows = await db
+    .select({
+      id: message.id,
+      direction: message.direction,
+      folder: message.folder,
+      fromName: message.fromName,
+      fromAddress: message.fromAddress,
+      snippet: message.snippet,
+      isRead: message.isRead,
+      receivedAt: message.receivedAt,
+      createdAt: message.createdAt,
+    })
+    .from(message)
+    .where(
+      and(
+        eq(message.userId, userId),
+        eq(message.threadKey, base.threadKey),
+        ne(message.folder, 'trash'),
+        visibleMailboxCondition(),
+      ),
+    )
+    .orderBy(asc(message.receivedAt), asc(message.id))
+    .limit(50)
+
+  return rows.map((row) => ({
+    id: row.id,
+    direction: row.direction,
+    folder: row.folder,
+    fromName: row.fromName,
+    fromAddress: row.fromAddress,
+    snippet: row.snippet,
+    isRead: row.isRead,
+    receivedAt: (row.receivedAt ?? row.createdAt).getTime(),
+  }))
 }

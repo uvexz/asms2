@@ -4,6 +4,13 @@ import { and, eq, lt, sql } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
+import { ftsInsert } from '#/server/mail/fts'
+import {
+  firstMessageId,
+  lowerKeys,
+  normalizeMessageId,
+  threadKeyFor,
+} from '#/server/mail/thread'
 import {
   attachment,
   mailbox,
@@ -46,6 +53,8 @@ export interface SendMailInput {
   fromMailboxId: string
   /** 与第一次提交完全相同的幂等键；缺省时服务端生成并随首次结果返回。 */
   idempotencyKey?: string
+  /** 回复的本站邮件 ID：带上 In-Reply-To / References 归入同一会话 */
+  inReplyTo?: string
   to: string | string[]
   cc?: string | string[]
   bcc?: string | string[]
@@ -201,6 +210,7 @@ function requestFingerprint(input: {
         cc: input.outbound.cc,
         bcc: input.outbound.bcc,
         replyTo: input.outbound.replyTo,
+        headers: input.outbound.headers,
         subject: input.outbound.subject,
         text: input.outbound.text,
         html: input.outbound.html,
@@ -356,8 +366,14 @@ async function finalizeAcceptedRequest(
         folder: 'sent',
         providerConfigId: request.providerConfigId,
         providerMessageId,
-        internetMessageId: null,
-        threadKey: null,
+        internetMessageId: payload.headers?.['Message-ID'] ?? null,
+        threadKey: payload.headers
+          ? threadKeyFor(
+              payload.subject,
+              payload.from.address,
+              lowerKeys(payload.headers),
+            )
+          : null,
         fromName: payload.from.name ?? null,
         fromAddress: payload.from.address,
         toJson: JSON.stringify(payload.to.map((item) => item.address)),
@@ -397,6 +413,14 @@ async function finalizeAcceptedRequest(
         htmlSanitized: sanitizeEmailHtml(payload.html ?? payload.text ?? ''),
         textBody: payload.text ?? null,
         headersJson: null,
+      }),
+      ftsInsert({
+        messageId,
+        userId: request.userId,
+        subject: payload.subject,
+        fromName: payload.from.name ?? null,
+        fromAddress: payload.from.address,
+        text: payload.text ?? null,
       }),
       ...storedAttachments.map((item) =>
         db.insert(attachment).values({
@@ -460,6 +484,28 @@ async function finalizeAcceptedRequest(
   }
 }
 
+/** 只认当前用户自己的邮件；找不到或没有 Message-ID 时按新会话发出 */
+async function replyHeaders(
+  userId: string,
+  parentId: string | undefined,
+): Promise<Record<string, string>> {
+  if (!parentId) return {}
+  const parent = (
+    await db
+      .select({ mid: message.internetMessageId, threadKey: message.threadKey })
+      .from(message)
+      .where(and(eq(message.id, parentId), eq(message.userId, userId)))
+      .limit(1)
+  ).at(0)
+  const mid = normalizeMessageId(parent?.mid)
+  if (!mid) return {}
+  const root = firstMessageId(parent?.threadKey)
+  return {
+    'In-Reply-To': mid,
+    References: root && root !== mid ? `${root} ${mid}` : mid,
+  }
+}
+
 export async function sendMail(
   user: SessionUser,
   input: SendMailInput,
@@ -520,6 +566,10 @@ export async function sendMail(
   }
   const idempotencyKey = outboundIdempotencyKey(rawKey, box.id)
   const html = input.html ?? textToHtml(text ?? '')
+  const threadHeaders = await replyHeaders(user.id, input.inReplyTo)
+  const domainPart = box.address.split('@')[1] ?? 'localhost'
+  // 由幂等键派生，重试时 Message-ID 不变
+  const outboundMessageId = `<${createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 32)}@${domainPart}>`
   const outbound: OutboundMessage = {
     from: {
       address: box.address,
@@ -529,6 +579,7 @@ export async function sendMail(
     cc,
     bcc,
     replyTo: [{ address: box.address }],
+    headers: { 'Message-ID': outboundMessageId, ...threadHeaders },
     subject,
     text,
     html,
