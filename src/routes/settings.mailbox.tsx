@@ -1,0 +1,250 @@
+import { useMemo, useState } from 'react'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  RiAddLine,
+  RiDeleteBinLine,
+  RiFileCopyLine,
+  RiMailOpenLine,
+  RiRefreshLine,
+} from '@remixicon/react'
+
+import { Button } from '#/components/base/buttons/button'
+import { IconButton } from '#/components/base/buttons/icon-button'
+import { Chip } from '#/components/base/badges/chip'
+import { Counter } from '#/components/base/badges/counter'
+import { AlertDialog } from '#/components/base/modal/modal'
+import { Spinner } from '#/components/base/spinner/spinner'
+import { toast } from '#/components/base/toast/toast'
+import { ErrorState } from '#/components/application/errors/error-state'
+import { EmptyHint, PageSection } from '#/components/admin/ui'
+import { CreateMailboxModal } from '#/components/mail/create-mailbox-modal'
+import { requestMailRefresh } from '#/components/mail/refresh-bus'
+import {
+  formatDateTime,
+  mailboxesInfiniteQuery,
+  remainingLabel,
+  removeMailboxFromCaches,
+} from '#/lib/api'
+import { queryKeys } from '#/lib/query-keys'
+import { removeMailboxFn } from '#/server/fns/mail'
+import type { MailboxView } from '#/server/mail/mailbox'
+
+export const Route = createFileRoute('/settings/mailbox')({
+  head: () => ({ meta: [{ title: '邮箱管理 · 个人设置' }] }),
+  component: MailboxSettingsPage,
+})
+
+async function copyAddress(address: string) {
+  try {
+    await navigator.clipboard.writeText(address)
+    toast.success('地址已复制')
+  } catch {
+    toast.error('复制失败，请手动复制')
+  }
+}
+
+function statusText(item: MailboxView) {
+  if (item.kind === 'permanent') return null
+  if (item.retained) return '已永久保留'
+  if (item.status === 'expired') return '已失效'
+  return remainingLabel(item.expiresAt)
+}
+
+function MailboxSettingsPage() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const query = useInfiniteQuery(mailboxesInfiniteQuery())
+  const [createOpen, setCreateOpen] = useState(false)
+  const [deleting, setDeleting] = useState<MailboxView | null>(null)
+
+  const mailboxes = useMemo(() => {
+    const seen = new Set<string>()
+    const result: MailboxView[] = []
+    for (const page of query.data?.pages ?? []) {
+      for (const item of page) {
+        if (seen.has(item.id)) continue
+        seen.add(item.id)
+        result.push(item)
+      }
+    }
+    return result
+  }, [query.data])
+
+  const permanent = mailboxes.filter((item) => item.kind === 'permanent')
+  const temp = mailboxes.filter((item) => item.kind === 'temp')
+
+  async function remove() {
+    if (!deleting) return
+    const result = await removeMailboxFn({ data: { id: deleting.id } })
+    if (!result.ok) {
+      toast.error(result.error.message)
+      throw new Error(result.error.message)
+    }
+    toast.success('邮箱已删除')
+    removeMailboxFromCaches(queryClient, deleting.id)
+    setDeleting(null)
+    void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
+    requestMailRefresh()
+  }
+
+  function renderList(items: MailboxView[], empty: string) {
+    if (query.isSuccess && items.length === 0) {
+      return <EmptyHint>{empty}</EmptyHint>
+    }
+    return (
+      <div className="flex flex-col gap-2">
+        {items.map((item) => {
+          const status = statusText(item)
+          const expired = item.status === 'expired'
+          return (
+            <div
+              key={item.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-button-default px-3 py-2"
+            >
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    dir="ltr"
+                    className={
+                      expired
+                        ? 'truncate text-body-medium text-text-tertiary line-through'
+                        : 'truncate text-body-medium text-text-primary'
+                    }
+                  >
+                    {item.address}
+                  </span>
+                  {status ? <Chip color="gray">{status}</Chip> : null}
+                  {item.unreadCount > 0 ? (
+                    <Counter color="primary">{item.unreadCount}</Counter>
+                  ) : null}
+                </div>
+                <span className="text-caption-1-regular text-text-tertiary">
+                  {item.displayName ? `${item.displayName} · ` : ''}创建于{' '}
+                  {formatDateTime(item.createdAt)}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                <IconButton
+                  size="small"
+                  icon={RiFileCopyLine}
+                  aria-label={`复制 ${item.address}`}
+                  onClick={() => void copyAddress(item.address)}
+                />
+                <IconButton
+                  size="small"
+                  icon={RiMailOpenLine}
+                  aria-label={`查看 ${item.address} 的邮件`}
+                  onClick={() =>
+                    void navigate({
+                      to: '/mail',
+                      search: { folder: 'inbox', mailboxId: item.id },
+                    })
+                  }
+                />
+                <IconButton
+                  size="small"
+                  icon={RiDeleteBinLine}
+                  aria-label={`删除 ${item.address}`}
+                  onClick={() => setDeleting(item)}
+                />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-title-2-medium text-text-primary">邮箱管理</h2>
+          <p className="mt-1 text-body-regular text-text-secondary">
+            统一查看、复制、删除你名下的长期邮箱与临时邮箱。
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="small"
+            variant="secondary"
+            leadingIcon={RiRefreshLine}
+            onClick={() => void query.refetch()}
+          >
+            刷新
+          </Button>
+          <Button
+            size="small"
+            leadingIcon={RiAddLine}
+            onClick={() => setCreateOpen(true)}
+          >
+            新建邮箱
+          </Button>
+        </div>
+      </div>
+
+      {query.isLoading ? (
+        <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
+          <Spinner className="size-4" /> 加载中…
+        </div>
+      ) : null}
+
+      {query.isError ? (
+        <ErrorState
+          compact
+          title="读取邮箱失败"
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          className="py-4"
+        />
+      ) : null}
+
+      <PageSection
+        title={`长期邮箱（${permanent.length}）`}
+        description="长期有效，可正常收发"
+      >
+        {renderList(permanent, '还没有长期邮箱')}
+      </PageSection>
+
+      <PageSection
+        title={`临时邮箱（${temp.length}）`}
+        description="创建后 1 小时内收到任意邮件即永久保留，否则自动失效"
+      >
+        {renderList(temp, '还没有临时邮箱')}
+      </PageSection>
+
+      {query.hasNextPage ? (
+        <div className="flex justify-center">
+          <Button
+            size="small"
+            variant="secondary"
+            onClick={() => void query.fetchNextPage()}
+            disabled={query.isFetchingNextPage}
+          >
+            {query.isFetchingNextPage ? '加载中…' : '加载更多邮箱'}
+          </Button>
+        </div>
+      ) : null}
+
+      <CreateMailboxModal isOpen={createOpen} onOpenChange={setCreateOpen} />
+
+      <AlertDialog
+        isOpen={Boolean(deleting)}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+        title="删除邮箱"
+        description={
+          deleting
+            ? `确定删除「${deleting.address}」吗？删除后将无法再查看该邮箱中的邮件或继续收信，且该地址在冷却期内不能被重新注册。`
+            : ''
+        }
+        confirmLabel="删除"
+        cancelLabel="取消"
+        pendingLabel="删除中…"
+        onConfirm={remove}
+      />
+    </div>
+  )
+}

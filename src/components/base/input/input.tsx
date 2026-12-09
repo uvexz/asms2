@@ -199,6 +199,9 @@ export function inputFieldClassName(
   );
 }
 
+/** The bare <input> classes, for fields that render their own input (ComboBox tags). */
+export const inputElementClassName = inputStyles.input;
+
 export function InputBase({
   size: sizeProp,
   leadingIcon: Leading,

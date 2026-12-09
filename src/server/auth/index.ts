@@ -350,6 +350,11 @@ async function buildAuth(): Promise<AuthInstance> {
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
+      // better-auth 默认 freshAge=1 天：会话创建超过 1 天后，list-sessions /
+      // revoke-session 等"新鲜会话"端点会返回 SESSION_NOT_FRESH。本站会话 30 天
+      // 有效且每天续期，但 createdAt 不变，导致登录满 1 天后设备列表必然 403。
+      // 改密码等敏感操作本身要求输入原密码，这里关闭新鲜度校验。
+      freshAge: 0,
       // 不做 cookie 级会话缓存:封禁/降权/密码重置必须立即生效。
       // 面板服务端函数每次都走 DB 校验,不用缓存换安全窗口。
       cookieCache: { enabled: false },

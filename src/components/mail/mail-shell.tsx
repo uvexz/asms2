@@ -9,7 +9,6 @@ import {
 import {
   RiAddLine,
   RiArchiveLine,
-  RiArrowDownSLine,
   RiCheckLine,
   RiDeleteBinLine,
   RiFileCopyLine,
@@ -23,15 +22,14 @@ import {
 } from '@remixicon/react'
 
 import { Counter } from '#/components/base/badges/counter'
+import {
+  ComboBox,
+  ComboBoxItem,
+  ComboBoxSection,
+} from '#/components/base/combobox/combobox'
+import { cx } from '#/utils/cx'
 import { Button } from '#/components/base/buttons/button'
 import { IconButton } from '#/components/base/buttons/icon-button'
-import {
-  Dropdown,
-  DropdownDivider,
-  DropdownItem,
-  DropdownPopover,
-  DropdownTrigger,
-} from '#/components/base/dropdown/dropdown'
 import { Input } from '#/components/base/input/input'
 import { AlertDialog } from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
@@ -121,8 +119,12 @@ function RailContent({
   }
 
   async function copy(address: string) {
-    await navigator.clipboard.writeText(address)
-    toast.success('地址已复制')
+    try {
+      await navigator.clipboard.writeText(address)
+      toast.success('地址已复制')
+    } catch {
+      toast.error('复制失败，请手动复制')
+    }
   }
 
   async function remove() {
@@ -212,41 +214,68 @@ function RailContent({
             <span className="flex-1 truncate">全部邮箱</span>
           </button>
 
-          {permanent.length > 0 ? (
-            <p className="mt-3 px-1 text-caption-1-regular text-text-tertiary">
-              长期邮箱
-            </p>
-          ) : null}
-          {permanent.map((item) => (
-            <MailboxRow
-              key={item.id}
-              item={item}
-              active={search.mailboxId === item.id}
-              onSelect={() =>
+          {mailboxes.length > 0 ? (
+            <ComboBox
+              aria-label="选择邮箱"
+              className="mt-3"
+              size="small"
+              placeholder="搜索邮箱，选中即复制地址"
+              leadingIcon={RiSearchLine}
+              emptyMessage="没有匹配的邮箱"
+              selectedKey={search.mailboxId ?? null}
+              onSelectionChange={(key) => {
+                if (key == null) return
+                const item = mailboxes.find((m) => m.id === key)
+                if (!item) return
                 select({ mailboxId: item.id, messageId: undefined })
-              }
-              onCopy={() => void copy(item.address)}
-              onDelete={() => setDeleting(item)}
-            />
-          ))}
+                void copy(item.address)
+              }}
+            >
+              {permanent.length > 0 ? (
+                <ComboBoxSection title="长期邮箱">
+                  {permanent.map(renderMailboxOption)}
+                </ComboBoxSection>
+              ) : null}
+              {temp.length > 0 ? (
+                <ComboBoxSection title="临时邮箱">
+                  {temp.map(renderMailboxOption)}
+                </ComboBoxSection>
+              ) : null}
+            </ComboBox>
+          ) : null}
 
-          {temp.length > 0 ? (
-            <p className="mt-3 px-1 text-caption-1-regular text-text-tertiary">
-              临时邮箱
-            </p>
+          {selected ? (
+            <div className="mt-2 flex items-center justify-between gap-2 px-1">
+              <span
+                className="truncate text-caption-1-regular text-text-tertiary"
+                dir="ltr"
+              >
+                {selected.address}
+              </span>
+              <div className="flex shrink-0 items-center">
+                <IconButton
+                  size="small"
+                  icon={RiFileCopyLine}
+                  aria-label="复制地址"
+                  onClick={() => void copy(selected.address)}
+                />
+                <IconButton
+                  size="small"
+                  icon={RiDeleteBinLine}
+                  aria-label="删除邮箱"
+                  onClick={() => setDeleting(selected)}
+                />
+              </div>
+            </div>
           ) : null}
-          {temp.map((item) => (
-            <MailboxRow
-              key={item.id}
-              item={item}
-              active={search.mailboxId === item.id}
-              onSelect={() =>
-                select({ mailboxId: item.id, messageId: undefined })
-              }
-              onCopy={() => void copy(item.address)}
-              onDelete={() => setDeleting(item)}
-            />
-          ))}
+
+          <button
+            type="button"
+            onClick={() => void navigate({ to: '/settings/mailbox' })}
+            className="mt-2 w-full rounded-lg px-2.5 py-1.5 text-start text-caption-1-regular text-text-tertiary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          >
+            管理全部邮箱 →
+          </button>
 
           {!loading && !error && mailboxes.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-border-button-default p-4 text-center">
@@ -336,94 +365,40 @@ function RailContent({
   )
 }
 
-function MailboxRow({
-  item,
-  active,
-  onSelect,
-  onCopy,
-  onDelete,
-}: {
-  item: MailboxView
-  active: boolean
-  onSelect: () => void
-  onCopy: () => void
-  onDelete: () => void
-}) {
+function renderMailboxOption(item: MailboxView) {
   const expired = item.status === 'expired'
   return (
-    <div
-      className={`group flex items-center gap-1 rounded-lg pe-1 ${
-        active ? 'bg-accent-50' : 'hover:bg-background-secondary-hover'
-      }`}
-    >
-      <button
-        type="button"
-        onClick={onSelect}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-      >
+    <ComboBoxItem key={item.id} id={item.id} textValue={item.address}>
+      <span className="min-w-0 flex-1">
         <span
-          className={`size-1.5 shrink-0 rounded-full ${
-            expired
-              ? 'bg-text-tertiary'
-              : item.kind === 'temp'
-                ? 'bg-text-tertiary'
-                : 'bg-accent-600'
-          }`}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1">
-          <span
-            className={`block truncate text-body-regular ${
-              expired
-                ? 'text-text-tertiary line-through'
-                : active
-                  ? 'text-accent-700'
-                  : 'text-text-primary'
-            }`}
-          >
-            {item.address}
-          </span>
-          {item.kind === 'temp' ? (
-            <span className="flex items-center gap-1 text-caption-1-regular text-text-tertiary">
-              {item.retained ? (
-                <>
-                  <RiCheckLine className="size-3 text-accent-600" aria-hidden />
-                  已永久保留
-                </>
-              ) : (
-                <>
-                  <RiTimeLine className="size-3" aria-hidden />
-                  {expired ? '已失效' : remainingLabel(item.expiresAt)}
-                </>
-              )}
-            </span>
-          ) : null}
-        </span>
-        {item.unreadCount > 0 ? (
-          <Counter color={active ? 'primary' : 'neutral'}>
-            {item.unreadCount}
-          </Counter>
-        ) : null}
-      </button>
-
-      <Dropdown>
-        <DropdownTrigger
-          aria-label="邮箱操作"
-          className="rounded-md p-1 text-foreground-icon-tertiary transition-opacity focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
+          dir="ltr"
+          className={cx(
+            'block truncate',
+            expired && 'text-text-tertiary line-through',
+          )}
         >
-          <RiArrowDownSLine className="size-4" aria-hidden />
-        </DropdownTrigger>
-        <DropdownPopover aria-label="邮箱操作" placement="bottom end">
-          <DropdownItem onSelect={onCopy}>
-            <RiFileCopyLine className="size-4" aria-hidden /> 复制地址
-          </DropdownItem>
-          <DropdownDivider />
-          <DropdownItem onSelect={onDelete}>
-            <RiDeleteBinLine className="size-4" aria-hidden /> 删除邮箱
-          </DropdownItem>
-        </DropdownPopover>
-      </Dropdown>
-    </div>
+          {item.address}
+        </span>
+        {item.kind === 'temp' ? (
+          <span className="flex items-center gap-1 text-caption-1-regular text-text-tertiary">
+            {item.retained ? (
+              <>
+                <RiCheckLine className="size-3 text-accent-600" aria-hidden />
+                已永久保留
+              </>
+            ) : (
+              <>
+                <RiTimeLine className="size-3" aria-hidden />
+                {expired ? '已失效' : remainingLabel(item.expiresAt)}
+              </>
+            )}
+          </span>
+        ) : null}
+      </span>
+      {item.unreadCount > 0 ? (
+        <Counter color="neutral">{item.unreadCount}</Counter>
+      ) : null}
+    </ComboBoxItem>
   )
 }
 

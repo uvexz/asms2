@@ -37,6 +37,7 @@ import { Route as MailMessageIdRouteImport } from './routes/mail.$messageId'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsApiRouteImport } from './routes/settings.api'
 import { Route as SettingsBlocklistRouteImport } from './routes/settings.blocklist'
+import { Route as SettingsMailboxRouteImport } from './routes/settings.mailbox'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
 import { Route as ApiAttachmentsAttachmentIdRouteImport } from './routes/api/attachments/$attachmentId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -188,6 +189,11 @@ const SettingsBlocklistRoute = SettingsBlocklistRouteImport.update({
   path: '/blocklist',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsMailboxRoute = SettingsMailboxRouteImport.update({
+  id: '/mailbox',
+  path: '/mailbox',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsProfileRoute = SettingsProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -267,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
+  '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
@@ -304,6 +311,7 @@ export interface FileRoutesByTo {
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
+  '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/admin': typeof AdminIndexRoute
   '/mail': typeof MailIndexRoute
@@ -345,6 +353,7 @@ export interface FileRoutesById {
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
+  '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
@@ -387,6 +396,7 @@ export interface FileRouteTypes {
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
+    | '/settings/mailbox'
     | '/settings/profile'
     | '/admin/'
     | '/mail/'
@@ -424,6 +434,7 @@ export interface FileRouteTypes {
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
+    | '/settings/mailbox'
     | '/settings/profile'
     | '/admin'
     | '/mail'
@@ -464,6 +475,7 @@ export interface FileRouteTypes {
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
+    | '/settings/mailbox'
     | '/settings/profile'
     | '/admin/'
     | '/mail/'
@@ -702,6 +714,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsBlocklistRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/mailbox': {
+      id: '/settings/mailbox'
+      path: '/mailbox'
+      fullPath: '/settings/mailbox'
+      preLoaderRoute: typeof SettingsMailboxRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/profile': {
       id: '/settings/profile'
       path: '/profile'
@@ -818,6 +837,7 @@ const MailRouteWithChildren = MailRoute._addFileChildren(MailRouteChildren)
 interface SettingsRouteChildren {
   SettingsApiRoute: typeof SettingsApiRoute
   SettingsBlocklistRoute: typeof SettingsBlocklistRoute
+  SettingsMailboxRoute: typeof SettingsMailboxRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
@@ -825,6 +845,7 @@ interface SettingsRouteChildren {
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsApiRoute: SettingsApiRoute,
   SettingsBlocklistRoute: SettingsBlocklistRoute,
+  SettingsMailboxRoute: SettingsMailboxRoute,
   SettingsProfileRoute: SettingsProfileRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 }

@@ -8,6 +8,7 @@ import {
   RiForbidLine,
   RiKey2Line,
   RiMailLine,
+  RiMailSettingsLine,
   RiUser3Line,
 } from '@remixicon/react'
 
@@ -18,6 +19,7 @@ import { SidebarNavButton } from '#/components/shell/sidebar'
 
 const NAV: NavShellItem[] = [
   { to: '/settings/profile', label: '个人资料', icon: RiUser3Line },
+  { to: '/settings/mailbox', label: '邮箱管理', icon: RiMailSettingsLine },
   { to: '/settings/blocklist', label: '黑名单', icon: RiForbidLine },
   { to: '/settings/api', label: 'API 访问', icon: RiKey2Line },
 ]
