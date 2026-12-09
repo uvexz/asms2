@@ -1,6 +1,6 @@
 # 实现状态
 
-最后更新：2026-11-21
+最后更新：2026-12-09
 
 ## 1. 已完成
 
@@ -15,7 +15,7 @@
 | 收件     | ✅   | Webhook 验签、事件去重、正文拉取、HTML 净化、临时邮箱永久保留                                                          |
 | 发件     | ✅   | 原子配额、幂等发送、失败回滚、投递状态回写、附件元数据                                                                 |
 | 服务商   | ✅   | Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop 实现发件、收件、域名 API 与 Webhook 归一          |
-| 管理面板 | ✅   | 概览、站点、域名、服务商、Webhook、登录方式、用户、日志                                                                |
+| 管理面板 | ✅   | 概览、站点、域名、服务商、Webhook、登录方式、用户、邮箱、附件存储、日志                                                |
 | 对外 API | ✅   | `/api/v1/{send,messages,mailboxes}`                                                                                    |
 | Telegram | ✅   | 初始化配置、绑定码、入站推送（验证码提取）、临时邮箱自助、会话级通知开关                                               |
 | 定时任务 | ✅   | 过期邮箱、回收站、墓碑、Webhook 事件、Telegram 去重记录清理                                                            |
@@ -41,9 +41,6 @@
 
 | 项                   | 说明                                                                                                |
 | -------------------- | --------------------------------------------------------------------------------------------------- |
-| 附件代理下载         | 只存元数据，下载接口和权限校验都没做                                                                |
-| 会话线程             | `thread_key` 字段留着，聚合 UI 没做                                                                 |
-| 全文检索             | 现在是主题/发件人 `LIKE`；Turso FTS 能不能用还没验                                                  |
 | 管理员读信 UI        | 不提供；`admin_can_read_mail` 列仅因 SQLite 迁移约束保留，已废弃                                    |
 | 邮箱变更验证         | 改地址要走的验证流程没做。找回密码已经有了（`/forgot-password`、`/reset-password`，走系统邮件通道） |
 | SSE / WebSocket      | 当前列表 20s 轮询                                                                                   |
@@ -143,3 +140,26 @@
 - **未引用模块**：删除从未被入口引用的 BoardUI 组件（announcement、combobox、command-palette、date-picker、file-upload、kbd、meter、pagination、popover、progress、radio、search-field、table、tabs、tag-group、tooltip、button-group、badge 兼容层），以及 `db/index.ts`、`server/telegram/index.ts` 两个无人导入的 barrel 和 `integrations/better-auth/header-user.tsx`。需要时用 `npx boardui@latest add <name>` 重新安装。
 - **无调用方的导出**：`renameMailboxFn` / `updateMailboxProfile`、`getSendStatusFn`、`listProviders`、`InboundEnvelope`、`SsoOverview`、`CodedError`、`encodePowSolution`、`IconLinkButton`、`TemplateMenuProvider` / `useTemplateLanguageSelector`、三个未使用的 chevron 图标、`MENU_DIVIDER_COMPACT`。
 - **依赖**：移除 `@tanstack/react-table` 与 `@internationalized/date`；后者仍随 `react-aria-components` 作为传递依赖安装。
+
+## 12. 2026-12-09 测试、附件下载、全文检索、会话线程
+
+需要发布时执行一次 `db:migrate`（0019 附件存储、0020 全文索引，后者会回填存量邮件）。
+
+- **测试**：恢复行为测试，改用 vitest（`bun run test`），CI 在 build 前执行。每个文件独立临时库并从零跑全部迁移。覆盖：配额原子预占/退款、软删复用、Svix 验签与防重放、幂等发送（重放、并发、429 同键重试、4xx、5xx 不确定）、Webhook 去重与路由、S3 签名（对齐 AWS 官方示例）、全文检索、会话归并。
+- **附件下载**：后台「附件存储」配置 S3 兼容存储（AWS S3 / R2 / MinIO / OSS），保存开启前做一次写-读-删探测，Secret 加密存储。`GET /api/attachments/:id` 校验归属后首次从服务商拉取并转存，之后返回 5 分钟预签名链接；可渲染类型（html/svg/js）强制按二进制下载。
+  - 支持：Resend / custom、UnitPost、Mailtrap、Reloop、Groundmail（按序号 `att_N` 对应，依赖取件顺序稳定）、AhaSend（附件只在 Webhook 里，开启存储后入站即转存，开启前的邮件无法补回）。
+  - 不支持：Plunk（服务商不提供附件）。
+  - **真实链路尚未联调**，上线前每家各收一封带附件邮件实测。
+- **全文检索**：`message_fts`（FTS5 trigram），索引主题、发件人、正文前 10 万字；本地与 Turso 均已验证可用（`scripts/probe-fts.ts`）。主题/发件人仍走 LIKE，查询 ≥3 字符时再并入正文 FTS；输入按短语转义，不暴露 MATCH 语法。清理任务删邮件时同步删索引，并兜底清理无对应邮件的孤儿索引行。
+- **会话线程**：`thread_key` 取会话根 Message-ID（References 首项 → In-Reply-To → 自身 Message-ID），都没有时退回「发件人|去掉 Re/Fwd/回复/转发 的主题」。本站回复会带由幂等键派生的稳定 Message-ID 与 In-Reply-To / References，对方回信能归回同一会话。阅读页在会话多于 1 封时列出全部（不含回收站，最多 50 封）。历史邮件的 thread_key 不回填。
+
+## 13. 2026-12-09 会话分页、后台图表、黑名单扩展、Telegram 回复、拆分
+
+需要发布时执行 `db:migrate`（0021 会话索引、0022 收件规则、0023 Telegram 推送映射）。
+
+- **按会话分页**：列表每页最多 30 个会话，代表行为会话内最新一封匹配邮件；`threadCount` 跨文件夹、不含回收站；`threadUnread` 任一未读即加粗。新增 `(user_id, thread_key)` 索引。大文件夹翻页成本高于按邮件分页。
+- **后台图表**：概览页新增近 14 天收发量（按站点时区，标出投诉日）与服务商发件失败率（退信/失败/抑制，>5% 标红），零依赖 SVG。
+- **黑名单扩展**：精确地址 / 域名（含子域名）/ `*` 通配三种，添加时自动识别；通配匹配不走正则，防 ReDoS；拒绝 `*`、`*@*` 这类全通配。新增收件规则（发件人 + 可选主题关键字 → 归档 / 星标 / 已读 / 回收站），多条叠加、回收站优先，每人 100 条。
+- **Telegram 回复**：回复机器人推送即可回信（不支持新写邮件）；收件人优先 Reply-To，主题自动 `Re:`，归入同一会话；幂等键由 chat_id + message_id 派生，重推不重发；封禁、验证、临时邮箱、配额、冷却规则照旧。仅文字，≤10000 字。见 [telegram](./telegram.md) 第 9 节。
+- **拆分**：`src/server/fns/admin.ts`（1885 行）按领域拆为 `src/server/fns/admin/*`，原文件仅做再导出，调用方不变。
+- **待实测**：界面（会话列表、图表、黑名单设置页）未在浏览器验收；Telegram 回复未用真实机器人联调；历史邮件的 `thread_key` 未按新规则回填。
