@@ -1,7 +1,14 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+} from 'drizzle-orm/sqlite-core'
 
 import { user } from './auth'
+import { message } from './mailbox'
 
 /**
  * Telegram Bot 单行配置：id 恒为 'default'。
@@ -110,5 +117,31 @@ export const telegramUpdate = sqliteTable(
   (table) => [
     index('telegram_update_created_idx').on(table.createdAt),
     index('telegram_update_status_idx').on(table.status, table.updatedAt),
+  ],
+)
+
+/**
+ * 推送映射：(chat_id, Telegram message_id) → 站内邮件 id。
+ * 用户在 TG 里「回复」某条推送时据此找到原邮件并发出回信。
+ */
+export const telegramPush = sqliteTable(
+  'telegram_push',
+  {
+    chatId: text('chat_id').notNull(),
+    tgMessageId: integer('tg_message_id').notNull(),
+    messageId: text('message_id')
+      .notNull()
+      .references(() => message.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .default(sql`(unixepoch())`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chatId, table.tgMessageId] }),
+    index('telegram_push_message_idx').on(table.messageId),
+    index('telegram_push_created_idx').on(table.createdAt),
   ],
 )

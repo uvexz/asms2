@@ -35,6 +35,8 @@ export interface TgMessage {
   text?: string
   chat: TgChat
   from?: TgUser
+  /** 被回复的那条消息（用户在 TG 里点「回复」时存在） */
+  reply_to_message?: TgMessage
 }
 
 export interface TgCallbackQuery {

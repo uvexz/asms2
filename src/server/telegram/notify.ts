@@ -1,13 +1,20 @@
 import { and, eq, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
-import { mailbox, message, messageBody, telegramLink, user } from '#/db/schema'
+import {
+  mailbox,
+  message,
+  messageBody,
+  telegramLink,
+  telegramPush,
+  user,
+} from '#/db/schema'
 import {
   getSiteSettings,
   isEmailVerificationSatisfied,
 } from '#/server/settings'
 import { sendMessage, TelegramError } from './api'
-import type { InlineKeyboard } from './api'
+import type { InlineKeyboard, TgMessage } from './api'
 import { getTelegramRuntime, recordTelegramError } from './config'
 import { extractVerificationCode, renderInboundNotification } from './format'
 import { touchNotifiedAt } from './link'
@@ -84,17 +91,18 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
   ).at(0)?.text
 
   const settings = await getSiteSettings()
-  const text = renderInboundNotification({
-    kind: row.kind,
-    mailboxAddress: row.address,
-    fromName: row.fromName,
-    fromAddress: row.fromAddress,
-    subject: row.subject,
-    snippet: row.snippet,
-    receivedAt: (row.receivedAt ?? row.createdAt).getTime(),
-    timezone: settings.timezone,
-    code: extractVerificationCode(row.subject, row.snippet, bodyText),
-  })
+  const text =
+    renderInboundNotification({
+      kind: row.kind,
+      mailboxAddress: row.address,
+      fromName: row.fromName,
+      fromAddress: row.fromAddress,
+      subject: row.subject,
+      snippet: row.snippet,
+      receivedAt: (row.receivedAt ?? row.createdAt).getTime(),
+      timezone: settings.timezone,
+      code: extractVerificationCode(row.subject, row.snippet, bodyText),
+    }) + '\n\n<i>↩️ 直接「回复」这条消息即可回信给发件人（仅限文字）。</i>'
 
   const keyboard: InlineKeyboard = [
     [
@@ -117,13 +125,15 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
   let firstError: string | null = null
 
   for (const link of matched) {
-    const failure = await deliver(runtime.token, link.chatId, text, keyboard)
-    if (failure === null) {
+    const result = await deliver(runtime.token, link.chatId, text, keyboard)
+    if ('sent' in result) {
+      await recordPush(link.chatId, result.sent, messageId, row.userId)
       await touchNotifiedAt(link.id)
       sent += 1
       continue
     }
 
+    const failure = result.error
     firstError ??= failure
 
     // 用户拉黑/删除机器人后 Telegram 返回 403，直接关掉该会话的推送
@@ -144,16 +154,32 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
   return sent
 }
 
-/** 发送一条推送；成功返回 null，失败返回错误描述（429 且等待短时重试一次） */
+/** 记录推送映射，供 TG 内「回复」定位原邮件；失败只记日志 */
+async function recordPush(
+  chatId: string,
+  sent: TgMessage,
+  messageId: string,
+  userId: string,
+) {
+  if (!sent.message_id) return
+  await db
+    .insert(telegramPush)
+    .values({ chatId, tgMessageId: sent.message_id, messageId, userId })
+    .onConflictDoNothing()
+    .catch((error: unknown) => {
+      console.error('[telegram] record push failed:', error)
+    })
+}
+
+/** 发送一条推送；返回发出的消息或错误描述（429 且等待短时重试一次） */
 async function deliver(
   token: string,
   chatId: string,
   text: string,
   keyboard: InlineKeyboard,
-): Promise<string | null> {
+): Promise<{ sent: TgMessage } | { error: string }> {
   try {
-    await sendMessage(token, { chatId, text, keyboard })
-    return null
+    return { sent: await sendMessage(token, { chatId, text, keyboard }) }
   } catch (error) {
     let failure: unknown = error
 
@@ -164,13 +190,14 @@ async function deliver(
     ) {
       await sleep((failure.retryAfter ?? 1) * 1000)
       try {
-        await sendMessage(token, { chatId, text, keyboard })
-        return null
+        return { sent: await sendMessage(token, { chatId, text, keyboard }) }
       } catch (retryError) {
         failure = retryError
       }
     }
 
-    return failure instanceof Error ? failure.message : 'Telegram 推送失败'
+    return {
+      error: failure instanceof Error ? failure.message : 'Telegram 推送失败',
+    }
   }
 }

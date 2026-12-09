@@ -1,7 +1,17 @@
+import { createHash } from 'node:crypto'
+
 import { and, eq, lt, or, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
-import { telegramUpdate } from '#/db/schema'
+import {
+  mailbox,
+  message as messageTable,
+  telegramPush,
+  telegramUpdate,
+  user as userTable,
+} from '#/db/schema'
+import type { SessionUser } from '#/server/auth/guards'
+import { sendMail } from '#/server/mail/send'
 import { AppError } from '#/server/errors'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 import { escapeHtml, sanitizedHtmlToText } from '#/server/mail/content'
@@ -170,6 +180,16 @@ async function handleMessage(runtime: TelegramRuntime, message: TgMessage) {
     return
   }
 
+  if (message.reply_to_message) {
+    const handled = await handleReply(
+      runtime,
+      chatId,
+      message,
+      message.reply_to_message,
+    )
+    if (handled) return
+  }
+
   const text = message.text?.trim()
   if (!text) {
     await reply(runtime, chatId, '只支持文字命令，发送 /help 查看用法。')
@@ -244,6 +264,182 @@ async function handleMessage(runtime: TelegramRuntime, message: TgMessage) {
   }
 }
 
+/* ------------------------------------------------------------------ reply */
+
+const MAX_REPLY_LENGTH = 10_000
+
+const NOT_PUSH_TEXT =
+  '只能回复机器人推送的新邮件通知：对那条通知点「回复」后输入文字即可回信。'
+
+/** 回复时主题加 Re: 前缀，已有 Re:/回复: 的不再重复 */
+export function replySubject(subject: string | null): string {
+  const s = subject?.trim() || '(无主题)'
+  return /^(re|回复)\s*[:：]/i.test(s) ? s : `Re: ${s}`
+}
+
+/** 原邮件的回信地址：优先 Reply-To，其次发件人 */
+function replyTarget(replyToJson: string | null, fromAddress: string): string {
+  if (replyToJson) {
+    try {
+      const list: unknown = JSON.parse(replyToJson)
+      const first = Array.isArray(list) ? list[0] : null
+      if (typeof first === 'string' && first.trim()) return first.trim()
+      if (
+        first &&
+        typeof first === 'object' &&
+        typeof (first as { address?: unknown }).address === 'string'
+      ) {
+        return (first as { address: string }).address
+      }
+    } catch {
+      // 忽略损坏的 Reply-To，回落到发件人
+    }
+  }
+  return fromAddress
+}
+
+/** 同一条 TG 消息永远得到同一个幂等键：webhook 重推 / 重复 update 只发一次 */
+export function telegramReplyKey(chatId: string, tgMessageId: number): string {
+  const digest = createHash('sha256')
+    .update(`tg/${chatId}/${tgMessageId}`)
+    .digest('hex')
+  return `tg-${digest.slice(0, 40)}`
+}
+
+/**
+ * 处理对推送消息的回复。返回 false 表示交给命令流程（回复里发的是 /命令）。
+ * 只回复已收到的邮件，不支持在 TG 里新写邮件。
+ */
+async function handleReply(
+  runtime: TelegramRuntime,
+  chatId: string,
+  message: TgMessage,
+  replyTo: TgMessage,
+): Promise<boolean> {
+  const raw = message.text ?? ''
+  if (raw.trim().startsWith('/')) return false
+
+  const link = await getLinkByChat(chatId)
+  if (!link) {
+    await reply(runtime, chatId, NEED_BIND_TEXT)
+    return true
+  }
+  const blocked = await blockedReason(link)
+  if (blocked) {
+    await reply(runtime, chatId, blocked)
+    return true
+  }
+
+  const push = (
+    await db
+      .select()
+      .from(telegramPush)
+      .where(
+        and(
+          eq(telegramPush.chatId, chatId),
+          eq(telegramPush.tgMessageId, replyTo.message_id),
+        ),
+      )
+      .limit(1)
+  ).at(0)
+  if (!push) {
+    await reply(runtime, chatId, NOT_PUSH_TEXT)
+    return true
+  }
+
+  const body = raw.trim()
+  if (!body) {
+    await reply(runtime, chatId, '回信只支持文字，图片、文件、贴纸等暂不支持。')
+    return true
+  }
+  if (raw.length > MAX_REPLY_LENGTH) {
+    await reply(runtime, chatId, `回信内容过长，最多 ${MAX_REPLY_LENGTH} 字。`)
+    return true
+  }
+
+  const original = (
+    await db
+      .select({
+        id: messageTable.id,
+        userId: messageTable.userId,
+        mailboxId: messageTable.mailboxId,
+        direction: messageTable.direction,
+        fromAddress: messageTable.fromAddress,
+        replyToJson: messageTable.replyToJson,
+        subject: messageTable.subject,
+        mailboxStatus: mailbox.status,
+      })
+      .from(messageTable)
+      .innerJoin(mailbox, eq(mailbox.id, messageTable.mailboxId))
+      .where(eq(messageTable.id, push.messageId))
+      .limit(1)
+  ).at(0)
+  if (
+    !original ||
+    original.userId !== link.userId ||
+    push.userId !== link.userId ||
+    original.direction !== 'inbound'
+  ) {
+    await reply(runtime, chatId, '找不到可回复的原邮件。')
+    return true
+  }
+  if (original.mailboxStatus !== 'active') {
+    await reply(runtime, chatId, '原收件邮箱已不可用，无法回信。')
+    return true
+  }
+
+  const row = (
+    await db
+      .select()
+      .from(userTable)
+      .where(eq(userTable.id, link.userId))
+      .limit(1)
+  ).at(0)
+  if (!row) {
+    await reply(runtime, chatId, NEED_BIND_TEXT)
+    return true
+  }
+  const sessionUser: SessionUser = {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    image: row.image,
+    role: row.role,
+    banned: row.banned,
+    emailVerified: row.emailVerified,
+    mailboxLimit: row.mailboxLimit,
+    sendLimit: row.sendLimit,
+  }
+
+  const to = replyTarget(original.replyToJson, original.fromAddress)
+  try {
+    const result = await sendMail(sessionUser, {
+      fromMailboxId: original.mailboxId,
+      to,
+      subject: replySubject(original.subject),
+      text: raw,
+      inReplyTo: original.id,
+      idempotencyKey: telegramReplyKey(chatId, message.message_id),
+    })
+    await reply(
+      runtime,
+      chatId,
+      [
+        result.replayed ? '该回复已发送过，未重复发送。' : '回信已发送',
+        `收件人：<code>${escapeHtml(result.to.join(', '))}</code>`,
+        `主题：${escapeHtml(result.subject)}`,
+      ].join('\n'),
+    )
+  } catch (error) {
+    if (error instanceof AppError) {
+      await reply(runtime, chatId, `回信失败：${escapeHtml(error.message)}`)
+      return true
+    }
+    throw error
+  }
+  return true
+}
+
 const HELP_TEXT = [
   '<b>可用命令</b>',
   '/start 查看菜单与绑定状态',
@@ -254,7 +450,8 @@ const HELP_TEXT = [
   '/id 查看当前会话 chat_id',
   '/help 查看本说明',
   '',
-  '收到新邮件会主动推送，点「查看正文」可直接阅读。',
+  '收到新邮件会主动推送，点「查看正文」可直接阅读；',
+  '对推送消息点「回复」并输入文字，即可回信给发件人。',
 ].join('\n')
 
 const MAIN_KEYBOARD: InlineKeyboard = [
