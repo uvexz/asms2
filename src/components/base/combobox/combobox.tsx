@@ -34,7 +34,8 @@ import {
   MENU_POPOVER_SURFACE,
 } from "#/components/base/dropdown/menu-styles";
 import { HintText } from "#/components/base/input/hint-text";
-import { InputBase, inputElementClassName, inputFieldClassName, type InputSize } from "#/components/base/input/input";
+import type { InputSize } from "#/components/base/input/input";
+import { InputBase, inputElementClassName, inputFieldClassName } from "#/components/base/input/input";
 import { Label } from "#/components/base/input/label";
 import { useDirection } from "#/components/foundations/direction/direction";
 import { ChevronDownSmall } from "#/components/foundations/icons/chevrons";
@@ -88,8 +89,8 @@ export type ComboBoxSelectionMode = "single" | "multiple";
 /** Rows follow the field's size, as Select's do. */
 const SizeContext = createContext<InputSize>("medium");
 
-export interface ComboBoxProps<T extends object, M extends ComboBoxSelectionMode = "single">
-  extends Omit<AriaComboBoxProps<T, M>, "children" | "className"> {
+export interface ComboBoxProps<T extends object, TMode extends ComboBoxSelectionMode = "single">
+  extends Omit<AriaComboBoxProps<T, TMode>, "children" | "className"> {
   label?: ReactNode;
   /** Help text under the field; shown in the error colour while invalid. */
   hint?: ReactNode;
@@ -122,7 +123,7 @@ export interface ComboBoxProps<T extends object, M extends ComboBoxSelectionMode
 
 const defaultRemoveTagLabel = (text: string) => `Remove ${text}`;
 
-export function ComboBox<T extends object, M extends ComboBoxSelectionMode = "single">({
+export function ComboBox<T extends object, TMode extends ComboBoxSelectionMode = "single">({
   label,
   hint,
   placeholder,
@@ -137,7 +138,7 @@ export function ComboBox<T extends object, M extends ComboBoxSelectionMode = "si
   children,
   ref,
   ...props
-}: ComboBoxProps<T, M>) {
+}: ComboBoxProps<T, TMode>) {
   const direction = useDirection();
   const fieldRef = useRef<HTMLDivElement>(null);
   const fade = useScrollFade();
@@ -342,7 +343,7 @@ function TagField<T extends object>({
               // Backspace with nothing typed takes the last tag. Not on key
               // repeat, so holding it to clear the text stops at the tags.
               if (event.key !== "Backspace" || event.repeat || event.currentTarget.value !== "" || isLocked) return;
-              const last = selected[selected.length - 1];
+              const last = selected.at(-1);
               if (last) remove(last.key);
             }}
             className={cx(inputElementClassName, "h-6 min-w-12 text-start", hasTags || !Leading ? "ps-1" : "ps-0")}
