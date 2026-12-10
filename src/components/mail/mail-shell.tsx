@@ -228,7 +228,7 @@ function RailContent({
               aria-label="选择邮箱"
               className="mt-3"
               size="small"
-              placeholder="搜索邮箱，选中即复制地址"
+              placeholder="搜索邮箱，右侧下拉即可列入全部邮箱"
               leadingIcon={RiSearchLine}
               emptyMessage="没有匹配的邮箱"
               selectedKey={search.mailboxId ?? null}
