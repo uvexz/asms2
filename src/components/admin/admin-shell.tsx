@@ -12,6 +12,7 @@ import {
   RiTeamLine,
   RiTelegram2Line,
   RiTerminalBoxLine,
+  RiVipCrownLine,
 } from '@remixicon/react'
 
 import { IconButton } from '#/components/base/buttons/icon-button'
@@ -26,6 +27,7 @@ const NAV: NavShellItem[] = [
   { to: '/admin/auth', label: '登录设置', icon: RiLockPasswordLine },
   { to: '/admin/telegram', label: 'Telegram', icon: RiTelegram2Line },
   { to: '/admin/users', label: '用户管理', icon: RiTeamLine },
+  { to: '/admin/levels', label: '用户等级', icon: RiVipCrownLine },
   { to: '/admin/mailboxes', label: '邮箱管理', icon: RiInboxLine },
   { to: '/admin/storage', label: '附件存储', icon: RiHardDrive2Line },
   { to: '/admin/logs', label: '系统日志', icon: RiTerminalBoxLine },

@@ -57,6 +57,7 @@ export const queryKeys = {
       list: (search: string, offset: number) =>
         ['admin', 'users', search, offset] as const,
     },
+    levels: ['admin', 'levels'] as const,
     mailboxes: {
       all: ['admin', 'mailboxes'] as const,
       list: (filters: AdminMailboxFilters) =>

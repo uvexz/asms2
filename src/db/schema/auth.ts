@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
+import { userLevel } from './level'
+
 /**
  * Better Auth 表结构（与 better-auth 1.5 的 sqlite/drizzle 约定保持一致）。
  * 字段名一旦变动会直接影响会话与登录，改动前先跑 `npx @better-auth/cli generate` 对照。
@@ -27,9 +29,14 @@ export const user = sqliteTable('user', {
   banReason: text('ban_reason'),
   banExpires: integer('ban_expires', { mode: 'timestamp' }),
 
-  // 站点配额覆盖值（NULL 表示跟随 site_settings）
+  // 站点配额覆盖值（NULL 表示跟随等级 / site_settings）
   mailboxLimit: integer('mailbox_limit'),
   sendLimit: integer('send_limit'),
+
+  // 用户等级；NULL 表示未分配等级，回落 site_settings 兜底
+  levelId: text('level_id').references(() => userLevel.id, {
+    onDelete: 'set null',
+  }),
 })
 
 export const session = sqliteTable(

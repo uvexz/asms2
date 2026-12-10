@@ -23,6 +23,7 @@ import {
 } from '#/lib/email-domain'
 import { decryptSecret } from '#/server/crypto/secret-box'
 import { logError } from '#/server/errors'
+import { getDefaultLevelId } from '#/server/levels'
 import {
   getAuthConfigVersion,
   getRegistrationDomainPolicy,
@@ -364,6 +365,12 @@ async function buildAuth(): Promise<AuthInstance> {
           input: false,
         },
         sendLimit: { type: 'number' as const, required: false, input: false },
+        levelId: {
+          type: 'string' as const,
+          required: false,
+          input: false,
+          // 引用 user_level.id；Better Auth 不管外键，这里只为让 session 带出该字段
+        },
       },
     },
     socialProviders,
@@ -398,7 +405,14 @@ async function buildAuth(): Promise<AuthInstance> {
                 message: '当前站点已关闭注册，请联系管理员',
               })
             }
-            return { data: newUser }
+            // 注入注册默认等级；读取失败不阻断注册，用户回落站点兜底。
+            const defaultLevelId = await getDefaultLevelId().catch(() => null)
+            return {
+              data: {
+                ...newUser,
+                ...(defaultLevelId ? { levelId: defaultLevelId } : {}),
+              },
+            }
           },
           after: async () => {
             try {

@@ -73,6 +73,7 @@ export async function authenticateApiKey(
       emailVerified: row.emailVerified,
       mailboxLimit: row.mailboxLimit,
       sendLimit: row.sendLimit,
+      levelId: row.levelId,
     },
     mailboxId,
   }

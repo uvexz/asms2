@@ -34,7 +34,12 @@ const NUMBER_FIELDS: {
   {
     key: 'defaultDailySendLimit',
     label: '默认每日发件上限',
-    hint: '每天 0 点（站点时区）重置',
+    hint: '每天 0 点（站点时区）重置；等级未配置时生效',
+  },
+  {
+    key: 'defaultTempCreatePerHour',
+    label: '默认临时邮箱每小时创建数',
+    hint: '等级未配置临时邮箱每小时上限时的站点兜底值',
   },
   {
     key: 'newAccountSendCooldownHours',
@@ -154,6 +159,7 @@ function AdminSite() {
           captchaEnabled: form.captchaEnabled,
           defaultMailboxLimit: form.defaultMailboxLimit,
           defaultDailySendLimit: form.defaultDailySendLimit,
+          defaultTempCreatePerHour: form.defaultTempCreatePerHour,
           newAccountSendCooldownHours: form.newAccountSendCooldownHours,
           permanentPrefixMin: form.permanentPrefixMin,
           tempPrefixMin: form.tempPrefixMin,

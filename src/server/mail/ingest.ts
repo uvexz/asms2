@@ -19,6 +19,7 @@ import type {
   ProviderRuntimeConfig,
 } from '#/server/providers'
 import { isUniqueConstraintError, logError } from '#/server/errors'
+import { resolveUserCapabilities } from '#/server/levels'
 import {
   getSiteSettings,
   isEmailVerificationSatisfied,
@@ -197,6 +198,9 @@ export async function ingestInbound(params: {
       mailbox,
       banned: user.banned,
       emailVerified: user.emailVerified,
+      levelId: user.levelId,
+      mailboxLimit: user.mailboxLimit,
+      sendLimit: user.sendLimit,
       domainProviderConfigId: domain.providerConfigId,
       domainReceivingEnabled: domain.receivingEnabled,
     })
@@ -306,11 +310,19 @@ export async function ingestInbound(params: {
       ? parsedReceivedAt
       : new Date()
 
-  const attachmentMetas = (
-    content.attachments && content.attachments.length > 0
-      ? content.attachments
-      : (data.attachments ?? [])
-  ).slice(0, MAX_INBOUND_ATTACHMENTS)
+  // 等级不支持接收附件时，正文照常入库，但附件元数据不落库、不转存。
+  const caps = await resolveUserCapabilities({
+    levelId: matched.levelId,
+    mailboxLimit: matched.mailboxLimit,
+    sendLimit: matched.sendLimit,
+  })
+  const attachmentMetas = caps.allowAttachments
+    ? (
+        content.attachments && content.attachments.length > 0
+          ? content.attachments
+          : (data.attachments ?? [])
+      ).slice(0, MAX_INBOUND_ATTACHMENTS)
+    : []
 
   // 收件规则：入库时直接决定落点（归档 / 回收站）与星标、已读
   const placement = await decideInboundForUser(

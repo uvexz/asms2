@@ -20,6 +20,7 @@ export interface SessionUser {
   emailVerified?: boolean | null
   mailboxLimit?: number | null
   sendLimit?: number | null
+  levelId?: string | null
 }
 
 /**

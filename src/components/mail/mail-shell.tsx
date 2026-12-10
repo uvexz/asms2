@@ -311,11 +311,12 @@ function RailContent({
       </div>
 
       <div className="rounded-xl border border-separator-border bg-background-primary-default p-3">
-        <div className="flex items-center justify-between">
-          <span className="text-caption-1-regular text-text-tertiary">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-caption-1-regular text-text-tertiary">
             今日发件
+            {quota.data?.level ? ` · ${quota.data.level.name}` : ''}
           </span>
-          <span className="text-caption-1-semibold text-text-primary">
+          <span className="shrink-0 text-caption-1-semibold text-text-primary">
             {quota.data ? `${quota.data.sent}/${quota.data.limit}` : '—'}
           </span>
         </div>
@@ -344,6 +345,14 @@ function RailContent({
           </span>
           <ThemeToggle appearance="segmented" size="small" />
         </div>
+        {quota.data && quota.data.remaining <= 0 && quota.data.upgradePaths.length > 0 ? (
+          <p className="mt-2 rounded-lg bg-background-tertiary-default px-2 py-1.5 text-caption-1-regular text-text-secondary">
+            今日额度已用完，可升级到「{quota.data.upgradePaths[0]?.name}」获取更高额度
+            {quota.data.upgradePaths[0]?.upgradeHint
+              ? `：${quota.data.upgradePaths[0].upgradeHint}`
+              : ''}
+          </p>
+        ) : null}
       </div>
 
       <AlertDialog

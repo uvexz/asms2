@@ -41,6 +41,10 @@ import {
   usageDateFor,
 } from '#/server/mail/quota'
 import { sendMail } from '#/server/mail/send'
+import {
+  listUpgradePaths,
+  resolveUserCapabilities,
+} from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
 
 export const listMailboxesFn = createServerFn({ method: 'GET' })
@@ -89,9 +93,10 @@ export const listDomainsFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) =>
     attempt(async () => {
-      await requireVerifiedUser()
+      const user = await requireVerifiedUser()
       // 始终返回可用域名:关闭「允许用户选择」只是锁住选择,不能让弹窗拿不到默认域
-      return listSelectableDomains(data.kind)
+      // 传入 userId 让等级域名白名单生效
+      return listSelectableDomains(data.kind, user.id)
     }),
   )
 
@@ -150,17 +155,30 @@ export const sendMailFn = createServerFn({ method: 'POST' })
 export const getQuotaFn = createServerFn({ method: 'GET' }).handler(async () =>
   attempt(async () => {
     const user = await requireVerifiedUser()
-    const settings = await getSiteSettings()
-    const sendLimit = user.sendLimit ?? settings.defaultDailySendLimit
-    const mailboxLimit = user.mailboxLimit ?? settings.defaultMailboxLimit
-    const [sendUsage, mailboxUsed] = await Promise.all([
+    const [settings, caps] = await Promise.all([
+      getSiteSettings(),
+      resolveUserCapabilities(user),
+    ])
+    const sendLimit = caps.dailySendLimit
+    const mailboxLimit = caps.permanentMailboxLimit
+    const [sendUsage, mailboxUsed, upgradePaths] = await Promise.all([
       getSendUsage(user.id, sendLimit, usageDateFor(settings.timezone)),
       getPermanentMailboxCount(user.id),
+      listUpgradePaths(user.levelId),
     ])
     return {
       ...sendUsage,
       mailboxUsed,
       mailboxLimit,
+      level: caps.level
+        ? {
+            id: caps.level.id,
+            name: caps.level.name,
+            description: caps.level.description,
+          }
+        : null,
+      allowAttachments: caps.allowAttachments,
+      upgradePaths,
     }
   }),
 )

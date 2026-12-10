@@ -14,6 +14,7 @@ import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
 import { PageSection } from '#/components/admin/ui'
 import {
+  adminListLevelsFn,
   adminListUsersFn,
   adminRevokeUserSessionsFn,
   adminUpdateUserFn,
@@ -52,6 +53,7 @@ interface UserRow {
   banned: boolean | null
   mailboxLimit: number | null
   sendLimit: number | null
+  levelId: string | null
   createdAt: number
   mailboxCount: number
   passkeyCount: number
@@ -74,6 +76,17 @@ function AdminUsers() {
       ),
     staleTime: 5_000,
   })
+
+  const levels = useQuery({
+    queryKey: queryKeys.admin.levels,
+    queryFn: async () => unwrap(await adminListLevelsFn()),
+    staleTime: 30_000,
+  })
+  const levelOptions = (levels.data ?? []).map((item) => ({
+    id: item.id,
+    name: item.name,
+    isDefault: item.isDefault,
+  }))
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: queryKeys.admin.users.all })
@@ -128,7 +141,12 @@ function AdminUsers() {
 
         <div className="flex flex-col gap-3">
           {rows.map((row: UserRow) => (
-            <UserCard key={row.id} row={row} onSaved={() => void refresh()} />
+            <UserCard
+              key={row.id}
+              row={row}
+              levelOptions={levelOptions}
+              onSaved={() => void refresh()}
+            />
           ))}
         </div>
 
@@ -162,7 +180,15 @@ function AdminUsers() {
   )
 }
 
-function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
+function UserCard({
+  row,
+  levelOptions,
+  onSaved,
+}: {
+  row: UserRow
+  levelOptions: { id: string; name: string; isDefault: boolean }[]
+  onSaved: () => void
+}) {
   const [role, setRole] = useState(row.role === 'admin' ? 'admin' : 'user')
   const [banned, setBanned] = useState(Boolean(row.banned))
   const [mailboxLimit, setMailboxLimit] = useState(
@@ -171,6 +197,7 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
   const [sendLimit, setSendLimit] = useState(
     row.sendLimit === null ? '' : String(row.sendLimit),
   )
+  const [levelId, setLevelId] = useState<string>(row.levelId ?? '')
   const [saving, setSaving] = useState(false)
   const [revoking, setRevoking] = useState(false)
 
@@ -180,7 +207,17 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
     setBanned(Boolean(row.banned))
     setMailboxLimit(row.mailboxLimit === null ? '' : String(row.mailboxLimit))
     setSendLimit(row.sendLimit === null ? '' : String(row.sendLimit))
-  }, [row.id, row.role, row.banned, row.mailboxLimit, row.sendLimit])
+    setLevelId(row.levelId ?? '')
+  }, [
+    row.id,
+    row.role,
+    row.banned,
+    row.mailboxLimit,
+    row.sendLimit,
+    row.levelId,
+  ])
+
+  const defaultLevel = levelOptions.find((item) => item.isDefault)
 
   async function save() {
     setSaving(true)
@@ -191,6 +228,7 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
         banned,
         mailboxLimit: mailboxLimit === '' ? null : Number(mailboxLimit),
         sendLimit: sendLimit === '' ? null : Number(sendLimit),
+        levelId: levelId === '' ? null : levelId,
       },
     })
     setSaving(false)
@@ -233,6 +271,10 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
             </p>
             {role === 'admin' ? <Chip color="blue">管理员</Chip> : null}
             {banned ? <Chip color="rose">已封禁</Chip> : null}
+            <Chip color="purple">
+              {levelOptions.find((item) => item.id === row.levelId)?.name ??
+                (defaultLevel ? `${defaultLevel.name}（默认）` : '无等级')}
+            </Chip>
             <Chip color="gray">{row.mailboxCount} 个邮箱</Chip>
           </div>
           <p className="truncate text-caption-1-regular text-text-tertiary">
@@ -291,7 +333,7 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Select
           label="角色"
           selectedKey={role}
@@ -300,17 +342,33 @@ function UserCard({ row, onSaved }: { row: UserRow; onSaved: () => void }) {
           <SelectItem id="user">普通用户</SelectItem>
           <SelectItem id="admin">管理员</SelectItem>
         </Select>
+        <Select
+          label="用户等级"
+          selectedKey={levelId || 'none'}
+          onSelectionChange={(key) =>
+            setLevelId(key === 'none' ? '' : String(key))
+          }
+        >
+          <SelectItem id="none">
+            {defaultLevel ? `跟随默认（${defaultLevel.name}）` : '不分配'}
+          </SelectItem>
+          {levelOptions.map((item) => (
+            <SelectItem key={item.id} id={item.id}>
+              {item.name}
+            </SelectItem>
+          ))}
+        </Select>
         <Input
-          label="长期邮箱上限"
+          label="长期邮箱覆盖"
           type="number"
-          placeholder="跟随站点"
+          placeholder="跟随等级"
           value={mailboxLimit}
           onChange={setMailboxLimit}
         />
         <Input
-          label="每日发件上限"
+          label="每日发件覆盖"
           type="number"
-          placeholder="跟随站点"
+          placeholder="跟随等级"
           value={sendLimit}
           onChange={setSendLimit}
         />

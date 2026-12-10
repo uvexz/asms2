@@ -33,6 +33,7 @@ const settingsPatchSchema = z.object({
   newAccountSendCooldownHours: z.number().int().min(0).max(720).optional(),
   defaultMailboxLimit: z.number().int().min(0).max(100).optional(),
   defaultDailySendLimit: z.number().int().min(0).max(1000).optional(),
+  defaultTempCreatePerHour: z.number().int().min(0).max(1000).optional(),
   // 与文档保持一致:长期至少 3 位、临时至少 8 位;随机生成器也要求 max >= 8
   permanentPrefixMin: z.number().int().min(3).max(32).optional(),
   tempPrefixMin: z.number().int().min(8).max(32).optional(),

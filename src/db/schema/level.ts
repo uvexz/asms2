@@ -1,0 +1,56 @@
+import { sql } from 'drizzle-orm'
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+
+/**
+ * 用户等级：把配额与能力从「逐用户手配」升级为「按等级批量管理」。
+ *
+ * 能力解析优先级：用户个人覆盖值 > 等级值 > site_settings 兜底值。
+ * 白名单 JSON 存域名 id（domain.id）；null / 空数组表示不限制域名。
+ * 删除等级时 user.level_id 置空，用户回落到站点兜底，不会被连带删除。
+ */
+export const userLevel = sqliteTable(
+  'user_level',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    description: text('description'),
+
+    /** 长期邮箱数量上限 */
+    permanentMailboxLimit: integer('permanent_mailbox_limit')
+      .notNull()
+      .default(5),
+    /** 临时邮箱每小时创建数上限（沿用原有小时桶限流语义） */
+    tempCreatePerHour: integer('temp_create_per_hour').notNull().default(20),
+    /** 每日发件上限 */
+    dailySendLimit: integer('daily_send_limit').notNull().default(5),
+    /** 允许创建长期邮箱的域名 id 列表；null / 空 = 不限制 */
+    permanentDomainIdsJson: text('permanent_domain_ids_json'),
+    /** 允许创建临时邮箱的域名 id 列表；null / 空 = 不限制 */
+    tempDomainIdsJson: text('temp_domain_ids_json'),
+    /** 是否支持接收附件（收件时附件元数据是否落库） */
+    allowAttachments: integer('allow_attachments', { mode: 'boolean' })
+      .notNull()
+      .default(true),
+
+    /** 是否为注册默认等级；写入时由 server 层保证全表唯一 */
+    isDefault: integer('is_default', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    /** 升序排列，数值越大等级越高；用于升级路径提示 */
+    sortOrder: integer('sort_order').notNull().default(0),
+    /** 升级引导文案，额度用尽时展示给用户 */
+    upgradeHint: text('upgrade_hint'),
+
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .default(sql`(unixepoch())`)
+      .notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .default(sql`(unixepoch())`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('user_level_name_unique').on(table.name),
+    index('user_level_default_idx').on(table.isDefault),
+    index('user_level_sort_idx').on(table.sortOrder),
+  ],
+)

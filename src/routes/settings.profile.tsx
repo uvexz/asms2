@@ -106,7 +106,7 @@ function ProfilePage() {
         </div>
       </PageSection>
 
-      <PageSection title="配额">
+      <PageSection title="配额与等级">
         {quota.isError ? (
           <ErrorState
             compact
@@ -116,6 +116,21 @@ function ProfilePage() {
           />
         ) : (
           <div className="flex flex-col gap-1">
+            {quota.data?.level ? (
+              <div className="mb-2 rounded-xl border border-border-button-default bg-background-secondary-default px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-body-medium text-text-primary">
+                    {quota.data.level.name}
+                  </span>
+                  <Chip color="purple">当前等级</Chip>
+                </div>
+                {quota.data.level.description ? (
+                  <p className="mt-1 text-caption-1-regular text-text-tertiary">
+                    {quota.data.level.description}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <KeyValue
               label="长期邮箱"
               value={
@@ -133,11 +148,49 @@ function ProfilePage() {
               }
             />
             <KeyValue
+              label="接收附件"
+              value={
+                quota.data
+                  ? quota.data.allowAttachments
+                    ? '支持'
+                    : '不支持'
+                  : '—'
+              }
+            />
+            <KeyValue
               label="角色"
               value={session?.role === 'admin' ? '管理员' : '普通用户'}
             />
           </div>
         )}
+
+        {quota.data && quota.data.upgradePaths.length > 0 ? (
+          <div className="mt-4 flex flex-col gap-2 border-t border-separator-border pt-4">
+            <span className="text-caption-1-semibold text-text-secondary">
+              可升级等级
+            </span>
+            {quota.data.upgradePaths.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-xl border border-dashed border-border-button-default px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-body-medium text-text-primary">
+                    {item.name}
+                  </span>
+                  {item.upgradeHint ? (
+                    <Chip color="cyan">{item.upgradeHint}</Chip>
+                  ) : null}
+                </div>
+                {item.description ? (
+                  <p className="mt-1 text-caption-1-regular text-text-tertiary">
+                    {item.description}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
       </PageSection>
 
       <SecuritySection />

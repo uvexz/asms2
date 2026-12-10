@@ -8,7 +8,6 @@ import { AppError, isUniqueConstraintError } from '#/server/errors'
 export type MailboxQuotaKind = 'permanent' | 'temp'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
-export const TEMP_MAILBOXES_PER_HOUR = 20
 
 /** UTC 秒对齐的小时桶；同一自然小时内的所有请求共用一个窗口。 */
 export function quotaHourBucket(now = Date.now()): string {

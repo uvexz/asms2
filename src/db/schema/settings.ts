@@ -47,6 +47,10 @@ export const siteSettings = sqliteTable('site_settings', {
   defaultDailySendLimit: integer('default_daily_send_limit')
     .notNull()
     .default(5),
+  /** 临时邮箱每小时创建数的站点兜底（等级未配置时生效） */
+  defaultTempCreatePerHour: integer('default_temp_create_per_hour')
+    .notNull()
+    .default(20),
   /** 新注册账号在这么多小时内不能发信（管理员除外）；0 表示不限制 */
   newAccountSendCooldownHours: integer('new_account_send_cooldown_hours')
     .notNull()

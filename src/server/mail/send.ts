@@ -20,6 +20,7 @@ import {
   user as userTable,
 } from '#/db/schema'
 import { AppError } from '#/server/errors'
+import { resolveUserCapabilities } from '#/server/levels'
 import { ProviderError } from '#/server/providers'
 import type { OutboundMessage } from '#/server/providers'
 import type { SessionUser } from '#/server/auth/guards'
@@ -592,7 +593,8 @@ export async function sendMail(
     outbound,
   })
 
-  const limit = user.sendLimit ?? settings.defaultDailySendLimit
+  const caps = await resolveUserCapabilities(user)
+  const limit = caps.dailySendLimit
   const usageDate = usageDateFor(settings.timezone)
 
   for (let pass = 0; pass < 2; pass += 1) {

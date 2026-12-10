@@ -25,6 +25,7 @@ import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAuthRouteImport } from './routes/admin.auth'
 import { Route as AdminDomainsRouteImport } from './routes/admin.domains'
+import { Route as AdminLevelsRouteImport } from './routes/admin.levels'
 import { Route as AdminLogsRouteImport } from './routes/admin.logs'
 import { Route as AdminMailboxesRouteImport } from './routes/admin.mailboxes'
 import { Route as AdminProvidersRouteImport } from './routes/admin.providers'
@@ -127,6 +128,11 @@ const AdminAuthRoute = AdminAuthRouteImport.update({
 const AdminDomainsRoute = AdminDomainsRouteImport.update({
   id: '/domains',
   path: '/domains',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLevelsRoute = AdminLevelsRouteImport.update({
+  id: '/levels',
+  path: '/levels',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminLogsRoute = AdminLogsRouteImport.update({
@@ -263,6 +269,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/admin/auth': typeof AdminAuthRoute
   '/admin/domains': typeof AdminDomainsRoute
+  '/admin/levels': typeof AdminLevelsRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/mailboxes': typeof AdminMailboxesRoute
   '/admin/providers': typeof AdminProvidersRoute
@@ -301,6 +308,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/admin/auth': typeof AdminAuthRoute
   '/admin/domains': typeof AdminDomainsRoute
+  '/admin/levels': typeof AdminLevelsRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/mailboxes': typeof AdminMailboxesRoute
   '/admin/providers': typeof AdminProvidersRoute
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/admin/auth': typeof AdminAuthRoute
   '/admin/domains': typeof AdminDomainsRoute
+  '/admin/levels': typeof AdminLevelsRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/mailboxes': typeof AdminMailboxesRoute
   '/admin/providers': typeof AdminProvidersRoute
@@ -386,6 +395,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/admin/auth'
     | '/admin/domains'
+    | '/admin/levels'
     | '/admin/logs'
     | '/admin/mailboxes'
     | '/admin/providers'
@@ -424,6 +434,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/admin/auth'
     | '/admin/domains'
+    | '/admin/levels'
     | '/admin/logs'
     | '/admin/mailboxes'
     | '/admin/providers'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/admin/auth'
     | '/admin/domains'
+    | '/admin/levels'
     | '/admin/logs'
     | '/admin/mailboxes'
     | '/admin/providers'
@@ -628,6 +640,13 @@ declare module '@tanstack/react-router' {
       path: '/domains'
       fullPath: '/admin/domains'
       preLoaderRoute: typeof AdminDomainsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/levels': {
+      id: '/admin/levels'
+      path: '/levels'
+      fullPath: '/admin/levels'
+      preLoaderRoute: typeof AdminLevelsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/logs': {
@@ -797,6 +816,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminAuthRoute: typeof AdminAuthRoute
   AdminDomainsRoute: typeof AdminDomainsRoute
+  AdminLevelsRoute: typeof AdminLevelsRoute
   AdminLogsRoute: typeof AdminLogsRoute
   AdminMailboxesRoute: typeof AdminMailboxesRoute
   AdminProvidersRoute: typeof AdminProvidersRoute
@@ -810,6 +830,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuthRoute: AdminAuthRoute,
   AdminDomainsRoute: AdminDomainsRoute,
+  AdminLevelsRoute: AdminLevelsRoute,
   AdminLogsRoute: AdminLogsRoute,
   AdminMailboxesRoute: AdminMailboxesRoute,
   AdminProvidersRoute: AdminProvidersRoute,

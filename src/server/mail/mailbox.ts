@@ -13,8 +13,10 @@ import {
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
-import { domain, mailbox, message } from '#/db/schema'
+import { domain, mailbox, message, user as userTable } from '#/db/schema'
 import { AppError, logError } from '#/server/errors'
+import { resolveUserCapabilities } from '#/server/levels'
+import type { UserCapabilities } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
 import { MAILBOX_LIST_LIMIT } from '#/lib/limits'
 import { randomNameLocalPart } from '#/lib/name-prefix'
@@ -26,7 +28,6 @@ import {
   releaseMailboxQuota,
   reserveMailboxQuotaOrThrow,
   softDeleteMailbox,
-  TEMP_MAILBOXES_PER_HOUR,
 } from './mailbox-quota'
 import { deliverWelcomeMessage, isFirstPermanentMailbox } from './welcome'
 
@@ -205,7 +206,11 @@ export async function getMailboxOrThrow(
   return row
 }
 
-async function resolveDomain(kind: MailboxKind, domainId: string | undefined) {
+async function resolveDomain(
+  kind: MailboxKind,
+  domainId: string | undefined,
+  allowedDomainIds: string[] | null,
+) {
   const conditions = [
     eq(domain.status, 'verified'),
     eq(domain.receivingEnabled, true),
@@ -214,6 +219,8 @@ async function resolveDomain(kind: MailboxKind, domainId: string | undefined) {
       : eq(domain.allowPermanentCreate, true),
   ]
   if (domainId) conditions.push(eq(domain.id, domainId))
+  // 等级白名单：非 null 时只允许列表内域名；指定 domainId 不在名单内则查不到
+  if (allowedDomainIds) conditions.push(inArray(domain.id, allowedDomainIds))
 
   const rows = await db
     .select()
@@ -243,31 +250,59 @@ export interface CreateMailboxInput {
   localPart: string
   domainId?: string
   displayName?: string
+  /** @deprecated 个人配额改由等级解析层统一处理；保留字段兼容旧调用方 */
   mailboxLimit?: number | null
   /** 管理员放行保留前缀（如 admin@），普通用户始终禁止 */
   allowReserved?: boolean
+}
+
+/**
+ * 读取用户等级与个人覆盖值，交给能力层统一解析。
+ * 所有建邮箱入口（面板 / API / Telegram）都会走这里，避免绕过等级限制。
+ */
+async function capabilitiesForUser(userId: string): Promise<UserCapabilities> {
+  const row = (
+    await db
+      .select({
+        levelId: userTable.levelId,
+        mailboxLimit: userTable.mailboxLimit,
+        sendLimit: userTable.sendLimit,
+      })
+      .from(userTable)
+      .where(eq(userTable.id, userId))
+      .limit(1)
+  ).at(0)
+  if (!row) throw new AppError('unauthorized', '账号不存在', 401)
+  return resolveUserCapabilities(row)
 }
 
 export async function createMailbox(
   userId: string,
   input: CreateMailboxInput,
 ): Promise<MailboxView> {
-  const settings = await getSiteSettings()
+  const [settings, caps] = await Promise.all([
+    getSiteSettings(),
+    capabilitiesForUser(userId),
+  ])
   const localPart = validateLocalPart(input.localPart, input.kind, settings, {
     allowReserved: input.allowReserved,
   })
+  const allowedDomainIds =
+    input.kind === 'temp' ? caps.tempDomainIds : caps.permanentDomainIds
   // 关闭域名选择时强制使用站点默认域,API 也不能绕过
   const targetDomain = await resolveDomain(
     input.kind,
     settings.allowUserDomainChoice ? input.domainId : undefined,
+    allowedDomainIds,
   )
 
   const now = Date.now()
   const mailboxId = idPart()
+  // 长期邮箱数取等级解析后的上限；临时邮箱取等级每小时创建数
   const limit =
     input.kind === 'permanent'
-      ? (input.mailboxLimit ?? settings.defaultMailboxLimit)
-      : TEMP_MAILBOXES_PER_HOUR
+      ? caps.permanentMailboxLimit
+      : caps.tempCreatePerHour
   // 冷却期检查：地址被删除/失效后一段时间内不允许被任何人重新注册
   const cooldownMs =
     (input.kind === 'temp'
@@ -363,20 +398,19 @@ function normalizeHostname(input: string): string {
 }
 
 /** 按主机名找「可用于创建临时邮箱」的域名,与 resolveDomain 的准入条件一致。 */
-async function resolveTempDomainByHostname(hostname: string) {
+async function resolveTempDomainByHostname(
+  hostname: string,
+  allowedDomainIds: string[] | null,
+) {
+  const conditions = [
+    eq(domain.hostname, hostname),
+    eq(domain.status, 'verified'),
+    eq(domain.receivingEnabled, true),
+    eq(domain.allowTempCreate, true),
+  ]
+  if (allowedDomainIds) conditions.push(inArray(domain.id, allowedDomainIds))
   return (
-    await db
-      .select()
-      .from(domain)
-      .where(
-        and(
-          eq(domain.hostname, hostname),
-          eq(domain.status, 'verified'),
-          eq(domain.receivingEnabled, true),
-          eq(domain.allowTempCreate, true),
-        ),
-      )
-      .limit(1)
+    await db.select().from(domain).where(and(...conditions)).limit(1)
   ).at(0)
 }
 
@@ -397,7 +431,11 @@ export async function createTempAlias(
   userId: string,
   input: CreateTempAliasInput = {},
 ): Promise<MailboxView> {
-  const settings = await getSiteSettings()
+  const [settings, caps] = await Promise.all([
+    getSiteSettings(),
+    capabilitiesForUser(userId),
+  ])
+  const tempDomainIds = caps.tempDomainIds
   // randomNameLocalPart 至少需要 8 位;存量站点若被改成更小值,明确报配置错误。
   if (settings.prefixMax < 8) {
     throw new AppError('internal', '站点前缀配置异常,请联系管理员', 500)
@@ -409,7 +447,7 @@ export async function createTempAlias(
   }
   let targetDomainId: string
   if (requested) {
-    const found = await resolveTempDomainByHostname(requested)
+    const found = await resolveTempDomainByHostname(requested, tempDomainIds)
     if (!found) {
       throw new AppError(
         'validation_failed',
@@ -419,7 +457,7 @@ export async function createTempAlias(
     }
     if (!settings.allowUserDomainChoice) {
       // 站点关闭域名选择时只接受默认临时域,和面板/Telegram 的规则保持一致。
-      const fallback = await resolveDomain('temp', undefined)
+      const fallback = await resolveDomain('temp', undefined, tempDomainIds)
       if (fallback.hostname !== found.hostname) {
         throw new AppError(
           'validation_failed',
@@ -430,7 +468,7 @@ export async function createTempAlias(
     }
     targetDomainId = found.id
   } else {
-    targetDomainId = (await resolveDomain('temp', undefined)).id
+    targetDomainId = (await resolveDomain('temp', undefined, tempDomainIds)).id
   }
 
   const displayName = input.description?.trim().slice(0, 60) || undefined
@@ -474,7 +512,26 @@ export async function removeMailbox(userId: string, mailboxId: string) {
   return { id: row.id }
 }
 
-export async function listSelectableDomains(kind: MailboxKind) {
+export async function listSelectableDomains(
+  kind: MailboxKind,
+  userId?: string,
+) {
+  // 传入 userId 时按等级域名白名单收窄；不传则保持旧行为（兼容内部调用）
+  const allowedDomainIds = userId
+    ? (kind === 'temp'
+        ? (await capabilitiesForUser(userId)).tempDomainIds
+        : (await capabilitiesForUser(userId)).permanentDomainIds)
+    : null
+  const conditions = [
+    eq(domain.status, 'verified'),
+    eq(domain.receivingEnabled, true),
+    kind === 'temp'
+      ? eq(domain.allowTempCreate, true)
+      : eq(domain.allowPermanentCreate, true),
+  ]
+  if (allowedDomainIds) {
+    conditions.push(inArray(domain.id, allowedDomainIds))
+  }
   const rows = await db
     .select({
       id: domain.id,
@@ -483,15 +540,7 @@ export async function listSelectableDomains(kind: MailboxKind) {
       isDefaultTemp: domain.isDefaultTemp,
     })
     .from(domain)
-    .where(
-      and(
-        eq(domain.status, 'verified'),
-        eq(domain.receivingEnabled, true),
-        kind === 'temp'
-          ? eq(domain.allowTempCreate, true)
-          : eq(domain.allowPermanentCreate, true),
-      ),
-    )
+    .where(and(...conditions))
     .orderBy(
       desc(kind === 'temp' ? domain.isDefaultTemp : domain.isDefaultPermanent),
       desc(domain.createdAt),

@@ -9,6 +9,7 @@ import {
   passkey,
   session,
   user,
+  userLevel,
 } from '#/db/schema'
 import { requireAdmin } from '#/server/auth/guards'
 import { accountKind, accountLabel } from '#/server/auth/provider-labels'
@@ -45,6 +46,7 @@ export const adminListUsersFn = createServerFn({ method: 'POST' })
           banned: user.banned,
           mailboxLimit: user.mailboxLimit,
           sendLimit: user.sendLimit,
+          levelId: user.levelId,
           createdAt: user.createdAt,
         })
         .from(user)
@@ -158,6 +160,8 @@ export const adminUpdateUserFn = createServerFn({ method: 'POST' })
         banned: z.boolean().optional(),
         mailboxLimit: z.number().int().min(0).max(100).nullable().optional(),
         sendLimit: z.number().int().min(0).max(1000).nullable().optional(),
+        // null 表示不分配等级（回落站点兜底）；非空时必须指向存在的等级
+        levelId: z.string().nullable().optional(),
       })
       .parse(data),
   )
@@ -197,6 +201,17 @@ export const adminUpdateUserFn = createServerFn({ method: 'POST' })
             '至少保留一个未封禁的管理员,不能封禁或降级最后一个管理员',
             409,
           )
+        }
+      }
+
+      if (data.levelId) {
+        const level = await db
+          .select({ id: userLevel.id })
+          .from(userLevel)
+          .where(eq(userLevel.id, data.levelId))
+          .limit(1)
+        if (level.length === 0) {
+          throw new AppError('not_found', '等级不存在', 404)
         }
       }
 
