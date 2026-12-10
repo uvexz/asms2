@@ -10,6 +10,7 @@ import {
   getSessionFromCtx,
 } from 'better-auth/api'
 import { admin } from 'better-auth/plugins'
+import { defaultAc } from 'better-auth/plugins/admin/access'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
@@ -35,6 +36,34 @@ import { powCaptcha } from './pow'
 export type AuthInstance = ReturnType<typeof betterAuth>
 
 type ProviderRow = typeof schema.authProvider.$inferSelect
+
+/**
+ * admin 插件的角色权限面清零：`/api/auth/admin/*` 全部端点对任何角色都返回 403。
+ *
+ * 插件默认的 `adminAc` 权限集是 `create / list / set-role / ban / impersonate /
+ * delete / set-password / set-email / set-phone / get / update`，逐条都会绕过项目自建
+ * 的管理守卫（`src/server/fns/admin/*`）：
+ *
+ *   - `impersonate` 生成目标用户的真实 session，而 `guards.ts` 只读 `session.user`，
+ *     管理员可借此读完任意用户的全部邮件正文；
+ *   - `set-role` / `ban` 没有「不能降级/封禁自己」「至少保留一个未封禁管理员」保护，
+ *     可把管理面永久锁死；
+ *   - `set-password` / `set-email` / `delete` 不写 `audit_log`，`delete` 还依赖
+ *     `ON DELETE CASCADE`（AGENTS.md 第 5 节明令不依赖）。
+ *
+ * 全仓库只有 `guards.ts` 调用过 `auth.api.*`（且只是 `getSession`），没有任何代码
+ * 使用 `authClient.admin.*` 或 admin 插件端点，因此保留任何权限都只是纯攻击面。
+ *
+ * 插件本身必须保留，它的两个 databaseHook 是承重的：建用户默认 `role='user'`、
+ * 封禁账号禁止新建会话。
+ */
+const NO_ADMIN_API_ROLE = defaultAc.newRole({ user: [], session: [] })
+
+/** 导出仅供 `tests/unit/admin-plugin-permissions.test.ts` 断言权限面确实为零 */
+export const NO_ADMIN_API_ROLES = {
+  admin: NO_ADMIN_API_ROLE,
+  user: NO_ADMIN_API_ROLE,
+}
 
 async function loadAuthProviders(): Promise<ProviderRow[]> {
   return db.select().from(schema.authProvider)
@@ -218,7 +247,7 @@ async function buildAuth(): Promise<AuthInstance> {
   const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'
   const isDev = process.env.NODE_ENV === 'development'
   const plugins: unknown[] = [
-    admin(),
+    admin({ roles: NO_ADMIN_API_ROLES }),
     // 注册 / 密码登录 / 找回密码 / 重发验证邮件前校验工作量证明，开关在站点配置
     powCaptcha(),
     apiKey({

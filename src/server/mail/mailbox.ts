@@ -92,6 +92,26 @@ function toView(row: {
 }
 
 /**
+ * 邮箱可见性：未软删，且不是「未保留且已过期的临时邮箱」。
+ *
+ * 侧栏列表、邮件列表、邮件详情、写操作（已读 / 星标 / 移动 / 会话）必须共用这一条，
+ * 否则会出现「列表里看不到的邮箱，它的邮件却还能被标记已读、在会话里读到」。
+ * 调用方需要按 message 过滤而没有 join mailbox 时，用 message.ts 的
+ * `visibleMailboxCondition()`（把这条包成 exists 子查询）。
+ */
+export function visibleMailboxFilter() {
+  return and(
+    ne(mailbox.status, 'deleted'),
+    or(
+      ne(mailbox.kind, 'temp'),
+      isNotNull(mailbox.retainedAt),
+      isNull(mailbox.expiresAt),
+      gt(mailbox.expiresAt, new Date()),
+    ),
+  )!
+}
+
+/**
  * 侧栏邮箱列表：上限见 MAILBOX_LIST_LIMIT，未读数用一条 GROUP BY 聚合。
  *
  * 「未保留且已过期的临时邮箱不显示」必须下推到 SQL：过滤若发生在 LIMIT 之后，
@@ -119,19 +139,7 @@ export async function listMailboxes(
     })
     .from(mailbox)
     .leftJoin(domain, eq(domain.id, mailbox.domainId))
-    .where(
-      and(
-        eq(mailbox.userId, userId),
-        ne(mailbox.status, 'deleted'),
-        // 与 message.ts 的列表口径一致：未保留且已过期的临时邮箱不出现
-        or(
-          ne(mailbox.kind, 'temp'),
-          isNotNull(mailbox.retainedAt),
-          isNull(mailbox.expiresAt),
-          gt(mailbox.expiresAt, new Date()),
-        ),
-      ),
-    )
+    .where(and(eq(mailbox.userId, userId), visibleMailboxFilter()))
     .orderBy(desc(mailbox.createdAt), desc(mailbox.id))
     .limit(MAILBOX_LIST_LIMIT)
     .offset(offset)

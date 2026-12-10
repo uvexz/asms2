@@ -109,12 +109,13 @@ src/routes / src/components  →  server/fns  →  server/{mail,webhooks,jobs,te
 bun run dev                  # 开发
 bun run build                # 构建（同时生成路由树）
 bunx tsc --noEmit            # 类型检查，提交前必须过
+bun run lint                 # ESLint，提交前必须过（CI 同样会跑）
 bun run db:generate          # 生成迁移
 bun run db:migrate           # 应用迁移
 ```
 
 - **包管理器只用 bun**：安装/增删依赖一律 `bun install` / `bun add` / `bun remove`，执行一次性工具用 `bunx`；**禁止使用 npm / pnpm / yarn**（混装会在 `node_modules` 里留下多份 Vite，导致 `vite:import-analysis` 报 `reading 'addId'`）。锁文件只保留 `bun.lock`，不要生成或提交 `package-lock.json` / `pnpm-lock.yaml` / `yarn.lock`。
-- 提交前：`bunx tsc --noEmit` + `bun run build` 均通过；涉及权限/配额/收发的改动，手动跑一次对应链路。
+- 提交前：`bunx tsc --noEmit` + `bun run lint` + `bun run build` 均通过；涉及权限/配额/收发的改动，手动跑一次对应链路。
 - `routeTree.gen.ts` 是生成物，不要手改；新增页面只加文件。
 - 生产环境禁止执行 `scripts/seed-demo.ts`（会写入假服务商与演示域名）。
 - 不要提交 `.env.local`、`data/*.db`、`.output/`。

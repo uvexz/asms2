@@ -6,6 +6,7 @@ import { storageConfig } from '#/db/schema'
 import { requireAdmin } from '#/server/auth/guards'
 import { encryptSecret, last4 } from '#/server/crypto/secret-box'
 import { AppError, attempt } from '#/server/errors'
+import { normalizeApiBaseUrl } from '#/server/mail/provider-url'
 import {
   getStorageRow,
   invalidateStorageCache,
@@ -37,21 +38,7 @@ export const adminGetStorageFn = createServerFn({ method: 'GET' }).handler(
     }),
 )
 
-const endpointSchema = z
-  .string()
-  .trim()
-  .max(300)
-  .refine((v) => {
-    try {
-      const u = new URL(v)
-      return (
-        u.protocol === 'https:' ||
-        (process.env.NODE_ENV !== 'production' && u.protocol === 'http:')
-      )
-    } catch {
-      return false
-    }
-  }, 'Endpoint 必须是 https 地址')
+const endpointSchema = z.string().trim().min(1).max(300)
 
 const saveSchema = z.object({
   enabled: z.boolean(),
@@ -80,12 +67,21 @@ export const adminSaveStorageFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) =>
     attempt(async () => {
       const actor = await requireAdmin()
+      // Endpoint 会被 probeStorage 真实 PUT / GET / DELETE，也能被附件下载用来发请求，
+      // 与服务商 apiBaseUrl、OIDC issuer 同属「管理员可填、但会被服务端请求的地址」，
+      // 因此复用同一套 SSRF 校验（https + 拒绝本机/内网），避免两处策略不一致。
+      // 放在 requireAdmin 之后：未登录的调用方先吃 401，不该拿到字段级报错。
+      const endpoint = normalizeApiBaseUrl(data.endpoint)
+      if (!endpoint) {
+        throw new AppError('validation_failed', '请填写 Endpoint')
+      }
+
       const current = await getStorageRow(true)
       const prefix = data.keyPrefix.replace(/^\/+/, '')
       const keyPrefix = prefix && !prefix.endsWith('/') ? `${prefix}/` : prefix
       const secret = data.secretAccessKey?.trim() || ''
       // 改了 Endpoint 必须重填 Secret，防止把旧密钥发到新地址
-      if (!secret && current?.endpoint && current.endpoint !== data.endpoint) {
+      if (!secret && current?.endpoint && current.endpoint !== endpoint) {
         throw new AppError(
           'validation_failed',
           '修改 Endpoint 时请重新填写 Secret Access Key',
@@ -98,7 +94,7 @@ export const adminSaveStorageFn = createServerFn({ method: 'POST' })
       const values = {
         id: 'default',
         enabled: data.enabled,
-        endpoint: data.endpoint.replace(/\/+$/, ''),
+        endpoint,
         region: data.region,
         bucket: data.bucket,
         accessKeyId: data.accessKeyId,
@@ -149,6 +145,8 @@ export const adminTestStorageFn = createServerFn({ method: 'POST' }).handler(
       const settings = row ? toS3Settings(row) : null
       if (!row || !settings)
         throw new AppError('validation_failed', '请先保存完整的存储配置')
+      // 存量行可能是在加校验之前写进去的，这里再拦一次，别让旧配置继续当内网探测枪
+      normalizeApiBaseUrl(row.endpoint)
       try {
         return await probeStorage(settings, row.keyPrefix)
       } catch (error) {

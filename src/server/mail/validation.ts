@@ -36,17 +36,6 @@ export async function parseJsonBody<T>(
   schema: z.ZodType<T>,
   maxChars = DEFAULT_MAX_JSON_CHARS,
 ): Promise<T> {
-  const contentLength = request.headers.get('content-length')
-  if (contentLength !== null) {
-    const bytes = Number(contentLength)
-    if (!Number.isSafeInteger(bytes) || bytes < 0) {
-      throw new AppError('validation_failed', 'Content-Length 不合法')
-    }
-    if (bytes > maxChars) {
-      throw new AppError('validation_failed', '请求内容过大')
-    }
-  }
-
   let body: string
   try {
     body = await readLimitedText(request, maxChars)
@@ -68,6 +57,20 @@ export async function readLimitedText(
   request: Request,
   maxChars: number,
 ): Promise<string> {
+  // 先看 Content-Length：诚实上报的超大请求直接拒，不用先把流读进内存。
+  // 字节数总是 ≥ UTF-16 字符数，所以这个判断偏保守，不会误拒合法请求；
+  // 谎报或用 chunked 绕过时仍由下面的流式上限兜住。
+  const contentLength = request.headers.get('content-length')
+  if (contentLength !== null) {
+    const bytes = Number(contentLength)
+    if (!Number.isSafeInteger(bytes) || bytes < 0) {
+      throw new AppError('validation_failed', 'Content-Length 不合法')
+    }
+    if (bytes > maxChars) {
+      throw new AppError('validation_failed', '请求内容过大')
+    }
+  }
+
   // Request.body is nullable for a request without a payload; empty input is invalid JSON.
   if (request.body === null) return ''
 

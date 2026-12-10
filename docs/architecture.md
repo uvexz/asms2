@@ -12,14 +12,13 @@ asms2 是**邮件应用层**，不是邮件传输代理（MTA）。这句话决�
 
 ### 1.1 非目标
 
-| 不做                                | 原因                                             |
-| ----------------------------------- | ------------------------------------------------ |
-| SMTP / IMAP / POP3                  | 不自建 MTA；对外暴露邮件协议是另一个量级的工程   |
-| 富文本编辑器 / 日历 / 通讯录 / 网盘 | 超出"简单邮箱服务"                               |
-| 邮箱共享与团队委派                  | v1 一人一邮箱，权限模型保持简单                  |
-| 全文检索                            | 当前用主题/发件人 `LIKE`；Turso FTS 可用性未验证 |
-| 多站点 / 多租户                     | 单实例单站点，站点配置单行                       |
-| 自建反垃圾引擎                      | 依赖服务商抑制列表与退信机制                     |
+| 不做                                | 原因                                           |
+| ----------------------------------- | ---------------------------------------------- |
+| SMTP / IMAP / POP3                  | 不自建 MTA；对外暴露邮件协议是另一个量级的工程 |
+| 富文本编辑器 / 日历 / 通讯录 / 网盘 | 超出"简单邮箱服务"                             |
+| 邮箱共享与团队委派                  | v1 一人一邮箱，权限模型保持简单                |
+| 多站点 / 多租户                     | 单实例单站点，站点配置单行                     |
+| 自建反垃圾引擎                      | 依赖服务商抑制列表与退信机制                   |
 
 ## 2. 模块划分
 
@@ -64,7 +63,7 @@ routes / components → server/fns → server/{mail,webhooks,jobs,telegram} → 
 | `capabilities`                               | `{ send, receive, domainApi, webhook }`，管理面板据此灰化功能 | ✅       |
 | `send(msg, cfg)`                             | 发件，返回 `{ providerMessageId }`                            | 发件必需 |
 | `getInbound(id, cfg)`                        | 拉取收件正文与头（Webhook 已带正文时不会被调用）              | 收件必需 |
-| `getAttachment?`                             | 附件下载（当前未接 UI）                                       | 可选     |
+| `getAttachment?`                             | 附件下载（面板已接 UI：`/api/attachments/:id`）               | 可选     |
 | `createDomain? / getDomain? / verifyDomain?` | 域名托管                                                      | 可选     |
 | `verifyWebhook(raw, headers, cfg)`           | 验签并把事件归一为 `inbound / status / ignored`               | 收件必需 |
 
@@ -157,11 +156,11 @@ erDiagram
 
 **服务商与域名（3 张）**
 
-| 表                 | 关键字段                                                                                                                                                                  | 说明                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `provider_config`  | id, kind, label, apiKeyEnc, apiKeyLast4, apiBaseUrl, externalAccountId, isDefaultForSend, status                                                                          | 同类型可多份，密钥 AES-256-GCM 加密；AhaSend 需 account_id |
-| `domain`           | id, hostname(UK), providerConfigId, providerDomainId, **allowPermanentCreate**, **allowTempCreate**, status, receivingEnabled, sendingEnabled, isDefault*, dnsRecordsJson | 一域一商；两个 `allow*Create` 只管新建；`purpose` 已废弃   |
-| `webhook_endpoint` | id(URL 中的 publicId), providerConfigId, label, signingSecretEnc, enabled, eventCount                                                                                     | 一商可多端点                                               |
+| 表                 | 关键字段                                                                                                                                                                  | 说明                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `provider_config`  | id, kind, label, apiKeyEnc, apiKeyLast4, apiBaseUrl, externalAccountId, isDefaultForSend, status                                                                          | 同类型可多份，密钥 AES-256-GCM 加密；AhaSend 需 account_id；`isDefaultForSend` 决定系统邮件走哪个服务商 |
+| `domain`           | id, hostname(UK), providerConfigId, providerDomainId, **allowPermanentCreate**, **allowTempCreate**, status, receivingEnabled, sendingEnabled, isDefault*, dnsRecordsJson | 一域一商；两个 `allow*Create` 只管新建；`purpose` 已废弃                                                |
+| `webhook_endpoint` | id(URL 中的 publicId), providerConfigId, label, signingSecretEnc, enabled, eventCount                                                                                     | 一商可多端点                                                                                            |
 
 **运营（4 张）**
 
@@ -174,7 +173,7 @@ erDiagram
 
 ### 3.3 关键索引与约束
 
-- `mailbox(address)` UNIQUE；`(domain_id, local_part)` UNIQUE；`(user_id, kind, status)`；`(kind, status, expires_at)` 供清理扫描。
+- `mailbox(address)` UNIQUE；`(domain_id, local_part)` 普通索引（0016 起不再是 UNIQUE：软删墓碑会占住唯一索引）；`(user_id, kind, status)`；`(kind, status, expires_at)` 供清理扫描。
 - `message(mailbox_id, folder, received_at)`、`(user_id, folder, received_at)`：单邮箱 / 全部邮箱列表。
 - `message(provider_config_id, provider_message_id)` UNIQUE：收发幂等。
 - `message(thread_key)`、`(internet_message_id)`：为后续线程聚合预留。
@@ -218,7 +217,7 @@ erDiagram
 ### 4.3 三道闸
 
 1. **路由**：`/mail`、`/settings`（`/settings/*` 由父路由统一守卫）、`/admin` 在 `beforeLoad` 校验 session；`/admin` 再校验 `role`，非管理员抛 404（不暴露存在性）。`/apis` 只保留 307 重定向到 `/settings/api`。
-2. **server function**：每个函数首行 `requireUser()` / `requireAdmin()`；写操作只走 POST。
+2. **server function**：每个函数首行 `requireUser()` / `requireVerifiedUser()` / `requireAdmin()`；写操作只走 POST。`requireAdmin` 与 `requireVerifiedUser` 同一口径：站点开启邮箱验证后，未验证的管理员同样 403。
 3. **查询层**：所有查询显式带 `userId`；跨资源操作先 `getMailboxOrThrow(userId, id)`。
 
 ### 4.4 隐私与审计
@@ -278,7 +277,7 @@ erDiagram
 
 - 读取时惰性判定 + 每分钟 cron 落库，双保险；已保留的 `expiresAt` 为 NULL，不会被清理。
 - 到期后不复活，迟到邮件进墓碑。
-- 创建限流：20/小时/用户（服务端硬编码，见 `createMailbox`）。
+- 创建限流：20/小时/用户（服务端硬编码，见 `mailbox-quota.ts` 的 `TEMP_MAILBOXES_PER_HOUR`）。
 
 ### 5.4 配额
 
@@ -292,7 +291,7 @@ erDiagram
 - 路由：`/mail?mailbox=&folder=&q=`，`folder` 限定 `inbox|sent|spam|trash|archive`。
 - 默认全部邮箱聚合；指定 `mailbox` 时走 `(mailbox_id, folder, received_at)` 索引。
 - 游标为 `receivedAt_id`，一次取 31 条判断 `hasMore`；未读数用一条 `GROUP BY` 聚合。
-- 搜索仅主题 + 发件人 `LIKE`，范围限定当前用户。
+- 搜索：主题 + 发件人 `LIKE`（短词也能搜），≥3 字符时并入 FTS5 trigram（`ftsMatchIds`），范围限定当前用户。
 
 ### 5.6 域名接入
 
@@ -383,12 +382,14 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 ## 7. 安全要点
 
-- **XSS**：三道都得在——入库前 `sanitize-html` 白名单净化、渲染放进 sandbox iframe、再叠一层 CSP。少一道就等着账号被端。
+- **XSS**：三道都得在——入库前 `sanitize-html` 白名单净化、渲染放进 sandbox iframe、再叠一层 CSP。少一道就等着账号被端。净化除了标签/属性白名单，还要给 `style` 加属性白名单（`position` / `z-index` / `transform` / 背景图一律丢），否则能在 iframe 里做全屏遮罩做视觉钓鱼。
+- **原文不落库**：`message_body` 只存净化后的 HTML；`unrouted_message` / `webhook_event` 的 `payload_json` 是只写不读的排查快照，落库前走 `diagnostic-payload.ts` 脱敏（正文只留长度、附件只留元数据）。
+- **管理面**：Better Auth 的 `admin()` 插件权限面清零 —— `/api/auth/admin/*` 全部端点对任何角色 403，管理操作只走 `src/server/fns/admin/*`（带 `requireAdmin` + 审计 + 「不能降级/封禁自己」「至少保留一个未封禁管理员」）。`getFreshSession()` 额外拒绝 `impersonatedBy` 非空的会话。
 - **密钥**：AES-256-GCM，IV 和 tag 跟密文一起存。`SECRET_ENCRYPTION_KEY` 丢了，库里所有服务商 Key、OAuth Secret 都得重录，没有后门。
 - **CSRF**：Better Auth 自带；自己写的写接口要额外校验来源。
 - **枚举**：建邮箱必须登录，也不对外提供"这个地址存不存在"的查询。
-- **滥用**：日发件限额、临时邮箱创建限流、可全站停发，投诉率超阈值就停用域名。
-- **SSRF**：净化阶段不抓任何远程资源；邮件里的图片是浏览器直连，服务端不代取。
+- **滥用**：日发件限额、临时邮箱创建限流、可全站停发，投诉率超阈值就停用域名。Webhook 入口在验签前就要读 body，因此先按 IP 限流（进程内固定窗口，默认 600/分钟，`WEBHOOK_RATE_LIMIT` 可调）再读流。
+- **SSRF**：净化阶段不抓任何远程资源；邮件里的图片是浏览器直连，服务端不代取。管理员可填且会被服务端请求的地址（服务商 `apiBaseUrl`、OIDC `issuer`、对象存储 `endpoint`）统一走 `normalizeApiBaseUrl`：强制 https、拒绝本机与内网。
 - **审计**：管理写操作、密钥变更全部落 `audit_log`；管理员不能读邮件正文。
 
 ## 8. 技术选型与关键决策

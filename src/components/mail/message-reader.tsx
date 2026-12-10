@@ -41,6 +41,7 @@ import {
 } from '#/lib/api'
 import { splitMailboxAddress } from '#/lib/email-address'
 import { queryKeys } from '#/lib/query-keys'
+import { cx } from '#/utils/cx'
 import { blockMessageSenderFn, updateMessageFn } from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { ErrorState } from '#/components/application/errors/error-state'
@@ -416,10 +417,15 @@ export function MessageReader({
                         search: (prev) => ({ ...prev }),
                       })
                     }
-                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-caption-1-regular hover:bg-background-tertiary-default disabled:bg-background-tertiary-default"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-start text-caption-1-regular hover:bg-background-tertiary-default disabled:bg-background-tertiary-default"
                   >
                     <span
-                      className={`shrink-0 ${item.isRead ? 'text-text-secondary' : 'text-text-primary'}`}
+                      className={cx(
+                        'shrink-0',
+                        item.isRead
+                          ? 'text-text-secondary'
+                          : 'text-text-primary',
+                      )}
                     >
                       {item.direction === 'outbound'
                         ? '我'
@@ -458,7 +464,10 @@ export function MessageReader({
                       href={`/api/attachments/${encodeURIComponent(file.id)}`}
                       rel="noreferrer"
                       title="下载附件"
-                      className={`${cls} hover:bg-background-tertiary-default`}
+                      className={cx(
+                        cls,
+                        'hover:bg-background-tertiary-default',
+                      )}
                     >
                       {inner}
                     </a>
@@ -501,6 +510,8 @@ export function MessageReader({
                   sandbox="allow-popups allow-popups-to-escape-sandbox"
                   referrerPolicy="no-referrer"
                   srcDoc={srcDoc}
+                  // 故意用 bg-white 而不是语义 token：srcDoc 里的邮件画布固定是 #fff，
+                  // 换成会随暗色模式翻转的 token 会在加载瞬间露出与正文不一致的底色。
                   className="h-[60vh] w-full bg-white"
                 />
               </div>

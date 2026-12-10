@@ -37,6 +37,10 @@ async function resolveSystemSender() {
       ),
     )
     .orderBy(
+      // 「默认发件服务商」优先。管理面板的开关此前是死配置（业务侧从不读），
+      // 这里补上：系统邮件（验证信等）按它选服务商；它名下没有「已验证 + 开启发信」
+      // 的域名时会被上面的 WHERE 过滤掉，自然落到后面的域名排序。
+      desc(providerConfig.isDefaultForSend),
       desc(domain.isDefaultPermanent),
       desc(domain.isDefaultTemp),
       asc(domain.createdAt),

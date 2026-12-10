@@ -204,11 +204,12 @@ function RailContent({
             onClick={() =>
               select({ mailboxId: undefined, messageId: undefined })
             }
-            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-body-regular outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring ${
+            className={cx(
+              'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-body-regular outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring',
               !search.mailboxId
                 ? 'bg-background-tertiary-default font-medium text-text-primary'
-                : 'text-text-secondary hover:bg-background-secondary-hover'
-            }`}
+                : 'text-text-secondary hover:bg-background-secondary-hover',
+            )}
           >
             <RiMailLine className="size-4 shrink-0" aria-hidden />
             <span className="flex-1 truncate">全部邮箱</span>

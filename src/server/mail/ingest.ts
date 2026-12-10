@@ -33,6 +33,7 @@ import {
 import { getReservedWords } from './address'
 import { decideInboundForUser, isSenderBlocked } from './blocklist'
 import { makeSnippet, sanitizeEmailHtml, sanitizedHtmlToText } from './content'
+import { inboundDiagnostic } from './diagnostic-payload'
 import { storeInlineAttachments } from './attachment-store'
 import { ftsInsert } from './fts'
 import { threadKeyFor } from './thread'
@@ -89,7 +90,7 @@ async function recordUnrouted(params: {
   to: string[]
   subject?: string | null
   reason: UnroutedReason
-  payload: unknown
+  payload: InboundEventData
   retentionDays?: number
 }) {
   const existing = await db
@@ -113,7 +114,11 @@ async function recordUnrouted(params: {
       toJson: JSON.stringify(params.to),
       subject: params.subject ?? null,
       reason: params.reason,
-      payloadJson: JSON.stringify(params.payload).slice(0, 20_000),
+      // 诊断快照必须脱敏：原始 HTML / 正文 / 附件 base64 不落库
+      payloadJson: JSON.stringify(inboundDiagnostic(params.payload)).slice(
+        0,
+        20_000,
+      ),
       createdAt: new Date(),
       expiresAt: new Date(
         Date.now() + (params.retentionDays ?? 7) * 24 * 3600 * 1000,

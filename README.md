@@ -53,7 +53,7 @@ bun run dev                  # http://localhost:3000
 
 只想看界面的话，`bunx tsx scripts/seed-demo.ts` 会塞一套假服务商和演示域名。生产别跑。
 
-提交前过两道：`bunx tsc --noEmit` 和 `bun run build`。
+提交前过三道：`bunx tsc --noEmit`、`bun run lint`、`bun run build`（CI 还会跑 `bun run check` 与 `bun run test`）。
 
 ## 上线
 
@@ -88,7 +88,8 @@ TanStack Start（Vite + Nitro，`node-server`）· TanStack Router / Query · Re
 有些是故意没做的，不是排期问题：
 
 - 没有 SMTP / IMAP。发往不存在或已失效地址的邮件，只能落 `unrouted_message` 或者丢掉，接口照样返回 200。
-- 附件只存元数据（文件名、大小），下载还没做。也没有会话线程，搜索只做主题和发件人的 `LIKE`。
+- 附件默认只存元数据（文件名、大小）；管理员配好 S3 兼容存储后可在面板里下载，下载时才转存对象存储。
+- 会话线程与全文检索已实现：搜索 ≥3 字符时并入 FTS5 trigram，短词仍走主题/发件人 `LIKE`。
 - 管理员不能读取邮件正文；不提供代发，也不做邮箱共享。
 - 实时性靠轮询：邮件列表 20 秒、邮箱列表 60 秒，标签页切走就停。没上 SSE / WebSocket。界面只有中文。
 - 改邮箱地址的验证流程还没写（找回密码已经有了）。

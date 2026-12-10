@@ -20,10 +20,22 @@ export const adminListProvidersFn = createServerFn({ method: 'GET' }).handler(
         .select()
         .from(providerConfig)
         .orderBy(desc(providerConfig.createdAt))
+      // 显式白名单，而不是 `{ ...row, apiKeyEnc: undefined }` —— 后者是 fail-open：
+      // 将来给 provider_config 加任何带密钥的列都会自动出现在响应里。
+      // 密钥只回末四位，密文与历史能力快照一律不出服务端。
       return rows.map((row) => ({
-        ...row,
-        apiKeyEnc: undefined,
-        capabilitiesJson: undefined,
+        id: row.id,
+        kind: row.kind,
+        label: row.label,
+        apiKeyLast4: row.apiKeyLast4,
+        apiBaseUrl: row.apiBaseUrl,
+        externalAccountId: row.externalAccountId,
+        isDefaultForSend: row.isDefaultForSend,
+        status: row.status,
+        lastCheckedAt: row.lastCheckedAt,
+        lastError: row.lastError,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
         // 能力以适配器为准，capabilitiesJson 仅作为历史快照保留
         capabilities: getProvider(row.kind).capabilities,
       }))

@@ -16,6 +16,7 @@ import { decryptSecret } from '#/server/crypto/secret-box'
 import { AppError, logError } from '#/server/errors'
 import { ingestInbound } from '#/server/mail/ingest'
 import type { BackgroundRunner } from '#/server/mail/ingest'
+import { webhookEventDiagnostic } from '#/server/mail/diagnostic-payload'
 import { getProvider } from '#/server/providers'
 import type {
   MessageStatus,
@@ -68,7 +69,12 @@ async function claimEvent(params: {
   config: ConfigRow
 }): Promise<string | null> {
   const { event, endpoint, config } = params
-  const payloadJson = JSON.stringify(event).slice(0, 50_000)
+  // 诊断快照必须脱敏：ignored 事件带的是服务商原始载荷，inbound 事件可能带
+  // 未净化 HTML 与附件 base64，都不该原样落库（见 diagnostic-payload.ts）
+  const payloadJson = JSON.stringify(webhookEventDiagnostic(event)).slice(
+    0,
+    50_000,
+  )
 
   const inserted = await db
     .insert(webhookEvent)

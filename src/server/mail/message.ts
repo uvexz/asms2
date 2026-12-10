@@ -1,17 +1,4 @@
-import {
-  and,
-  desc,
-  asc,
-  eq,
-  inArray,
-  gt,
-  isNotNull,
-  isNull,
-  lt,
-  ne,
-  or,
-  sql,
-} from 'drizzle-orm'
+import { and, desc, asc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { attachment, mailbox, message, messageBody } from '#/db/schema'
@@ -20,7 +7,7 @@ import { AppError } from '#/server/errors'
 import { containsInsensitive } from '#/server/sql'
 import { ftsMatchIds } from '#/server/mail/fts'
 
-import { getMailboxOrThrow } from './mailbox'
+import { getMailboxOrThrow, visibleMailboxFilter } from './mailbox'
 
 export type MessageFolder = 'inbox' | 'sent' | 'trash' | 'spam' | 'archive'
 
@@ -57,12 +44,18 @@ export interface MessageListItem {
   threadUnread: boolean
 }
 
-/** 邮箱软删后其邮件立即从列表/详情/操作中隐藏，保留期后再由 sweep 硬删 */
+/**
+ * 邮箱软删后其邮件立即从列表/详情/操作中隐藏，保留期后再由 sweep 硬删。
+ *
+ * 与 listMailboxes / listMessages / getMessage 共用 mailbox.ts 的
+ * `visibleMailboxFilter()`：未保留且已过期的临时邮箱，它的邮件同样不能被标记已读、
+ * 移动文件夹或在会话里读到。这里包成 exists 子查询，给没有 join mailbox 的写操作用。
+ */
 function visibleMailboxCondition() {
   return sql`exists (
     select 1 from ${mailbox}
     where ${mailbox.id} = ${message.mailboxId}
-      and ${mailbox.status} <> 'deleted'
+      and ${visibleMailboxFilter()}
   )`
 }
 
@@ -88,15 +81,9 @@ export async function listMessages(
   const conditions = [
     eq(message.userId, userId),
     eq(message.folder, filters.folder),
-    ne(mailbox.status, 'deleted'),
     // 与侧栏的 isVisible 对齐：未保留且已过期的临时邮箱不再出现在列表里，
     // 否则会出现「点开一封来自侧栏不存在邮箱的邮件」
-    or(
-      ne(mailbox.kind, 'temp'),
-      isNotNull(mailbox.retainedAt),
-      isNull(mailbox.expiresAt),
-      gt(mailbox.expiresAt, new Date()),
-    )!,
+    visibleMailboxFilter(),
   ]
 
   if (filters.mailboxId) {
@@ -263,13 +250,7 @@ export async function getMessage(
           eq(message.id, messageId),
           eq(message.userId, userId),
           eq(mailbox.userId, userId),
-          ne(mailbox.status, 'deleted'),
-          or(
-            ne(mailbox.kind, 'temp'),
-            isNotNull(mailbox.retainedAt),
-            isNull(mailbox.expiresAt),
-            gt(mailbox.expiresAt, new Date()),
-          ),
+          visibleMailboxFilter(),
         ),
       )
       .limit(1)

@@ -22,13 +22,25 @@ export interface SessionUser {
   sendLimit?: number | null
 }
 
-/** 从数据库读取当前最新会话（Better Auth 全局已禁用 cookieCache） */
+/**
+ * 从数据库读取当前最新会话（Better Auth 全局已禁用 cookieCache）。
+ *
+ * impersonate 会话一律当作未登录：admin 插件的 `/admin/impersonate-user` 能给目标
+ * 用户造一个真实 session，而本站的守卫只读 `session.user`，放行等于让管理员以任意
+ * 用户身份读写其全部邮件。权限面已在 `auth/index.ts` 清零，这里兜住存量会话与
+ * 直接改库两种情况。
+ */
 export async function getFreshSession() {
   const auth = await getAuth()
-  return auth.api.getSession({
+  const session = await auth.api.getSession({
     headers: getRequestHeaders(),
     query: { disableCookieCache: true },
   })
+  const impersonatedBy = (
+    session?.session as { impersonatedBy?: string | null } | undefined
+  )?.impersonatedBy
+  if (impersonatedBy) return null
+  return session
 }
 
 export async function requireUser(): Promise<SessionUser> {
@@ -56,16 +68,14 @@ export async function requireVerifiedUser(): Promise<SessionUser> {
 }
 
 export async function requireAdmin(): Promise<SessionUser> {
-  const session = await getFreshSession().catch(() => null)
-  if (!session?.user) {
-    throw new AppError('unauthorized', '请先登录', 401)
-  }
-  const user = session.user as unknown as SessionUser
-  if (user.banned) {
-    throw new AppError('forbidden', '账号已被停用', 403)
-  }
+  const user = await requireUser()
   if (user.role !== 'admin') {
     throw new AppError('forbidden', '需要管理员权限', 403)
+  }
+  // 与 requireVerifiedUser 同一口径：站点开启邮箱验证后，未验证的管理员同样拦下。
+  // /admin 路由的 beforeLoad 只挡前端渲染，真正的拦截必须在服务端。
+  if (!(await isEmailVerificationSatisfied(user.emailVerified))) {
+    throw new AppError('forbidden', '请先完成邮箱验证', 403)
   }
   return user
 }

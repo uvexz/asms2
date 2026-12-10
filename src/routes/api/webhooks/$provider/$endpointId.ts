@@ -1,10 +1,38 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { getIP } from 'better-auth/api'
 
+import { ipAddressOptions } from '#/server/auth/client-ip'
 import { AppError, logError } from '#/server/errors'
 import { ProviderError } from '#/server/providers'
 import { readLimitedText } from '#/server/mail/validation'
+import { checkRateLimit } from '#/server/security/rate-limit'
 import { processWebhook } from '#/server/webhooks/process'
 import type { BackgroundRunner } from '#/server/mail/ingest'
+
+/**
+ * 单 IP 每分钟允许的 Webhook 请求数。
+ *
+ * 验签前就要把 body 读进内存（服务商把签名放在 body / header 上），所以这是
+ * 「未认证也能消耗内存」的入口，必须在读流之前限流。默认值给得宽：服务商可能
+ * 从少数几个 IP 突发推送，限太紧会丢邮件；真被刷时它仍然把单实例的内存压力
+ * 压在 600 × 5MB 以内。流量更大的部署用 WEBHOOK_RATE_LIMIT 调高。
+ */
+const RATE_LIMIT = Math.max(1, Number(process.env.WEBHOOK_RATE_LIMIT) || 600)
+const RATE_WINDOW_MS = 60_000
+/** 保留 5MB：AhaSend / Groundmail 的路由事件直接带附件 base64，1MB 会误杀带附件的来信 */
+const MAX_BODY_CHARS = 5_000_000
+
+/** 与 Better Auth 限流、审计日志同一套 IP 口径（见 auth/client-ip.ts） */
+function clientIp(request: Request): string {
+  try {
+    return (
+      getIP(request.headers, { advanced: { ipAddress: ipAddressOptions() } }) ??
+      'unknown'
+    )
+  } catch {
+    return 'unknown'
+  }
+}
 
 export const Route = createFileRoute('/api/webhooks/$provider/$endpointId')({
   server: {
@@ -17,8 +45,25 @@ export const Route = createFileRoute('/api/webhooks/$provider/$endpointId')({
           headers[key.toLowerCase()] = value
         })
 
+        // 顺序要紧：限流 → Content-Length → 读流 → 验签。反过来就等于把
+        // 「未认证的内存放大」原样留给攻击者。
+        const limit = checkRateLimit(
+          `webhook:${clientIp(request)}`,
+          RATE_LIMIT,
+          RATE_WINDOW_MS,
+        )
+        if (!limit.allowed) {
+          return Response.json(
+            { ok: false, error: 'too many requests' },
+            {
+              status: 429,
+              headers: { 'retry-after': String(limit.retryAfterSeconds) },
+            },
+          )
+        }
+
         try {
-          const rawBody = await readLimitedText(request, 5_000_000)
+          const rawBody = await readLimitedText(request, MAX_BODY_CHARS)
           const result = await processWebhook({
             providerKind: params.provider,
             endpointId: params.endpointId,
