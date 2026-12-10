@@ -65,6 +65,14 @@ function LevelPage() {
               }
             />
             <KeyValue
+              label="临时邮箱（每小时）"
+              value={
+                quota.data
+                  ? `${quota.data.tempUsed} / ${quota.data.tempCreatePerHour}`
+                  : '—'
+              }
+            />
+            <KeyValue
               label="今日发件"
               value={
                 quota.data
@@ -118,6 +126,27 @@ function LevelPage() {
                     {item.description}
                   </p>
                 ) : null}
+                <div className="mt-2 flex flex-col gap-1 border-t border-separator-border pt-2">
+                  <span className="text-caption-1-semibold text-text-tertiary">
+                    升级后可得
+                  </span>
+                  {item.benefits.length > 0 ? (
+                    <ul className="flex list-disc flex-col gap-0.5 ps-4 text-caption-1-regular text-text-secondary marker:text-text-placeholder">
+                      {item.benefits.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  ) : item.caveats.length === 0 ? (
+                    <p className="text-caption-1-regular text-text-tertiary">
+                      与当前等级能力相同
+                    </p>
+                  ) : null}
+                  {item.caveats.length > 0 ? (
+                    <p className="text-caption-1-regular text-text-tertiary">
+                      {`注意：${item.caveats.join('；')}`}
+                    </p>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>

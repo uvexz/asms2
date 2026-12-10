@@ -29,6 +29,7 @@ import {
   listSelectableDomains,
   removeMailbox,
 } from '#/server/mail/mailbox'
+import { getTempCreateCountThisHour } from '#/server/mail/mailbox-quota'
 import {
   getMessage,
   listMessages,
@@ -164,18 +165,22 @@ export const getQuotaFn = createServerFn({ method: 'GET' }).handler(async () =>
     ])
     const sendLimit = caps.dailySendLimit
     const mailboxLimit = caps.permanentMailboxLimit
-    const [sendUsage, mailboxUsed, upgradePaths, autoUpgrade] =
+    const [sendUsage, mailboxUsed, tempUsed, upgradePaths, autoUpgrade] =
       await Promise.all([
         getSendUsage(user.id, sendLimit, usageDateFor(settings.timezone)),
         getPermanentMailboxCount(user.id),
-        // 传解析后的等级 id：未分配等级的用户实际跟随默认等级，不能把默认等级列为升级项
-        listUpgradePaths(caps.level?.id),
+        // 临时邮箱按自然小时限流，展示当前小时已创建数才能说明「还能建几个」
+        getTempCreateCountThisHour(user.id),
+        // 传解析后的能力：升级项要展示「升级后可得什么」，基线必须是用户实际生效的额度
+        listUpgradePaths(caps),
         getAutoUpgradeStatus(user.id),
       ])
     return {
       ...sendUsage,
       mailboxUsed,
       mailboxLimit,
+      tempCreatePerHour: caps.tempCreatePerHour,
+      tempUsed,
       level: caps.level
         ? {
             id: caps.level.id,

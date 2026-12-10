@@ -70,6 +70,30 @@ export function releaseMailboxQuota(mailboxId: string) {
   return db.delete(mailboxQuota).where(eq(mailboxQuota.mailboxId, mailboxId))
 }
 
+/**
+ * 当前小时桶内已创建的临时邮箱数。
+ *
+ * 与 reserveMailboxQuota 同一口径：只数本小时桶的行，删除临时邮箱不会归还，
+ * 因此展示值与实际限流判断一致。旧小时桶的行在 sweep 之前可能还在表里，必须按桶过滤。
+ */
+export async function getTempCreateCountThisHour(
+  userId: string,
+): Promise<number> {
+  const row = (
+    await db
+      .select({ count: sql<number>`count(*)` })
+      .from(mailboxQuota)
+      .where(
+        and(
+          eq(mailboxQuota.userId, userId),
+          eq(mailboxQuota.kind, 'temp'),
+          eq(mailboxQuota.hourBucket, quotaHourBucket()),
+        ),
+      )
+  ).at(0)
+  return Number(row?.count ?? 0)
+}
+
 /** 软删与额度归还同批执行；已删除的邮箱不得再次归还额度。 */
 export async function softDeleteMailbox(params: {
   id: string

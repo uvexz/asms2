@@ -101,20 +101,57 @@ describe('等级能力解析', () => {
   })
 
   it('升级路径返回排序更高的等级', async () => {
-    await makeLevel('vip', { sort_order: 10, upgrade_hint: '联系管理员' })
+    await makeLevel('vip', {
+      sort_order: 10,
+      upgrade_hint: '联系管理员',
+      temp_create_per_hour: 60,
+    })
     await getLevelsCache(true)
-    const paths = await listUpgradePaths('default')
+    const paths = await listUpgradePaths(await resolveUserCapabilities({}))
     expect(paths.map((item) => item.id)).toContain('vip')
-    expect(paths.find((item) => item.id === 'vip')?.upgradeHint).toBe(
-      '联系管理员',
+    const vip = paths.find((item) => item.id === 'vip')
+    expect(vip?.upgradeHint).toBe('联系管理员')
+    // 升级项要告诉用户升级后能得到什么：按当前生效能力算差值
+    expect(vip?.benefits).toContain('临时邮箱 20 → 60 个/小时')
+    expect(vip?.caveats).toEqual([])
+  })
+
+  it('升级路径合并个人覆盖值作基线，并标出降级项', async () => {
+    await makeLevel('vip', {
+      sort_order: 10,
+      permanent_mailbox_limit: 50,
+      daily_send_limit: 200,
+      allow_attachments: 1,
+      permanent_domain_ids_json: JSON.stringify(['d_only']),
+    })
+    await getLevelsCache(true)
+    const caps = await resolveUserCapabilities({
+      mailboxLimit: 80,
+      sendLimit: 300,
+    })
+    const vip = (await listUpgradePaths(caps)).find((item) => item.id === 'vip')
+    // 个人覆盖值高于目标等级时不能算作提升
+    expect(vip?.benefits).not.toContain('长期邮箱 5 → 50 个')
+    expect(vip?.caveats).toContain('长期邮箱 80 → 50 个')
+    expect(vip?.caveats).toContain('每日发件 300 → 200 封/天')
+    // 当前不限域名、目标限制白名单时属于限制
+    expect(vip?.caveats).toContain('长期域名限制为 1 个')
+    // 附件从「不支持」变「支持」算提升
+    await client.execute(
+      "UPDATE user_level SET allow_attachments = 0 WHERE id = 'default'",
     )
+    await getLevelsCache(true)
+    const restricted = await listUpgradePaths(await resolveUserCapabilities({}))
+    expect(
+      restricted.find((item) => item.id === 'vip')?.benefits,
+    ).toContain('新增附件接收')
   })
 
   it('未分配等级时升级路径不含默认等级本身', async () => {
     await makeLevel('vip', { sort_order: 10 })
     await getLevelsCache(true)
-    // levelId 为空（跟随默认等级）时，默认等级不是可升级项
-    const paths = await listUpgradePaths(null)
+    // 能力层已把空等级回落成默认等级，默认等级不是可升级项
+    const paths = await listUpgradePaths(await resolveUserCapabilities({}))
     expect(paths.map((item) => item.id)).not.toContain('default')
     expect(paths.map((item) => item.id)).toContain('vip')
   })
@@ -122,7 +159,9 @@ describe('等级能力解析', () => {
   it('等级 id 失效时升级路径按默认等级计算', async () => {
     await makeLevel('vip', { sort_order: 10 })
     await getLevelsCache(true)
-    const paths = await listUpgradePaths('ghost')
+    const paths = await listUpgradePaths(
+      await resolveUserCapabilities({ levelId: 'ghost' }),
+    )
     expect(paths.map((item) => item.id)).not.toContain('default')
   })
 

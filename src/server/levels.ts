@@ -166,28 +166,140 @@ export interface UpgradePath {
   name: string
   description: string | null
   upgradeHint: string | null
+  /** 升级到该等级相比当前可获得的提升，已格式化成可直接展示的文案 */
+  benefits: string[]
+  /** 该等级反而比当前更差的能力，升级前需要用户知情 */
+  caveats: string[]
+}
+
+interface LevelChanges {
+  benefits: string[]
+  caveats: string[]
+}
+
+/** 数值型能力：变多算提升，变少算需要注意的降级 */
+function pushNumericChange(
+  out: LevelChanges,
+  label: string,
+  from: number,
+  to: number,
+  unit: string,
+): void {
+  if (to === from) return
+  const line = `${label} ${from} → ${to} ${unit}`
+  if (to > from) out.benefits.push(line)
+  else out.caveats.push(line)
+}
+
+/** 域名白名单：null = 不限；只有「放开限制 / 新增可用域名」才算提升 */
+function pushDomainChange(
+  out: LevelChanges,
+  label: string,
+  from: string[] | null,
+  to: string[] | null,
+): void {
+  if (from === null && to === null) return
+  if (to === null) {
+    out.benefits.push(`${label}不再受限`)
+    return
+  }
+  if (from === null) {
+    out.caveats.push(`${label}限制为 ${to.length} 个`)
+    return
+  }
+  const fromSet = new Set(from)
+  const toSet = new Set(to)
+  const added = to.filter((id) => !fromSet.has(id)).length
+  const removed = from.filter((id) => !toSet.has(id)).length
+  if (added > 0) out.benefits.push(`${label}新增 ${added} 个可用域名`)
+  if (removed > 0) out.caveats.push(`${label}减少 ${removed} 个可用域名`)
+}
+
+/**
+ * 目标等级相对「当前已生效能力」的差异。
+ *
+ * 基线用解析后的能力而不是当前等级的原始配置：个人覆盖值（邮箱数 / 发件数）
+ * 会改变用户实际拿到的额度，按等级原始值比较会给出错误预期。
+ */
+function describeLevelChanges(
+  from: UserCapabilities,
+  to: UserLevel,
+): LevelChanges {
+  const out: LevelChanges = { benefits: [], caveats: [] }
+
+  pushNumericChange(
+    out,
+    '长期邮箱',
+    from.permanentMailboxLimit,
+    to.permanentMailboxLimit,
+    '个',
+  )
+  pushNumericChange(
+    out,
+    '临时邮箱',
+    from.tempCreatePerHour,
+    to.tempCreatePerHour,
+    '个/小时',
+  )
+  pushNumericChange(
+    out,
+    '每日发件',
+    from.dailySendLimit,
+    to.dailySendLimit,
+    '封/天',
+  )
+
+  if (!from.allowAttachments && to.allowAttachments) {
+    out.benefits.push('新增附件接收')
+  }
+  if (from.allowAttachments && !to.allowAttachments) {
+    out.caveats.push('不再接收附件')
+  }
+
+  const permanent = parseDomainWhitelist(to.permanentDomainIdsJson)
+  const temp = parseDomainWhitelist(to.tempDomainIdsJson)
+  // 白名单损坏按「不可用任何域名」处理，与执行侧口径一致
+  pushDomainChange(
+    out,
+    '长期域名',
+    from.permanentDomainIds,
+    permanent.ok ? permanent.ids : [],
+  )
+  pushDomainChange(
+    out,
+    '临时域名',
+    from.tempDomainIds,
+    temp.ok ? temp.ids : [],
+  )
+
+  return out
 }
 
 /**
  * 高于当前等级（sortOrder 更大）的等级列表，供个人设置页展示升级路径。
  *
- * 当前等级按能力解析同一口径确定：传入 id 找不到（未分配 / 等级已删）时回落默认等级，
- * 否则「跟随默认等级」的用户会把默认等级本身当成可升级项展示出来。
+ * 当前等级按能力解析同一口径确定：未分配 / 等级已删除时能力层已回落到默认等级，
+ * 所以这里直接用 `current.level`，否则「跟随默认等级」的用户会把默认等级本身当成可升级项。
  */
 export async function listUpgradePaths(
-  currentLevelId?: string | null,
+  current: UserCapabilities,
 ): Promise<UpgradePath[]> {
   const cache = await getLevelsCache()
-  const current = findLevel(cache, currentLevelId)
-  const currentOrder = current?.sortOrder ?? -1
+  const currentLevel = current.level
+  const currentOrder = currentLevel?.sortOrder ?? -1
   return cache.levels
-    .filter((item) => item.sortOrder > currentOrder && item.id !== current?.id)
-    .map((item) => ({
-      id: item.id,
-      name: item.name,
-      description: item.description,
-      upgradeHint: item.upgradeHint,
-    }))
+    .filter((item) => item.sortOrder > currentOrder && item.id !== currentLevel?.id)
+    .map((item) => {
+      const changes = describeLevelChanges(current, item)
+      return {
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        upgradeHint: item.upgradeHint,
+        benefits: changes.benefits,
+        caveats: changes.caveats,
+      }
+    })
 }
 
 /** 管理端按 id 取等级，找不到抛 404 */
