@@ -21,6 +21,7 @@ import {
   emailDomainWhitelistMessage,
   isEmailDomainAllowed,
 } from '#/lib/email-domain'
+import { emailIdentityConflictMessage } from '#/lib/email-identity'
 import { decryptSecret } from '#/server/crypto/secret-box'
 import { logError } from '#/server/errors'
 import { getDefaultLevelId } from '#/server/levels'
@@ -31,6 +32,7 @@ import {
 } from '#/server/settings'
 
 import { ipAddressOptions } from './client-ip'
+import { findUserByEmailIdentity } from './email-identity'
 import { sendPasswordResetEmail, sendVerificationEmail } from './mailer'
 import { powCaptcha } from './pow'
 
@@ -404,6 +406,19 @@ async function buildAuth(): Promise<AuthInstance> {
               throw new APIError('FORBIDDEN', {
                 message: '当前站点已关闭注册，请联系管理员',
               })
+            }
+            // 别名地址去重：邮箱里的「.」与「+」后缀不改变收件人，
+            // user.name+tag@x.com 与 username@x.com 视为同一个邮箱。
+            // Better Auth 只对地址字符串做唯一约束，这一层必须自己拦，
+            // 否则同一主体可以无限注册账号。挂在 user.create 而不是
+            // /sign-up/email 上，是为了让第三方登录首次建号也走同一口径。
+            if (newUser.email) {
+              const owner = await findUserByEmailIdentity(newUser.email)
+              if (owner) {
+                throw new APIError('UNPROCESSABLE_ENTITY', {
+                  message: emailIdentityConflictMessage(),
+                })
+              }
             }
             // 注入注册默认等级；读取失败不阻断注册，用户回落站点兜底。
             const defaultLevelId = await getDefaultLevelId().catch(() => null)
