@@ -12,13 +12,19 @@ import {
   ModalHeader,
 } from '#/components/base/modal/modal'
 import { Select, SelectItem } from '#/components/base/select/select'
-import { Textarea } from '#/components/base/textarea/textarea'
 import { toast } from '#/components/base/toast/toast'
 import { formatBytes, quotaQuery } from '#/lib/api'
+import {
+  MAX_HTML_CHARS,
+  MAX_MARKDOWN_CHARS,
+  renderComposeBody,
+} from '#/lib/markdown'
 import { queryKeys } from '#/lib/query-keys'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { getSendStatusFn, sendMailFn } from '#/server/fns/mail'
 
+import { ComposeBodyField } from './compose/compose-body-field'
+import type { ComposeBodyMode } from './compose/compose-body-field'
 import { requestMailRefresh } from './refresh-bus'
 
 const MAX_ATTACHMENTS = 3
@@ -31,7 +37,9 @@ interface ComposeDraft {
   cc?: string
   bcc?: string
   subject?: string
+  /** Markdown 源码（纯文本模式下就是原文） */
   text?: string
+  mode?: ComposeBodyMode
 }
 
 interface PendingAttachment {
@@ -96,6 +104,8 @@ export function ComposeModal({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [subject, setSubject] = useState('')
   const [text, setText] = useState('')
+  // 默认 Markdown：写的是源码，发送时渲染成 HTML；切纯文本就是改造前的行为
+  const [bodyMode, setBodyMode] = useState<ComposeBodyMode>('markdown')
   const [sending, setSending] = useState(false)
   // 每次打开写信是一个新请求；网络中断/结果未知时保留此键重试。
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID())
@@ -133,6 +143,7 @@ export function ComposeModal({
     setShowCc(Boolean(defaultCc))
     setSubject(defaultSubject ?? '')
     setText(defaultText ?? '')
+    setBodyMode('markdown')
     setBcc('')
     setShowBcc(false)
     setAttachments([])
@@ -155,6 +166,9 @@ export function ComposeModal({
             setShowBcc(Boolean(draft.bcc))
             setSubject(draft.subject ?? '')
             setText(draft.text ?? '')
+            if (draft.mode === 'plain' || draft.mode === 'markdown') {
+              setBodyMode(draft.mode)
+            }
             if (
               draft.fromId &&
               sendableRef.current.some((item) => item.id === draft.fromId)
@@ -186,7 +200,15 @@ export function ComposeModal({
       try {
         localStorage.setItem(
           draftStorageKey,
-          JSON.stringify({ fromId, to, cc, bcc, subject, text }),
+          JSON.stringify({
+            fromId,
+            to,
+            cc,
+            bcc,
+            subject,
+            text,
+            mode: bodyMode,
+          }),
         )
       } catch {
         // 配额满或隐私模式：忽略
@@ -203,6 +225,7 @@ export function ComposeModal({
     bcc,
     subject,
     text,
+    bodyMode,
   ])
 
   async function submit() {
@@ -217,6 +240,22 @@ export function ComposeModal({
     }
     if (!text.trim()) {
       toast.error('邮件内容不能为空')
+      return
+    }
+
+    // Markdown 正文一次解析，同时拿到纯文本与富文本；纯文本模式沿用原行为
+    const rendered = bodyMode === 'markdown' ? renderComposeBody(text) : null
+    const bodyText = rendered ? rendered.text : text
+    const bodyHtml = rendered?.html || undefined
+    if (!bodyText.trim() && !bodyHtml) {
+      toast.error('邮件内容不能为空')
+      return
+    }
+    if (
+      bodyText.length > MAX_MARKDOWN_CHARS ||
+      (bodyHtml?.length ?? 0) > MAX_HTML_CHARS
+    ) {
+      toast.error('正文过长，请精简后再发送')
       return
     }
 
@@ -243,7 +282,8 @@ export function ComposeModal({
             content: item.content,
           })),
           subject: subject.trim() || undefined,
-          text,
+          text: bodyText,
+          html: bodyHtml,
           idempotencyKey: draftKey,
           inReplyTo: defaultInReplyTo,
         },
@@ -524,12 +564,11 @@ export function ComposeModal({
               onChange={setSubject}
             />
 
-            <Textarea
-              label="正文"
-              placeholder="请输入邮件正文内容"
+            <ComposeBodyField
+              mode={bodyMode}
+              onModeChange={setBodyMode}
               value={text}
               onChange={setText}
-              rows={8}
             />
             {uncertain ? (
               <div className="rounded-lg border border-border-button-default bg-background-tertiary-default p-3">

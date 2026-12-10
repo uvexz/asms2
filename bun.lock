@@ -11,6 +11,7 @@
         "@libsql/client": "^0.18.0",
         "@remixicon/react": "^4.9.0",
         "@tailwindcss/vite": "^4.3.5",
+        "@tanstack/markdown": "^1.2.1",
         "@tanstack/react-devtools": "0.10.14",
         "@tanstack/react-query": "5.108.0",
         "@tanstack/react-query-devtools": "5.108.0",
@@ -530,6 +531,8 @@
     "@tanstack/eslint-config": ["@tanstack/eslint-config@0.5.0", "https://registry.npmmirror.com/@tanstack/eslint-config/-/eslint-config-0.5.0.tgz", { "dependencies": { "@eslint/js": "^10.0.1", "@stylistic/eslint-plugin": "^5.10.0", "eslint-plugin-import-x": "^4.17.1", "eslint-plugin-n": "^17.24.0", "globals": "^17.13.0", "typescript-eslint": "^8.72.0", "vue-eslint-parser": "^10.4.1" }, "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0" } }, "sha512-ViENA1MY9G9PN+xCRPI4aVUgHWZqQdlhiAWi/Gxw9PP4rvsmlyPYx8wLm6Xw7Mb8coRUvNZt3NxKiyQCeulY7w=="],
 
     "@tanstack/history": ["@tanstack/history@1.162.5", "https://registry.npmmirror.com/@tanstack/history/-/history-1.162.5.tgz", {}, "sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA=="],
+
+    "@tanstack/markdown": ["@tanstack/markdown@1.2.1", "", { "peerDependencies": { "octane": ">=0.1.12", "react": ">=18" }, "optionalPeers": ["octane", "react"] }, "sha512-D/W8VHZe39mTGh74E5ZdmUPz9f/Gqso7ogKab3TRt3Mcto/IUGP94FTeI53hcNz1djwmo/s4hwU1og0rCPinOQ=="],
 
     "@tanstack/match-sorter-utils": ["@tanstack/match-sorter-utils@9.2.6", "https://registry.npmmirror.com/@tanstack/match-sorter-utils/-/match-sorter-utils-9.2.6.tgz", { "dependencies": { "remove-accents": "0.5.0" } }, "sha512-DIpUSOhPfQ7u/qfUi/Wgm0wBO56MyBYXGvnlI0NcauDRPqdBUlAZZjW2Dxm92m+k1UWVhKw8YJ4f47+75Aujyw=="],
 

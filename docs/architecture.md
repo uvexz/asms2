@@ -12,13 +12,13 @@ asms2 是**邮件应用层**，不是邮件传输代理（MTA）。这句话决�
 
 ### 1.1 非目标
 
-| 不做                                | 原因                                           |
-| ----------------------------------- | ---------------------------------------------- |
-| SMTP / IMAP / POP3                  | 不自建 MTA；对外暴露邮件协议是另一个量级的工程 |
-| 富文本编辑器 / 日历 / 通讯录 / 网盘 | 超出"简单邮箱服务"                             |
-| 邮箱共享与团队委派                  | v1 一人一邮箱，权限模型保持简单                |
-| 多站点 / 多租户                     | 单实例单站点，站点配置单行                     |
-| 自建反垃圾引擎                      | 依赖服务商抑制列表与退信机制                   |
+| 不做                                      | 原因                                                    |
+| ----------------------------------------- | ------------------------------------------------------- |
+| SMTP / IMAP / POP3                        | 不自建 MTA；对外暴露邮件协议是另一个量级的工程          |
+| 可视化富文本编辑器 / 日历 / 通讯录 / 网盘 | 写信是 Markdown 源码 + 实时预览，不做 Word 式所见即所得 |
+| 邮箱共享与团队委派                        | v1 一人一邮箱，权限模型保持简单                         |
+| 多站点 / 多租户                           | 单实例单站点，站点配置单行                              |
+| 自建反垃圾引擎                            | 依赖服务商抑制列表与退信机制                            |
 
 ## 2. 模块划分
 
@@ -433,7 +433,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 | 登录 / 注册 | `AuthCard` + `SocialButton` + `LoginMethodButtons` + `Input` + `Button`                |
 | 应用外壳    | `Button` / `IconButton` / `Avatar` / `Counter` / `Dropdown` / `Drawer` / `ThemeToggle` |
 | 新建邮箱    | `Modal` + `SegmentedControl` + `Input` + `Select`                                      |
-| 写信        | `Modal` + `Select` + `Input` + `Textarea` + `Button`                                   |
+| 写信        | `Modal` + `Select` + `Input` + `SegmentedControl` + `Textarea` + `Button`              |
 | 邮件列表    | 组合行（`Counter` `Skeleton` `Spinner`），非表格                                       |
 | 阅读器      | `IconButton` + `Chip` + `Divider` + sandbox `iframe`                                   |
 | 管理后台    | `PageSection`（组合）+ `Switch` + `Select` + `Input` + `Chip` + `Modal`                |
@@ -441,6 +441,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - 一律优先使用 `src/components/` 下的 BoardUI 组件；缺件先 `npx boardui@latest add <name>`，不手写替代品。
 - 没有现成件的「邮箱列表 / 邮件行 / 阅读器」由 BoardUI 原语组合，只用语义 token 与复合排版类。
 - 正文渲染在 `sandbox` iframe 中，默认禁止远程图片（可手动加载）。
+- 写信正文默认 Markdown（`src/lib/markdown.ts`）：解析一次同时产出邮件 HTML 与纯文本，预览与发送共用同一份结果；单换行按硬换行、裸链接自动成链、原始 HTML 转义。纯文本模式回落到原来的 `textToHtml`。
 
 ### 6.4 数据获取
 

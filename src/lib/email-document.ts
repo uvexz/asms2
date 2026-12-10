@@ -1,4 +1,9 @@
-/** 邮件 HTML 的沙盒 iframe 文档；远程图片默认全部拦截。 */
+/**
+ * 邮件 HTML 的沙盒 iframe 文档。阅读页与写信预览共用同一份：
+ * 收件人看到的样子和本机预览用同一套排版，预览才不会骗人。
+ *
+ * 远程图片默认全部拦截（追踪像素），只有用户点「显示图片」才放行。
+ */
 export function buildSrcDoc(html: string, allowRemoteImages: boolean) {
   const imgSrc = allowRemoteImages
     ? "'self' https: http: data: cid:"

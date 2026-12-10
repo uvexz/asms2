@@ -32,6 +32,7 @@ import {
 } from '#/lib/api'
 import { splitMailboxAddress } from '#/lib/email-address'
 import { queryKeys } from '#/lib/query-keys'
+import { buildSrcDoc } from '#/lib/email-document'
 import { blockMessageSenderFn, updateMessageFn } from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { AttachmentList } from './reader/attachment-list'
@@ -39,7 +40,6 @@ import { MessageBody } from './reader/message-body'
 import { MessageHeader } from './reader/message-header'
 import { ReaderToolbar } from './reader/reader-toolbar'
 import { ThreadPanel } from './reader/thread-panel'
-import { buildSrcDoc } from './reader/reader-utils'
 import { ErrorState } from '#/components/application/errors/error-state'
 import {
   ScrollFade,
