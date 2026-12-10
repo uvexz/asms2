@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import {
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 
 /**
  * 用户等级：把配额与能力从「逐用户手配」升级为「按等级批量管理」。
@@ -41,6 +48,20 @@ export const userLevel = sqliteTable(
     /** 升级引导文案，额度用尽时展示给用户 */
     upgradeHint: text('upgrade_hint'),
 
+    /**
+     * 自动升级目标等级；null = 不自动升级。
+     * 必须指向 sortOrder 严格更大的等级（server 层校验），否则 A→B→A 会形成循环。
+     */
+    autoUpgradeLevelId: text('auto_upgrade_level_id').references(
+      (): AnySQLiteColumn => userLevel.id,
+      { onDelete: 'set null' },
+    ),
+    /**
+     * 在当前等级停留多少天后自动升级到 autoUpgradeLevelId。
+     * null / 0 = 关闭；启用时必须 >= 1。
+     */
+    autoUpgradeAfterDays: integer('auto_upgrade_after_days'),
+
     createdAt: integer('created_at', { mode: 'timestamp' })
       .default(sql`(unixepoch())`)
       .notNull(),
@@ -52,5 +73,6 @@ export const userLevel = sqliteTable(
     uniqueIndex('user_level_name_unique').on(table.name),
     index('user_level_default_idx').on(table.isDefault),
     index('user_level_sort_idx').on(table.sortOrder),
+    index('user_level_auto_upgrade_idx').on(table.autoUpgradeLevelId),
   ],
 )

@@ -41,10 +41,8 @@ import {
   usageDateFor,
 } from '#/server/mail/quota'
 import { sendMail } from '#/server/mail/send'
-import {
-  listUpgradePaths,
-  resolveUserCapabilities,
-} from '#/server/levels'
+import { getAutoUpgradeStatus } from '#/server/level-upgrade'
+import { listUpgradePaths, resolveUserCapabilitiesById } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
 
 export const listMailboxesFn = createServerFn({ method: 'GET' })
@@ -157,15 +155,19 @@ export const getQuotaFn = createServerFn({ method: 'GET' }).handler(async () =>
     const user = await requireVerifiedUser()
     const [settings, caps] = await Promise.all([
       getSiteSettings(),
-      resolveUserCapabilities(user),
+      // 按 user.id 从数据库解析，避免会话字段缺失导致额度展示与实际执行不一致
+      resolveUserCapabilitiesById(user.id),
     ])
     const sendLimit = caps.dailySendLimit
     const mailboxLimit = caps.permanentMailboxLimit
-    const [sendUsage, mailboxUsed, upgradePaths] = await Promise.all([
-      getSendUsage(user.id, sendLimit, usageDateFor(settings.timezone)),
-      getPermanentMailboxCount(user.id),
-      listUpgradePaths(user.levelId),
-    ])
+    const [sendUsage, mailboxUsed, upgradePaths, autoUpgrade] =
+      await Promise.all([
+        getSendUsage(user.id, sendLimit, usageDateFor(settings.timezone)),
+        getPermanentMailboxCount(user.id),
+        // 传解析后的等级 id：未分配等级的用户实际跟随默认等级，不能把默认等级列为升级项
+        listUpgradePaths(caps.level?.id),
+        getAutoUpgradeStatus(user.id),
+      ])
     return {
       ...sendUsage,
       mailboxUsed,
@@ -179,6 +181,7 @@ export const getQuotaFn = createServerFn({ method: 'GET' }).handler(async () =>
         : null,
       allowAttachments: caps.allowAttachments,
       upgradePaths,
+      autoUpgrade,
     }
   }),
 )

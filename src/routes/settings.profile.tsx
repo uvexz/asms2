@@ -8,6 +8,7 @@ import {
   RiFingerprintLine,
   RiGithubLine,
   RiGoogleLine,
+  RiKey2Line,
   RiLinkM,
   RiMailLine,
   RiRefreshLine,
@@ -37,6 +38,7 @@ import {
   unbindTelegramFn,
   updateTelegramNotifyFn,
 } from '#/server/fns/telegram'
+import { redeemUpgradeCodeFn } from '#/server/fns/upgrade-code'
 
 export const Route = createFileRoute('/settings/profile')({
   // OAuth 绑定回调会带 linked / error，用完即清
@@ -157,6 +159,12 @@ function ProfilePage() {
                   : '—'
               }
             />
+            {quota.data?.autoUpgrade ? (
+              <KeyValue
+                label="自动升级"
+                value={`${formatDateTime(quota.data.autoUpgrade.at)} 升到「${quota.data.autoUpgrade.targetName}」`}
+              />
+            ) : null}
             <KeyValue
               label="角色"
               value={session?.role === 'admin' ? '管理员' : '普通用户'}
@@ -193,6 +201,8 @@ function ProfilePage() {
         ) : null}
       </PageSection>
 
+      <UpgradeCodeSection />
+
       <SecuritySection />
 
       <PasswordSection />
@@ -203,6 +213,61 @@ function ProfilePage() {
 
       <TelegramSection />
     </div>
+  )
+}
+
+/* ------------------------------------------------------------- 升级码 ui */
+
+function UpgradeCodeSection() {
+  const queryClient = useQueryClient()
+  const [code, setCode] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  async function redeem() {
+    const value = code.trim()
+    if (!value || submitting) return
+    setSubmitting(true)
+    try {
+      const result = await redeemUpgradeCodeFn({ data: { code: value } })
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+      toast.success(`已升级到「${result.data.levelName}」`)
+      setCode('')
+      // 等级变化会影响额度、域名白名单与附件权限，配额缓存必须重取
+      await queryClient.invalidateQueries({ queryKey: queryKeys.quota })
+    } catch {
+      toast.error('兑换失败，请检查网络后重试')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <PageSection
+      title="升级码"
+      description="填入管理员发放的升级码即可升到对应等级；每个升级码每人只能使用一次，且只能升到比当前更高的等级"
+    >
+      <div className="flex max-w-md flex-wrap items-end gap-3">
+        <Input
+          label="升级码"
+          value={code}
+          onChange={setCode}
+          placeholder="ABCD-EFGH-IJKL-MNOP"
+          autoCorrect="off"
+          spellCheck="false"
+          className="min-w-56"
+        />
+        <Button
+          leadingIcon={RiKey2Line}
+          onClick={() => void redeem()}
+          disabled={submitting || !code.trim()}
+        >
+          {submitting ? '兑换中…' : '兑换'}
+        </Button>
+      </div>
+    </PageSection>
   )
 }
 

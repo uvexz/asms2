@@ -1,88 +1,69 @@
 import '#/server/env'
 
-import { asc, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 
 import { db } from '#/db/client'
-import { userLevel } from '#/db/schema'
-import { AppError } from '#/server/errors'
-import { getMeta, getSiteSettings, setMeta } from '#/server/settings'
+import { user, userLevel } from '#/db/schema'
+import { AppError, logError } from '#/server/errors'
+import { maybeAutoUpgrade } from '#/server/level-upgrade'
+import { findLevel, getLevelsCache } from '#/server/levels-cache'
+import type { UserLevel } from '#/server/levels-cache'
+import { getSiteSettings } from '#/server/settings'
 
-export type UserLevel = typeof userLevel.$inferSelect
-
-const LEVELS_VERSION_KEY = 'user_levels_version'
-const CACHE_TTL = 10_000
-
-interface LevelsCache {
-  levels: UserLevel[]
-  defaultLevel: UserLevel | null
-  version: string
-  at: number
-}
-
-let cache: LevelsCache | null = null
-let inflight: Promise<LevelsCache> | null = null
-let epoch = 0
-
-/** 等级变更后调用：让其他实例在下一个 TTL 窗口内重载 */
-export async function bumpLevelsVersion(): Promise<void> {
-  await setMeta(LEVELS_VERSION_KEY, String(Date.now()))
-}
-
-async function loadCache(): Promise<LevelsCache> {
-  const version = (await getMeta(LEVELS_VERSION_KEY)) ?? '0'
-  const levels = await db
-    .select()
-    .from(userLevel)
-    .orderBy(asc(userLevel.sortOrder), asc(userLevel.name))
-  const defaultLevel = levels.find((level) => level.isDefault) ?? null
-  return { levels, defaultLevel, version, at: Date.now() }
-}
+// 缓存与等级查找拆在 levels-cache：level-upgrade 也要用它们，
+// 放在这里会形成 levels ⇄ level-upgrade 的循环依赖。
+export {
+  bumpLevelsVersion,
+  findLevel,
+  getLevelsCache,
+} from '#/server/levels-cache'
+export type { LevelsCache, UserLevel } from '#/server/levels-cache'
 
 /**
- * 等级列表缓存：进程内 10s TTL，并结合 app_meta 版本号做跨实例失效。
- * 与站点配置同一套做法——管理员改等级后，其他实例最迟一个 TTL 窗口内生效。
+ * 解析等级域名白名单 JSON。
+ *
+ * - null / 空串 / 空数组 = 未配置 → `{ ok: true, ids: null }`（不限制）
+ * - 合法字符串数组 → `{ ok: true, ids }`（仅限列表内域名）
+ * - JSON 非法、不是数组、含非字符串或空串元素 = 配置损坏 → `{ ok: false }`
+ *
+ * 损坏必须与「未配置」区分开：调用方对损坏一律按空名单（拒绝全部域名）处理，
+ * 绝不能回落成「不限制」，否则一条脏数据就能放开整个域名面。
  */
-export async function getLevelsCache(force = false): Promise<LevelsCache> {
-  if (!force && cache && Date.now() - cache.at < CACHE_TTL) return cache
-  if (!force && inflight) return inflight
-  if (force) {
-    epoch += 1
-    cache = null
-    inflight = null
-  }
+export type DomainWhitelistParse =
+  { ok: true; ids: string[] | null } | { ok: false }
 
-  const taskEpoch = epoch
-  const task = (async () => {
-    const version = (await getMeta(LEVELS_VERSION_KEY)) ?? '0'
-    if (!force && cache && cache.version === version) {
-      cache.at = Date.now()
-      return cache
-    }
-    const loaded = await loadCache()
-    if (taskEpoch === epoch) cache = loaded
-    return loaded
-  })()
-  inflight = task
+export function parseDomainWhitelist(raw: string | null): DomainWhitelistParse {
+  if (!raw) return { ok: true, ids: null }
+
+  let parsed: unknown
   try {
-    return await task
-  } finally {
-    if (inflight === task) inflight = null
+    parsed = JSON.parse(raw)
+  } catch {
+    return { ok: false }
   }
+  if (!Array.isArray(parsed)) return { ok: false }
+  // 显式空数组按「未配置」处理，与管理端写入时把空数组归一成 null 保持一致
+  if (parsed.length === 0) return { ok: true, ids: null }
+
+  const ids: string[] = []
+  for (const value of parsed) {
+    if (typeof value !== 'string') return { ok: false }
+    const trimmed = value.trim()
+    if (!trimmed) return { ok: false }
+    ids.push(trimmed)
+  }
+  return { ok: true, ids: Array.from(new Set(ids)) }
 }
 
-/** 解析 JSON 白名单：null / 空 / 非法数据一律视为「不限制」 */
-function parseDomainIds(raw: string | null): string[] | null {
-  if (!raw) return null
-  try {
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return null
-    const ids = parsed
-      .filter((value): value is string => typeof value === 'string' && !!value)
-      .map((value) => value.trim())
-    return ids.length > 0 ? Array.from(new Set(ids)) : null
-  } catch {
-    return null
-  }
+/** 能力解析用：损坏的白名单按空名单（拒绝全部域名）处理，并记录日志 */
+function resolveDomainIds(raw: string | null, field: string): string[] | null {
+  const parsed = parseDomainWhitelist(raw)
+  if (parsed.ok) return parsed.ids
+  logError(
+    '[asms2] level domain whitelist is corrupted:',
+    new Error(`${field} 不是合法的域名 id 数组，已按空名单处理`),
+  )
+  return []
 }
 
 export interface UserCapabilities {
@@ -105,34 +86,73 @@ export interface UserCapabilities {
  * - 临时每小时数：level.tempCreatePerHour > site.defaultTempCreatePerHour（无个人覆盖字段）
  * - 附件与域名白名单只看等级，无个人覆盖。
  */
-export async function resolveUserCapabilities(user: {
+export async function resolveUserCapabilities(input: {
   levelId?: string | null
   mailboxLimit?: number | null
   sendLimit?: number | null
 }): Promise<UserCapabilities> {
-  const [{ levels, defaultLevel }, settings] = await Promise.all([
+  const [cache, settings] = await Promise.all([
     getLevelsCache(),
     getSiteSettings(),
   ])
 
-  const level =
-    (user.levelId ? levels.find((item) => item.id === user.levelId) : null) ??
-    defaultLevel
+  const level = findLevel(cache, input.levelId)
 
   return {
     level,
     permanentMailboxLimit:
-      user.mailboxLimit ??
+      input.mailboxLimit ??
       level?.permanentMailboxLimit ??
       settings.defaultMailboxLimit,
     dailySendLimit:
-      user.sendLimit ?? level?.dailySendLimit ?? settings.defaultDailySendLimit,
+      input.sendLimit ??
+      level?.dailySendLimit ??
+      settings.defaultDailySendLimit,
     tempCreatePerHour:
       level?.tempCreatePerHour ?? settings.defaultTempCreatePerHour,
     allowAttachments: level?.allowAttachments ?? true,
-    permanentDomainIds: parseDomainIds(level?.permanentDomainIdsJson ?? null),
-    tempDomainIds: parseDomainIds(level?.tempDomainIdsJson ?? null),
+    permanentDomainIds: resolveDomainIds(
+      level?.permanentDomainIdsJson ?? null,
+      'permanent_domain_ids_json',
+    ),
+    tempDomainIds: resolveDomainIds(
+      level?.tempDomainIdsJson ?? null,
+      'temp_domain_ids_json',
+    ),
   }
+}
+
+/**
+ * 按用户 id 从数据库解析能力。
+ *
+ * 配额与权限一律以数据库为准，不信任调用方传入的会话字段：
+ * Telegram 等非浏览器入口手工拼装 SessionUser 时漏传 levelId，
+ * 会让额度回落到默认等级（低等级用户绕过限额 / 高等级用户被误拒）。
+ *
+ * 同时承担自动升级的兜底触发：到期就地升级后再解析，
+ * 因此即便外部 cron 没跑，用户下一次操作也会拿到新等级的能力。
+ */
+export async function resolveUserCapabilitiesById(
+  userId: string,
+): Promise<UserCapabilities> {
+  const row = (
+    await db
+      .select({
+        levelId: user.levelId,
+        mailboxLimit: user.mailboxLimit,
+        sendLimit: user.sendLimit,
+        levelSince: user.levelSince,
+        createdAt: user.createdAt,
+      })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1)
+  ).at(0)
+  if (!row) throw new AppError('unauthorized', '账号不存在', 401)
+
+  const cache = await getLevelsCache()
+  const upgraded = await maybeAutoUpgrade({ userId, row, cache })
+  return resolveUserCapabilities(upgraded ?? row)
 }
 
 /** 默认等级 id；注册钩子注入用。没有默认等级时返回 null（不注入，回落兜底） */
@@ -148,17 +168,20 @@ export interface UpgradePath {
   upgradeHint: string | null
 }
 
-/** 高于当前等级（sortOrder 更大）的等级列表，供个人设置页展示升级路径 */
+/**
+ * 高于当前等级（sortOrder 更大）的等级列表，供个人设置页展示升级路径。
+ *
+ * 当前等级按能力解析同一口径确定：传入 id 找不到（未分配 / 等级已删）时回落默认等级，
+ * 否则「跟随默认等级」的用户会把默认等级本身当成可升级项展示出来。
+ */
 export async function listUpgradePaths(
   currentLevelId?: string | null,
 ): Promise<UpgradePath[]> {
-  const { levels } = await getLevelsCache()
-  const current = currentLevelId
-    ? levels.find((item) => item.id === currentLevelId)
-    : null
+  const cache = await getLevelsCache()
+  const current = findLevel(cache, currentLevelId)
   const currentOrder = current?.sortOrder ?? -1
-  return levels
-    .filter((item) => item.sortOrder > currentOrder && item.id !== currentLevelId)
+  return cache.levels
+    .filter((item) => item.sortOrder > currentOrder && item.id !== current?.id)
     .map((item) => ({
       id: item.id,
       name: item.name,

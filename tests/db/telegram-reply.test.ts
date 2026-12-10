@@ -62,6 +62,7 @@ vi.mock('#/server/telegram/config', () => ({
 const { handleTelegramUpdate } = await import('#/server/telegram/update')
 const { notifyInboundMessage } = await import('#/server/telegram/notify')
 const { encryptSecret } = await import('#/server/crypto/secret-box')
+const { getLevelsCache } = await import('#/server/levels')
 
 const CHAT = '777'
 const OTHER_USER = 'u_other'
@@ -169,6 +170,13 @@ beforeEach(async () => {
   }))
   await truncate('telegram_push', 'outbound_request', 'daily_usage')
   await client.execute("DELETE FROM message WHERE direction = 'outbound'")
+  // 等级相关的用例会临时改 level_id，每个用例前复位
+  await client.execute({
+    sql: 'UPDATE user SET level_id = NULL, send_limit = NULL WHERE id = ?',
+    args: [TEST_USER],
+  })
+  await client.execute("DELETE FROM user_level WHERE id <> 'default'")
+  await getLevelsCache(true)
 })
 
 describe('Telegram 回复邮件', () => {
@@ -226,5 +234,24 @@ describe('Telegram 回复邮件', () => {
     await handleTelegramUpdate(replyUpdate(53, 'hi', 9005))
     expect(state.fake!.send).not.toHaveBeenCalled()
     expect(lastTgText()).toContain('临时邮箱不支持发信')
+  })
+
+  it('回信额度按用户实际等级解析，不回落默认等级', async () => {
+    // 默认等级 5 封/天；给用户挂一个 0 封/天的等级，回信必须被拒绝
+    await insertFixture('user_level', {
+      id: 'lv_zero',
+      name: '零额度等级',
+      daily_send_limit: 0,
+    })
+    await client.execute({
+      sql: 'UPDATE user SET level_id = ? WHERE id = ?',
+      args: ['lv_zero', TEST_USER],
+    })
+    await getLevelsCache(true)
+
+    await addPush(54, 'm_perm')
+    await handleTelegramUpdate(replyUpdate(54, 'hi', 9006))
+    expect(state.fake!.send).not.toHaveBeenCalled()
+    expect(lastTgText()).toContain('额度')
   })
 })

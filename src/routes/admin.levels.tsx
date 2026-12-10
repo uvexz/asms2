@@ -20,6 +20,7 @@ import {
   ModalFooter,
   ModalHeader,
 } from '#/components/base/modal/modal'
+import { Select, SelectItem } from '#/components/base/select/select'
 import { Switch } from '#/components/base/switch/switch'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
@@ -50,10 +51,17 @@ interface LevelRow {
   dailySendLimit: number
   permanentDomainIds: string[] | null
   tempDomainIds: string[] | null
+  /** 白名单 JSON 损坏：执行侧按「拒绝全部域名」处理，必须重新选择后才能保存 */
+  permanentDomainIdsCorrupted: boolean
+  tempDomainIdsCorrupted: boolean
   allowAttachments: boolean
   isDefault: boolean
   sortOrder: number
   upgradeHint: string | null
+  autoUpgradeLevelId: string | null
+  autoUpgradeAfterDays: number | null
+  /** 目标等级已不存在时为 null */
+  autoUpgradeLevelName: string | null
   userCount: number
 }
 
@@ -66,9 +74,15 @@ interface LevelForm {
   dailySendLimit: string
   permanentDomainIds: string[]
   tempDomainIds: string[]
+  /** 存量白名单 JSON 损坏，未重新选择前禁止保存（避免把「拒绝全部」写成「不限制」） */
+  permanentDomainIdsCorrupted: boolean
+  tempDomainIdsCorrupted: boolean
   allowAttachments: boolean
   sortOrder: string
   upgradeHint: string
+  /** 留空 = 不自动升级 */
+  autoUpgradeAfterDays: string
+  autoUpgradeLevelId: string
 }
 
 function emptyForm(): LevelForm {
@@ -80,9 +94,13 @@ function emptyForm(): LevelForm {
     dailySendLimit: '5',
     permanentDomainIds: [],
     tempDomainIds: [],
+    permanentDomainIdsCorrupted: false,
+    tempDomainIdsCorrupted: false,
     allowAttachments: true,
     sortOrder: '0',
     upgradeHint: '',
+    autoUpgradeAfterDays: '',
+    autoUpgradeLevelId: '',
   }
 }
 
@@ -96,9 +114,14 @@ function rowToForm(row: LevelRow): LevelForm {
     dailySendLimit: String(row.dailySendLimit),
     permanentDomainIds: row.permanentDomainIds ?? [],
     tempDomainIds: row.tempDomainIds ?? [],
+    permanentDomainIdsCorrupted: row.permanentDomainIdsCorrupted,
+    tempDomainIdsCorrupted: row.tempDomainIdsCorrupted,
     allowAttachments: row.allowAttachments,
     sortOrder: String(row.sortOrder),
     upgradeHint: row.upgradeHint ?? '',
+    autoUpgradeAfterDays:
+      row.autoUpgradeAfterDays === null ? '' : String(row.autoUpgradeAfterDays),
+    autoUpgradeLevelId: row.autoUpgradeLevelId ?? '',
   }
 }
 
@@ -186,7 +209,9 @@ function AdminLevels() {
         ) : null}
 
         {!levels.isLoading && !levels.isError && rows.length === 0 ? (
-          <EmptyHint>还没有等级。新建一个等级并设为默认后，新用户注册即会获得。</EmptyHint>
+          <EmptyHint>
+            还没有等级。新建一个等级并设为默认后，新用户注册即会获得。
+          </EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-3">
@@ -207,6 +232,11 @@ function AdminLevels() {
         <LevelEditor
           form={editing}
           domainOptions={domainOptions}
+          levelOptions={rows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            sortOrder: row.sortOrder,
+          }))}
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null)
@@ -307,16 +337,34 @@ function LevelCard({
         <span>接收附件：{row.allowAttachments ? '支持' : '不支持'}</span>
         <span className="sm:col-span-2 lg:col-span-4">
           长期域名：
-          {row.permanentDomainIds
-            ? `限 ${row.permanentDomainIds.length} 个`
-            : '不限'}
+          {row.permanentDomainIdsCorrupted
+            ? '数据损坏（当前拒绝全部域名）'
+            : row.permanentDomainIds
+              ? `限 ${row.permanentDomainIds.length} 个`
+              : '不限'}
           {' · '}临时域名：
-          {row.tempDomainIds ? `限 ${row.tempDomainIds.length} 个` : '不限'}
+          {row.tempDomainIdsCorrupted
+            ? '数据损坏（当前拒绝全部域名）'
+            : row.tempDomainIds
+              ? `限 ${row.tempDomainIds.length} 个`
+              : '不限'}
         </span>
       </div>
+      {row.permanentDomainIdsCorrupted || row.tempDomainIdsCorrupted ? (
+        <p className="mt-2 text-caption-1-regular text-text-error-primary">
+          域名白名单数据已损坏，当前按「不可用任何域名」执行。请编辑等级重新选择域名后保存。
+        </p>
+      ) : null}
       {row.upgradeHint ? (
         <p className="mt-2 text-caption-1-regular text-text-tertiary">
           升级提示：{row.upgradeHint}
+        </p>
+      ) : null}
+      {row.autoUpgradeAfterDays && row.autoUpgradeLevelId ? (
+        <p className="mt-2 text-caption-1-regular text-text-secondary">
+          自动升级：停留 {row.autoUpgradeAfterDays} 天后升到「
+          {row.autoUpgradeLevelName ?? '（等级已删除）'}」
+          {row.autoUpgradeLevelName ? null : '（目标已不存在，不会执行）'}
         </p>
       ) : null}
     </div>
@@ -326,11 +374,13 @@ function LevelCard({
 function LevelEditor({
   form: initial,
   domainOptions,
+  levelOptions,
   onClose,
   onSaved,
 }: {
   form: LevelForm
   domainOptions: { id: string; hostname: string }[]
+  levelOptions: { id: string; name: string; sortOrder: number }[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -341,17 +391,34 @@ function LevelEditor({
     setForm((prev) => ({ ...prev, ...next }))
   }
 
+  // 目标必须严格高于本等级，否则两级互相指向会形成来回升级的循环
+  const upgradeTargets = useMemo(
+    () =>
+      levelOptions.filter(
+        (option) =>
+          option.id !== form.id &&
+          option.sortOrder > toNumber(form.sortOrder, 0),
+      ),
+    [levelOptions, form.id, form.sortOrder],
+  )
+
   function toggleDomain(
     key: 'permanentDomainIds' | 'tempDomainIds',
     id: string,
   ) {
     setForm((prev) => {
       const list = prev[key]
+      const corruptedKey =
+        key === 'permanentDomainIds'
+          ? 'permanentDomainIdsCorrupted'
+          : 'tempDomainIdsCorrupted'
       return {
         ...prev,
         [key]: list.includes(id)
           ? list.filter((item) => item !== id)
           : [...list, id],
+        // 管理员一旦手动改动，该白名单就视为已修复
+        [corruptedKey]: false,
       }
     })
   }
@@ -367,6 +434,26 @@ function LevelEditor({
       toast.error('请填写等级名称')
       return
     }
+    if (
+      (form.permanentDomainIdsCorrupted &&
+        form.permanentDomainIds.length === 0) ||
+      (form.tempDomainIdsCorrupted && form.tempDomainIds.length === 0)
+    ) {
+      toast.error('域名白名单数据已损坏，请重新选择域名后再保存')
+      return
+    }
+
+    const daysRaw = form.autoUpgradeAfterDays.trim()
+    const autoDays = daysRaw === '' ? null : Number(daysRaw)
+    if (autoDays !== null && (!Number.isInteger(autoDays) || autoDays < 1)) {
+      toast.error('自动升级天数必须是大于 0 的整数')
+      return
+    }
+    if (autoDays !== null && !form.autoUpgradeLevelId) {
+      toast.error('请选择自动升级的目标等级')
+      return
+    }
+
     setSaving(true)
     const payload = {
       name: form.name.trim(),
@@ -380,6 +467,9 @@ function LevelEditor({
       allowAttachments: form.allowAttachments,
       sortOrder: toNumber(form.sortOrder, 0),
       upgradeHint: form.upgradeHint.trim() || null,
+      autoUpgradeAfterDays: autoDays,
+      // 未填天数即关闭，目标等级一并清空，避免留下无效配置
+      autoUpgradeLevelId: autoDays === null ? null : form.autoUpgradeLevelId,
     }
     try {
       const result = form.id
@@ -399,7 +489,11 @@ function LevelEditor({
   }
 
   return (
-    <Modal isOpen onOpenChange={(open) => (!open ? onClose() : undefined)} size="lg">
+    <Modal
+      isOpen
+      onOpenChange={(open) => (!open ? onClose() : undefined)}
+      size="lg"
+    >
       {(renderProps) => (
         <>
           <ModalHeader
@@ -453,6 +547,11 @@ function LevelEditor({
               <span className="text-caption-1-semibold text-text-secondary">
                 长期邮箱可用域名（不选 = 不限）
               </span>
+              {form.permanentDomainIdsCorrupted ? (
+                <p className="text-caption-1-regular text-text-error-primary">
+                  原白名单数据已损坏，当前拒绝全部域名。请重新选择后保存。
+                </p>
+              ) : null}
               <DomainPicker
                 options={domainOptions}
                 selected={form.permanentDomainIds}
@@ -464,6 +563,11 @@ function LevelEditor({
               <span className="text-caption-1-semibold text-text-secondary">
                 临时邮箱可用域名（不选 = 不限）
               </span>
+              {form.tempDomainIdsCorrupted ? (
+                <p className="text-caption-1-regular text-text-error-primary">
+                  原白名单数据已损坏，当前拒绝全部域名。请重新选择后保存。
+                </p>
+              ) : null}
               <DomainPicker
                 options={domainOptions}
                 selected={form.tempDomainIds}
@@ -487,6 +591,44 @@ function LevelEditor({
               onChange={(value) => patch({ upgradeHint: value })}
               placeholder="额度用尽时展示，如：联系管理员升级到专业版"
             />
+
+            <div className="flex flex-col gap-2 rounded-xl border border-border-button-default p-3">
+              <span className="text-caption-1-semibold text-text-secondary">
+                自动升级
+              </span>
+              <p className="text-caption-1-regular text-text-tertiary">
+                用户在该等级停留满 N
+                天后自动升到目标等级。计时从进入当前等级那一刻算起
+                （注册、管理员改级、升级码兑换都会重置）；留空天数即关闭。
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  label="停留天数（留空 = 关闭）"
+                  type="number"
+                  value={form.autoUpgradeAfterDays}
+                  onChange={(value) => patch({ autoUpgradeAfterDays: value })}
+                />
+                <Select
+                  label="目标等级"
+                  placeholder="不自动升级"
+                  selectedKey={form.autoUpgradeLevelId || null}
+                  onSelectionChange={(key) =>
+                    patch({ autoUpgradeLevelId: String(key) })
+                  }
+                >
+                  {upgradeTargets.map((option) => (
+                    <SelectItem key={option.id} id={option.id}>
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </Select>
+              </div>
+              {upgradeTargets.length === 0 ? (
+                <p className="text-caption-1-regular text-text-tertiary">
+                  没有排序高于本等级的等级可选；先把目标等级的排序调大，或新建更高等级。
+                </p>
+              ) : null}
+            </div>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>

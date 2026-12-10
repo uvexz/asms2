@@ -24,6 +24,8 @@ import {
 } from '#/db/schema'
 import { logError } from '#/server/errors'
 import { getSiteSettings } from '#/server/settings'
+import { runAutoUpgradeSweep } from '#/server/level-upgrade'
+import { getLevelsCache } from '#/server/levels-cache'
 import { refundSendQuota } from '#/server/mail/quota'
 import {
   softDeleteMailbox,
@@ -63,6 +65,7 @@ export interface SweepStats {
   purgedAuditLogs: number
   purgedStorageObjects: number
   failedStorageObjects: number
+  autoUpgraded: number
 }
 
 /** purgeMessages 的副产物计数；跨多次调用累加，由 sweep() 汇总进 SweepStats */
@@ -492,6 +495,16 @@ export async function sweep(): Promise<SweepStats> {
   await optimizePlanner()
   await sweepMailboxQuota()
 
+  // 自动升级：配置或数据异常不能影响清理主流程，失败只记日志，下一分钟重试
+  const autoUpgraded = await (async () => {
+    try {
+      return await runAutoUpgradeSweep(await getLevelsCache())
+    } catch (error) {
+      logError('[sweep] auto upgrade failed:', error)
+      return 0
+    }
+  })()
+
   return {
     expiredMailboxes: Number(expired.rowsAffected),
     purgedMailboxes: staleTemp.length,
@@ -511,5 +524,6 @@ export async function sweep(): Promise<SweepStats> {
     purgedAuditLogs,
     purgedStorageObjects: counters.storageObjectsDeleted,
     failedStorageObjects: counters.storageObjectsFailed,
+    autoUpgraded,
   }
 }

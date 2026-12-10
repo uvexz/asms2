@@ -20,7 +20,7 @@ import {
   user as userTable,
 } from '#/db/schema'
 import { AppError } from '#/server/errors'
-import { resolveUserCapabilities } from '#/server/levels'
+import { resolveUserCapabilitiesById } from '#/server/levels'
 import { ProviderError } from '#/server/providers'
 import type { OutboundMessage } from '#/server/providers'
 import type { SessionUser } from '#/server/auth/guards'
@@ -593,7 +593,8 @@ export async function sendMail(
     outbound,
   })
 
-  const caps = await resolveUserCapabilities(user)
+  // 额度一律按 user.id 从数据库解析：不依赖调用方是否把 levelId / 个人覆盖值带全
+  const caps = await resolveUserCapabilitiesById(user.id)
   const limit = caps.dailySendLimit
   const usageDate = usageDateFor(settings.timezone)
 

@@ -317,10 +317,9 @@ export async function ingestInbound(params: {
     sendLimit: matched.sendLimit,
   })
   const attachmentMetas = caps.allowAttachments
-    ? (
-        content.attachments && content.attachments.length > 0
-          ? content.attachments
-          : (data.attachments ?? [])
+    ? (content.attachments && content.attachments.length > 0
+        ? content.attachments
+        : (data.attachments ?? [])
       ).slice(0, MAX_INBOUND_ATTACHMENTS)
     : []
 

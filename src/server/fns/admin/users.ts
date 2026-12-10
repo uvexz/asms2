@@ -177,11 +177,21 @@ export const adminUpdateUserFn = createServerFn({ method: 'POST' })
 
       const current = (
         await db
-          .select({ role: user.role, banned: user.banned })
+          .select({
+            role: user.role,
+            banned: user.banned,
+            levelId: user.levelId,
+          })
           .from(user)
           .where(eq(user.id, data.id))
           .limit(1)
-      )[0] as { role: string | null; banned: boolean | null } | undefined
+      )[0] as
+        | {
+            role: string | null
+            banned: boolean | null
+            levelId: string | null
+          }
+        | undefined
       if (!current) throw new AppError('not_found', '用户不存在', 404)
 
       const removesActiveAdmin =
@@ -216,9 +226,16 @@ export const adminUpdateUserFn = createServerFn({ method: 'POST' })
       }
 
       const { id, ...patch } = data
+      // 改级会重置自动升级的计时起点：停留时长从进入新等级那一刻算起
+      const levelChanged =
+        data.levelId !== undefined && data.levelId !== current.levelId
       await db
         .update(user)
-        .set({ ...patch, updatedAt: new Date() })
+        .set({
+          ...patch,
+          ...(levelChanged ? { levelSince: new Date() } : {}),
+          updatedAt: new Date(),
+        })
         .where(eq(user.id, id))
 
       // 封禁或管理员降权时立即撤销已有会话（已全局关闭 cookieCache）

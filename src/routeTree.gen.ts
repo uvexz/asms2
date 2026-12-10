@@ -32,6 +32,7 @@ import { Route as AdminProvidersRouteImport } from './routes/admin.providers'
 import { Route as AdminSiteRouteImport } from './routes/admin.site'
 import { Route as AdminStorageRouteImport } from './routes/admin.storage'
 import { Route as AdminTelegramRouteImport } from './routes/admin.telegram'
+import { Route as AdminUpgradeCodesRouteImport } from './routes/admin.upgrade-codes'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as MailIndexRouteImport } from './routes/mail.index'
 import { Route as MailMessageIdRouteImport } from './routes/mail.$messageId'
@@ -165,6 +166,11 @@ const AdminTelegramRoute = AdminTelegramRouteImport.update({
   path: '/telegram',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminUpgradeCodesRoute = AdminUpgradeCodesRouteImport.update({
+  id: '/upgrade-codes',
+  path: '/upgrade-codes',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -276,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/admin/site': typeof AdminSiteRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/telegram': typeof AdminTelegramRoute
+  '/admin/upgrade-codes': typeof AdminUpgradeCodesRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
@@ -315,6 +322,7 @@ export interface FileRoutesByTo {
   '/admin/site': typeof AdminSiteRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/telegram': typeof AdminTelegramRoute
+  '/admin/upgrade-codes': typeof AdminUpgradeCodesRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
@@ -358,6 +366,7 @@ export interface FileRoutesById {
   '/admin/site': typeof AdminSiteRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/telegram': typeof AdminTelegramRoute
+  '/admin/upgrade-codes': typeof AdminUpgradeCodesRoute
   '/admin/users': typeof AdminUsersRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
@@ -402,6 +411,7 @@ export interface FileRouteTypes {
     | '/admin/site'
     | '/admin/storage'
     | '/admin/telegram'
+    | '/admin/upgrade-codes'
     | '/admin/users'
     | '/mail/$messageId'
     | '/settings/api'
@@ -441,6 +451,7 @@ export interface FileRouteTypes {
     | '/admin/site'
     | '/admin/storage'
     | '/admin/telegram'
+    | '/admin/upgrade-codes'
     | '/admin/users'
     | '/mail/$messageId'
     | '/settings/api'
@@ -483,6 +494,7 @@ export interface FileRouteTypes {
     | '/admin/site'
     | '/admin/storage'
     | '/admin/telegram'
+    | '/admin/upgrade-codes'
     | '/admin/users'
     | '/mail/$messageId'
     | '/settings/api'
@@ -691,6 +703,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTelegramRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/upgrade-codes': {
+      id: '/admin/upgrade-codes'
+      path: '/upgrade-codes'
+      fullPath: '/admin/upgrade-codes'
+      preLoaderRoute: typeof AdminUpgradeCodesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/users': {
       id: '/admin/users'
       path: '/users'
@@ -823,6 +842,7 @@ interface AdminRouteChildren {
   AdminSiteRoute: typeof AdminSiteRoute
   AdminStorageRoute: typeof AdminStorageRoute
   AdminTelegramRoute: typeof AdminTelegramRoute
+  AdminUpgradeCodesRoute: typeof AdminUpgradeCodesRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -837,6 +857,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSiteRoute: AdminSiteRoute,
   AdminStorageRoute: AdminStorageRoute,
   AdminTelegramRoute: AdminTelegramRoute,
+  AdminUpgradeCodesRoute: AdminUpgradeCodesRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminIndexRoute: AdminIndexRoute,
 }

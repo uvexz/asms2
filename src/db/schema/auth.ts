@@ -37,6 +37,12 @@ export const user = sqliteTable('user', {
   levelId: text('level_id').references(() => userLevel.id, {
     onDelete: 'set null',
   }),
+  /**
+   * 进入当前等级的时间，自动升级的计时起点。
+   * NULL 表示沿用 created_at（注册即获得等级、迁移回填未覆盖到的存量行）。
+   * 管理员改级、升级码兑换、自动升级都会重置为当时时刻。
+   */
+  levelSince: integer('level_since', { mode: 'timestamp' }),
 })
 
 export const session = sqliteTable(

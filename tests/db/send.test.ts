@@ -28,12 +28,15 @@ const { ProviderError } = await import('#/server/providers')
 const { encryptSecret } = await import('#/server/crypto/secret-box')
 
 const MAILBOX = 'mb_send'
+/**
+ * 会话对象故意不带 levelId / sendLimit：
+ * 额度必须由 sendMail 按 user.id 从数据库解析，调用方漏传字段不能改变实际限额。
+ */
 const user = {
   id: TEST_USER,
   email: 'test@example.com',
   name: 'test',
   role: 'admin',
-  sendLimit: 3,
 }
 
 beforeAll(async () => {
@@ -55,6 +58,11 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   fake.current = createFakeProvider()
+  // 个人覆盖值写在数据库里（sendMail 只认这一份），每例重置为 3 封/天
+  await client.execute({
+    sql: 'UPDATE user SET send_limit = 3, level_id = NULL WHERE id = ?',
+    args: [TEST_USER],
+  })
   await truncate(
     'outbound_request',
     'daily_usage',

@@ -345,12 +345,15 @@ function RailContent({
           </span>
           <ThemeToggle appearance="segmented" size="small" />
         </div>
-        {quota.data && quota.data.remaining <= 0 && quota.data.upgradePaths.length > 0 ? (
+        {quota.data &&
+        quota.data.remaining <= 0 &&
+        quota.data.upgradePaths.length > 0 ? (
           <p className="mt-2 rounded-lg bg-background-tertiary-default px-2 py-1.5 text-caption-1-regular text-text-secondary">
-            今日额度已用完，可升级到「{quota.data.upgradePaths[0]?.name}」获取更高额度
-            {quota.data.upgradePaths[0]?.upgradeHint
-              ? `：${quota.data.upgradePaths[0].upgradeHint}`
-              : ''}
+            {`今日额度已用完，可升级到「${quota.data.upgradePaths[0]?.name}」获取更高额度${
+              quota.data.upgradePaths[0]?.upgradeHint
+                ? `：${quota.data.upgradePaths[0].upgradeHint}`
+                : ''
+            }`}
           </p>
         ) : null}
       </div>

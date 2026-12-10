@@ -13,9 +13,9 @@ import {
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
-import { domain, mailbox, message, user as userTable } from '#/db/schema'
+import { domain, mailbox, message } from '#/db/schema'
 import { AppError, logError } from '#/server/errors'
-import { resolveUserCapabilities } from '#/server/levels'
+import { resolveUserCapabilitiesById } from '#/server/levels'
 import type { UserCapabilities } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
 import { MAILBOX_LIST_LIMIT } from '#/lib/limits'
@@ -261,19 +261,7 @@ export interface CreateMailboxInput {
  * 所有建邮箱入口（面板 / API / Telegram）都会走这里，避免绕过等级限制。
  */
 async function capabilitiesForUser(userId: string): Promise<UserCapabilities> {
-  const row = (
-    await db
-      .select({
-        levelId: userTable.levelId,
-        mailboxLimit: userTable.mailboxLimit,
-        sendLimit: userTable.sendLimit,
-      })
-      .from(userTable)
-      .where(eq(userTable.id, userId))
-      .limit(1)
-  ).at(0)
-  if (!row) throw new AppError('unauthorized', '账号不存在', 401)
-  return resolveUserCapabilities(row)
+  return resolveUserCapabilitiesById(userId)
 }
 
 export async function createMailbox(
@@ -410,7 +398,11 @@ async function resolveTempDomainByHostname(
   ]
   if (allowedDomainIds) conditions.push(inArray(domain.id, allowedDomainIds))
   return (
-    await db.select().from(domain).where(and(...conditions)).limit(1)
+    await db
+      .select()
+      .from(domain)
+      .where(and(...conditions))
+      .limit(1)
   ).at(0)
 }
 
@@ -518,9 +510,9 @@ export async function listSelectableDomains(
 ) {
   // 传入 userId 时按等级域名白名单收窄；不传则保持旧行为（兼容内部调用）
   const allowedDomainIds = userId
-    ? (kind === 'temp'
-        ? (await capabilitiesForUser(userId)).tempDomainIds
-        : (await capabilitiesForUser(userId)).permanentDomainIds)
+    ? kind === 'temp'
+      ? (await capabilitiesForUser(userId)).tempDomainIds
+      : (await capabilitiesForUser(userId)).permanentDomainIds
     : null
   const conditions = [
     eq(domain.status, 'verified'),
