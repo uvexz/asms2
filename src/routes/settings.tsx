@@ -24,7 +24,7 @@ const NAV: NavShellItem[] = [
   { to: '/settings/level', label: '用户等级', icon: RiVipCrownLine },
   { to: '/settings/security', label: '密码与安全', icon: RiShieldKeyholeLine },
   { to: '/settings/mailbox', label: '邮箱管理', icon: RiMailSettingsLine },
-  { to: '/settings/blocklist', label: '黑名单', icon: RiForbidLine },
+  { to: '/settings/blocklist', label: '规则及黑名单', icon: RiForbidLine },
   { to: '/settings/api', label: 'API 访问', icon: RiKey2Line },
 ]
 

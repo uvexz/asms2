@@ -222,7 +222,7 @@ export function CommandPalette() {
         { label: '密码与安全', to: '/settings/security', icon: RiKey2Line },
         { label: '邮箱管理', to: '/settings/mailbox', icon: RiMailLine },
         {
-          label: '黑名单与规则',
+          label: '规则及黑名单',
           to: '/settings/blocklist',
           icon: RiForbidLine,
         },

@@ -33,7 +33,7 @@ import type {
 } from '#/server/mail/blocklist'
 
 export const Route = createFileRoute('/settings/blocklist')({
-  head: () => ({ meta: [{ title: '黑名单 · 个人设置' }] }),
+  head: () => ({ meta: [{ title: '规则及黑名单 · 个人设置' }] }),
   component: BlocklistPage,
 })
 
@@ -124,35 +124,41 @@ function BlocklistPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-title-2-medium text-text-primary">黑名单</h2>
+        <h2 className="text-title-2-medium text-text-primary">规则及黑名单</h2>
         <p className="mt-1 text-body-regular text-text-secondary">
-          拉黑发件地址、整个发件域名或通配规则，对你账号下的所有邮箱生效。
+          收件规则让命中条件的新邮件自动归档、加星标、标为已读或移入回收站；黑名单则拉黑发件地址、整个发件域名或通配规则。两者都对你账号下的所有邮箱生效。
         </p>
       </div>
+
+      <InboundRulesSection />
 
       <PageSection
         title="新增黑名单"
         description="拉黑后新邮件直接丢弃，不会进入任何文件夹；拉黑时已有的邮件会移入回收站"
       >
-        <div className="flex flex-wrap items-end gap-3">
-          <Input
-            label="地址 / 域名 / 通配"
-            placeholder="spammer@example.com、example.com 或 noreply-*@*.example.com"
-            value={value}
-            onChange={setValue}
-            className="max-w-md"
-            inputDir="ltr"
-            autoCorrect="off"
-            spellCheck="false"
-            hint={MATCH_HINT}
-          />
-          <Button
-            leadingIcon={RiAddLine}
-            onClick={submit}
-            disabled={addMutation.isPending}
-          >
-            {addMutation.isPending ? '添加中…' : '添加'}
-          </Button>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-end gap-3">
+            <Input
+              label="地址 / 域名 / 通配"
+              placeholder="spammer@example.com、example.com 或 noreply-*@*.example.com"
+              value={value}
+              onChange={setValue}
+              className="min-w-0 flex-1 basis-64 max-w-md"
+              inputDir="ltr"
+              autoCorrect="off"
+              spellCheck="false"
+            />
+            <Button
+              leadingIcon={RiAddLine}
+              onClick={submit}
+              disabled={addMutation.isPending}
+            >
+              {addMutation.isPending ? '添加中…' : '添加'}
+            </Button>
+          </div>
+          <p className="text-pretty text-caption-1-regular text-text-tertiary">
+            {MATCH_HINT}
+          </p>
         </div>
       </PageSection>
 
@@ -226,8 +232,6 @@ function BlocklistPage() {
           </div>
         ) : null}
       </PageSection>
-
-      <InboundRulesSection />
 
       <AlertDialog
         isOpen={Boolean(removing)}
@@ -331,102 +335,109 @@ function InboundRulesSection() {
           </Button>
         }
       >
-        <div className="flex flex-wrap items-end gap-3">
-          <Input
-            label="发件人"
-            placeholder="news@example.com、example.com 或 *@*.example.com"
-            value={match}
-            onChange={setMatch}
-            className="max-w-xs"
-            inputDir="ltr"
-            autoCorrect="off"
-            spellCheck="false"
-            hint={MATCH_HINT}
-          />
-          <Input
-            label="主题包含（可选）"
-            placeholder="如：账单"
-            value={subject}
-            onChange={setSubject}
-            className="max-w-[12rem]"
-          />
-          <Select
-            label="动作"
-            selectedKey={action}
-            onSelectionChange={(key) => setAction(key as InboundRuleAction)}
-            className="w-36"
-          >
-            <SelectItem id="archive">归档</SelectItem>
-            <SelectItem id="star">加星标</SelectItem>
-            <SelectItem id="mark_read">标为已读</SelectItem>
-            <SelectItem id="trash">移入回收站</SelectItem>
-          </Select>
-          <Button
-            leadingIcon={RiAddLine}
-            onClick={submit}
-            disabled={addMutation.isPending}
-          >
-            {addMutation.isPending ? '添加中…' : '添加规则'}
-          </Button>
-        </div>
-
-        {query.isLoading ? (
-          <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-            <Spinner className="size-4" /> 加载中…
-          </div>
-        ) : null}
-
-        {query.isError ? (
-          <ErrorState
-            compact
-            title="读取收件规则失败"
-            error={query.error}
-            onRetry={() => void query.refetch()}
-            className="py-4"
-          />
-        ) : null}
-
-        {query.isSuccess && rules.length === 0 ? (
-          <EmptyHint>还没有收件规则。</EmptyHint>
-        ) : null}
-
-        {rules.length > 0 ? (
+        <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            {rules.map((rule) => (
-              <div
-                key={rule.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-button-default px-3 py-2"
+            <div className="flex flex-wrap items-end gap-3">
+              <Input
+                label="发件人"
+                placeholder="news@example.com、example.com 或 *@*.example.com"
+                value={match}
+                onChange={setMatch}
+                className="min-w-0 flex-1 basis-56 max-w-sm"
+                inputDir="ltr"
+                autoCorrect="off"
+                spellCheck="false"
+              />
+              <Input
+                label="主题包含（可选）"
+                placeholder="如：账单"
+                value={subject}
+                onChange={setSubject}
+                className="w-40"
+              />
+              <Select
+                label="动作"
+                selectedKey={action}
+                onSelectionChange={(key) => setAction(key as InboundRuleAction)}
+                className="w-36"
+                triggerClassName="h-9 py-0"
               >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span
-                      className="truncate text-body-medium text-text-primary"
-                      dir="ltr"
-                    >
-                      {formatMatch(rule.matchKind, rule.matchValue)}
-                    </span>
-                    <Chip color="gray">{KIND_LABEL[rule.matchKind]}</Chip>
-                    <Chip color="neutral">{ACTION_LABEL[rule.action]}</Chip>
-                  </div>
-                  <span className="text-caption-1-regular text-text-tertiary">
-                    {rule.subjectContains
-                      ? `主题包含「${rule.subjectContains}」 · `
-                      : ''}
-                    创建于 {formatDateTime(rule.createdAt)}
-                  </span>
-                </div>
-                <Button
-                  size="small"
-                  variant="ghost"
-                  aria-label="删除收件规则"
-                  onClick={() => setRemoving(rule)}
-                >
-                  删除
-                </Button>
-              </div>
-            ))}
+                <SelectItem id="archive">归档</SelectItem>
+                <SelectItem id="star">加星标</SelectItem>
+                <SelectItem id="mark_read">标为已读</SelectItem>
+                <SelectItem id="trash">移入回收站</SelectItem>
+              </Select>
+              <Button
+                leadingIcon={RiAddLine}
+                onClick={submit}
+                disabled={addMutation.isPending}
+              >
+                {addMutation.isPending ? '添加中…' : '添加规则'}
+              </Button>
+            </div>
+            <p className="text-pretty text-caption-1-regular text-text-tertiary">
+              {MATCH_HINT}
+            </p>
           </div>
-        ) : null}
+
+          {query.isLoading ? (
+            <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
+              <Spinner className="size-4" /> 加载中…
+            </div>
+          ) : null}
+
+          {query.isError ? (
+            <ErrorState
+              compact
+              title="读取收件规则失败"
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              className="py-4"
+            />
+          ) : null}
+
+          {query.isSuccess && rules.length === 0 ? (
+            <EmptyHint>还没有收件规则。</EmptyHint>
+          ) : null}
+
+          {rules.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              {rules.map((rule) => (
+                <div
+                  key={rule.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-button-default px-3 py-2"
+                >
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span
+                        className="truncate text-body-medium text-text-primary"
+                        dir="ltr"
+                      >
+                        {formatMatch(rule.matchKind, rule.matchValue)}
+                      </span>
+                      <Chip color="gray">{KIND_LABEL[rule.matchKind]}</Chip>
+                      <Chip color="neutral">{ACTION_LABEL[rule.action]}</Chip>
+                    </div>
+                    <span className="text-caption-1-regular text-text-tertiary">
+                      {rule.subjectContains
+                        ? `主题包含「${rule.subjectContains}」 · `
+                        : ''}
+                      创建于 {formatDateTime(rule.createdAt)}
+                    </span>
+                  </div>
+                  <Button
+                    size="small"
+                    variant="ghost"
+                    aria-label="删除收件规则"
+                    onClick={() => setRemoving(rule)}
+                  >
+                    删除
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </PageSection>
 
       <AlertDialog
