@@ -97,6 +97,9 @@ export default definePlugin((nitroApp) => {
       // 响应头已发送时忽略，日志中的 reqId 仍可用于排查
     }
 
+    // SSE 是长连接，按持续时间记录会把日志刷满，也没有意义
+    if (asRuntimeEvent(event).url.pathname === '/api/events') return
+
     const durationMs = Math.round(performance.now() - state.startedAt)
     const line = JSON.stringify({
       type: 'request',

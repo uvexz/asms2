@@ -118,8 +118,32 @@ server {
 `sweep` 负责：临时邮箱到期落库、grace 后清空邮件、已删除邮箱在保留期与冷却期结束后的邮件/墓碑清理、回收站过期清理、墓碑与 Webhook 事件回收、Telegram update 去重记录与过期绑定码回收，以及发信请求的退款对账、7 天幂等窗口清理、90 天 uncertain 归档和 365 天审计日志清理。
 
 - 未配置 `CRON_SECRET` 时接口返回 401。
-- 多实例部署时只需**一个**调度源，重复执行是幂等的但浪费。
+- 多实例部署时只需**一个**调度源；`sweep` 带 60 秒 `app_meta` 租约，多个实例同时触发时只有一个执行，其余返回 `{"ok":true,"skipped":"already_running"}`。
 - cron 停摆不会让失效邮箱复活：读取侧有惰性过期判定，只是清理会延后。
+- 运行状态可查 `GET /api/health`：返回数据库可用性、进程 uptime、上次 sweep 的开始/成功时间与最近一次统计；数据库不可用时返回 503。
+
+### 4.1 实时事件（SSE）
+
+面板默认通过 `GET /api/events` 接收事件，SSE 连通时列表轮询降为 5 分钟，断线自动恢复 20s/60s。
+
+- **自托管单实例**：默认开启，无需额外配置。
+- **Nginx**：给 `/api/events` 单独关闭缓冲，否则事件会被攒住：
+
+  ```nginx
+  location = /api/events {
+      proxy_pass http://127.0.0.1:3000;
+      proxy_http_version 1.1;
+      proxy_set_header Connection '';
+      proxy_buffering off;
+      proxy_cache off;
+      gzip off;
+      proxy_read_timeout 3600s;
+  }
+  ```
+
+- **Vercel / Amplify / EdgeOne**：函数有执行时长限制，长连接会被截断，请设置 `SSE_ENABLED=0`；客户端会自动回退轮询。
+- **Cloudflare Workers**：可以流式返回，但受 CPU/连接时长限制；建议先设 `SSE_ENABLED=0`，实测后再开。
+- **多实例**：进程内事件只到达处理该请求的实例，其他实例上的客户端最多晚 5 分钟；需要严格实时请再加 `user_event` outbox（见 `docs/next-build.md` 7.6）。
 
 ## 5. 备份与回滚
 
@@ -173,7 +197,7 @@ turso db dump <db-name> > backup-$(date +%F).sql
 
 - [ ] 环境变量齐全，`SECRET_ENCRYPTION_KEY` 已备份到密钥管理
 - [ ] **`TRUSTED_PROXIES` 已按实际反代/CDN 回源网段配置；启动日志中没有 `falling back to a single shared per-path bucket` 警告**
-- [ ] 管理员账号已用 `BOOTSTRAP_ADMIN_EMAIL` 注册并提权成功；提权完成后可清空该变量
+- [ ] 管理员账号已用 `BOOTSTRAP_ADMIN_EMAIL` 注册、完成邮箱验证并提权成功；提权完成后可清空该变量
 - [ ] Nginx 已下发 HSTS
 - [ ] 生产构建下打开登录页、写信、查看一封 HTML 邮件，浏览器控制台无 CSP 报错
 - [ ] 已执行 `db:migrate`，并验证 `/login` 可打开

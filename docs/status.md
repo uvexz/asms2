@@ -189,3 +189,28 @@
 - **清理逻辑抽公共模块**：`server/mail/purge.ts`（`purgeMessages` / `deleteInChunks` / `emptyPurgeCounters`）从 `jobs/sweep.ts` 抽出，sweep 与注销共用；`server/account/purge.ts` 负责按依赖顺序删表，不依赖外键级联。
 - **验证**：ego lite 跑通注册 → 登录 → 三页渲染 → 三步注销；注销前埋 1 邮箱 1 邮件，注销后 user/account/session/mailbox/message 全为 0，审计落库、跳转 `/login`。门禁 tsc / eslint / prettier / vitest（22 文件 199 用例）全绿。
 - **待实测**：最后管理员保护只有代码路径，未造管理员账号实测；升级码兑换区仅做渲染验证。
+
+## 16. 2026-12-10 下一轮施工（P0 + 客户端 + 运维）
+
+无新迁移；`app_meta` 复用现有表。清单与勾选见 [next-build.md](./next-build.md)。
+
+- **P0 修复**：Webhook 超限改为 413 并写 `webhook_event(failed, payload_too_large)`；`uncertain` 发件可按幂等键查询并在设置页列出；停用的临时邮箱纳入过期回收；底部回复补 `inReplyTo`；`Reply-To` 用于回复目标；发件附件不再伪装可下载；附件下载复用邮箱可见性；会话取最近 50 封并返回总数；线程计数过滤不可见邮箱；引导管理员无条件要求邮箱验证；停用邮箱可读可删。
+- **客户端**：写信支持附件与密送；回复全部/转发；新写信草稿存本机并可恢复/清除；侧栏星标/未读视图；列表计数、轮询、未读同步、阅读器滚动修正；落地页与条款文案对齐。
+- **运维**：新增公开 `GET /api/health`（DB 状态、uptime、上次 sweep）；sweep 加 60 秒 `app_meta` 租约与运行快照；cron 并发触发跳过；失败 Webhook 10 次后转 `ignored`；签名密钥损坏返回 401；登录设备标注当前设备；后台日志枚举中文化。
+- **验证**：`tsc` / `eslint` / `vitest`（25 文件 225 用例）/ `build` 全绿；`/api/health` 本地实测 200（DB up）。浏览器端附件、草稿、星标/未读与回复全部/转发尚未做自动化验收。
+
+## 17. 2026-12-10 SSE 与页面拆分
+
+无新迁移；SSE 使用进程内事件总线，未加 `user_event` 表。
+
+- **SSE**：`GET /api/events` 走会话鉴权，每用户最多 3 条、全局 500 条连接，20s 心跳，`Last-Event-ID` 尽力重放；`ingestInbound`、发件 finalize、投递状态回写、邮箱创建/删除发布事件；前端 `useMailEvents` 只做 query 失效，SSE 正常时列表/邮箱轮询降为 5 分钟，断线恢复原间隔。`/api/health` 返回 `sse` 与连接数；`SSE_ENABLED=0` 可关闭。
+- **页面拆分**：`settings.security` 拆为 44 行路由壳 + 5 个 Section；`message-reader` 拆出 toolbar/header/body/attachments/thread 与 `reader-utils`；`admin.providers` 拆出 5 个 Modal + 常量（路由 505 行）；`admin.auth` 拆出 modals/domain panel/callback/constants（路由 337 行）；`admin.levels` 拆出 card/editor/picker/form（路由 171 行）；landing exhibits 拆为 shared + 5 文件；api-docs 拆出 parts。
+- **验证**：`tsc` / `eslint` / `prettier` / `vitest`（27 文件 230 用例）/ `build` 全绿；`/api/events` 未登录实测 401，`/api/health` 返回 sse enabled。浏览器端 SSE 实时刷新、多标签/断线重连尚未做自动化验收；多实例实时仍走轮询兜底。
+
+## 18. 2026-12-10 命令面板与 EML/MBOX 导出
+
+无新迁移。
+
+- **命令面板**：`AppShell` 内置 `⌘K`，支持文件夹/邮箱跳转、写信、新建邮箱、主题切换、设置与管理入口、邮件关键词搜索兜底；命令按角色过滤，写信用 window 事件通知 MailShell。
+- **EML/MBOX**：新增 `GET /api/messages/{id}/eml` 与 `GET /api/mailboxes/{id}/export?format=mbox`；正文 `multipart/alternative`，S3 已转存附件写入 `multipart/mixed`，未转存附件省略并写 `X-ASMS2-Export-Note`；单邮箱上限 5000 封。阅读器与邮箱管理页加入口，`docs/api.md` 已补。
+- **验证**：`tsc` / `eslint` / `prettier` / `vitest`（28 文件 235 用例）/ `build` 全绿；浏览器端命令面板键盘操作与真实大邮箱导出尚未自动化验收。

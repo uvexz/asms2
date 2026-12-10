@@ -44,7 +44,8 @@ vi.mock('#/server/storage/s3', () => ({
   uriEncode: (value: string) => value,
 }))
 
-const { sweep } = await import('#/server/jobs/sweep')
+const { sweep, acquireSweepLease, releaseSweepLease } =
+  await import('#/server/jobs/sweep')
 
 const MAILBOX = 'mb_sweep'
 /** 远早于任何 trashRetentionDays 默认值 */
@@ -192,5 +193,42 @@ describe('sweep 清理完整性', () => {
     expect(await count('message')).toBe(1)
     expect(await count('attachment')).toBe(1)
     expect(storage.deleted).toEqual([])
+  })
+
+  it('停用的临时邮箱到期后同样进入清理，释放地址', async () => {
+    await client.execute({
+      sql: `INSERT INTO mailbox (id, user_id, domain_id, local_part, address, kind, status, expires_at)
+            VALUES ('mb_disabled_temp', ?, ?, 'disabledtemp', 'disabledtemp@t.local', 'temp', 'disabled', ?)`,
+      args: [TEST_USER, TEST_DOMAIN, LONG_AGO],
+    })
+
+    await sweep()
+
+    const row = (
+      await client.execute(
+        "SELECT status, address FROM mailbox WHERE id = 'mb_disabled_temp'",
+      )
+    ).rows[0]
+    expect(row.status).toBe('deleted')
+    expect(String(row.address)).toContain('#mb_disabled_temp')
+  })
+
+  it('sweep 租约：同一时刻只允许一个实例运行，释放后可重新获取', async () => {
+    await releaseSweepLease()
+    expect(await acquireSweepLease()).toBe(true)
+    expect(await acquireSweepLease()).toBe(false)
+    await releaseSweepLease()
+    expect(await acquireSweepLease()).toBe(true)
+    await releaseSweepLease()
+  })
+
+  it('sweep 成功后写入运行时间，供 /api/health 读取', async () => {
+    await sweep()
+    const row = (
+      await client.execute(
+        "SELECT value FROM app_meta WHERE key = 'sweep:last_success_at'",
+      )
+    ).rows[0]
+    expect(Number(row.value)).toBeGreaterThan(0)
   })
 })

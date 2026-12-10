@@ -40,7 +40,11 @@ import {
   getSendUsage,
   usageDateFor,
 } from '#/server/mail/quota'
-import { sendMail } from '#/server/mail/send'
+import {
+  getOutboundRequestStatus,
+  listUncertainSends,
+  sendMail,
+} from '#/server/mail/send'
 import { getAutoUpgradeStatus } from '#/server/level-upgrade'
 import { listUpgradePaths, resolveUserCapabilitiesById } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
@@ -184,6 +188,34 @@ export const getQuotaFn = createServerFn({ method: 'GET' }).handler(async () =>
       autoUpgrade,
     }
   }),
+)
+
+export const getSendStatusFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        idempotencyKey: z.string().min(8).max(200),
+        fromMailboxId: z.string(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return getOutboundRequestStatus(
+        user.id,
+        data.idempotencyKey,
+        data.fromMailboxId,
+      )
+    }),
+  )
+
+export const listUncertainSendsFn = createServerFn({ method: 'GET' }).handler(
+  async () =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return listUncertainSends(user.id)
+    }),
 )
 
 /* ---------------------------------------------------------------- 黑名单 */

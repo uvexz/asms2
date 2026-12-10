@@ -18,7 +18,9 @@ import {
   RiRefreshLine,
   RiSearchLine,
   RiSpam2Line,
+  RiStarLine,
   RiTimeLine,
+  RiMailUnreadLine,
 } from '@remixicon/react'
 
 import { Counter } from '#/components/base/badges/counter'
@@ -60,6 +62,10 @@ import { ComposeModal } from './compose-modal'
 import { ComposeContext } from './compose-context'
 import type { ComposeOptions } from './compose-context'
 import { CreateMailboxModal } from './create-mailbox-modal'
+import { useEventConnection } from '#/lib/events'
+import { CREATE_MAILBOX_EVENT, OPEN_COMPOSE_EVENT } from '#/lib/ui-events'
+import { useMailEvents } from '#/hooks/use-mail-events'
+
 import { requestMailRefresh } from './refresh-bus'
 
 const mailRoute = getRouteApi('/mail')
@@ -67,6 +73,8 @@ const rootApi = getRouteApi('__root__')
 
 const FOLDERS = [
   { key: 'inbox', label: '收件箱', icon: RiInboxLine },
+  { key: 'starred', label: '星标', icon: RiStarLine },
+  { key: 'unread', label: '未读', icon: RiMailUnreadLine },
   { key: 'sent', label: '已发送', icon: RiMailSendLine },
   { key: 'archive', label: '归档', icon: RiArchiveLine },
   { key: 'spam', label: '垃圾邮件', icon: RiSpam2Line },
@@ -416,14 +424,37 @@ function renderMailboxOption(item: MailboxView) {
 }
 
 export function MailShell({ children }: { children: ReactNode }) {
+  const sseConnected = useEventConnection()
+  useMailEvents()
   const [composeOpen, setComposeOpen] = useState(false)
   const [composeOptions, setComposeOptions] = useState<ComposeOptions>({})
   const [createOpen, setCreateOpen] = useState(false)
+
+  // 命令面板通过 window 事件唤起，避免把 ComposeContext 提到全局
+  useEffect(() => {
+    function onCompose() {
+      setComposeOptions({})
+      setComposeOpen(true)
+    }
+    function onCreate() {
+      setCreateOpen(true)
+    }
+    window.addEventListener(OPEN_COMPOSE_EVENT, onCompose)
+    window.addEventListener(CREATE_MAILBOX_EVENT, onCreate)
+    return () => {
+      window.removeEventListener(OPEN_COMPOSE_EVENT, onCompose)
+      window.removeEventListener(CREATE_MAILBOX_EVENT, onCreate)
+    }
+  }, [])
   const [q, setQ] = useState('')
   const search = mailRoute.useSearch()
   const navigate = useNavigate({ from: '/mail' })
   const queryClient = useQueryClient()
-  const mailboxQuery = useInfiniteQuery(mailboxesInfiniteQuery())
+  const mailboxQuery = useInfiniteQuery({
+    ...mailboxesInfiniteQuery(),
+    // SSE 正常时把轮询降为安全网；断线后自动恢复 60s
+    refetchInterval: sseConnected ? 300_000 : 60_000,
+  })
   const mailboxes = useMemo(() => {
     const seen = new Set<string>()
     const result: MailboxView[] = []
@@ -437,6 +468,7 @@ export function MailShell({ children }: { children: ReactNode }) {
     return result
   }, [mailboxQuery.data])
   const { site } = rootApi.useLoaderData()
+  const { session } = rootApi.useRouteContext()
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -571,8 +603,11 @@ export function MailShell({ children }: { children: ReactNode }) {
         allowTempSend={site.allowTempSend}
         defaultFromId={composeOptions.fromMailboxId}
         defaultTo={composeOptions.to}
+        defaultCc={composeOptions.cc}
         defaultSubject={composeOptions.subject}
+        defaultText={composeOptions.text}
         defaultInReplyTo={composeOptions.inReplyTo}
+        draftOwnerId={session?.id}
       />
       <CreateMailboxModal isOpen={createOpen} onOpenChange={setCreateOpen} />
     </>

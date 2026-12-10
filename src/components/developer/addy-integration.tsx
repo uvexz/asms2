@@ -12,7 +12,7 @@ import { Chip } from '#/components/base/badges/chip'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
-import { PageSection } from '#/components/admin/ui'
+import { PageSection } from '#/components/application/ui/page-section'
 import { domainsQuery } from '#/lib/api'
 import { CodeBlock } from '#/components/developer/code-block'
 

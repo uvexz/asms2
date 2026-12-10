@@ -23,7 +23,8 @@ vi.mock('#/server/providers', async (importOriginal) => {
   return { ...actual, getProvider: () => fake.current!.provider }
 })
 
-const { processWebhook } = await import('#/server/webhooks/process')
+const { processWebhook, recordOversizeWebhook } =
+  await import('#/server/webhooks/process')
 const { encryptSecret } = await import('#/server/crypto/secret-box')
 
 const ENDPOINT = 'we_test'
@@ -144,6 +145,69 @@ describe('Webhook 处理', () => {
         headers: { 'x-test-sig': 'ok' },
       }),
     ).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('超限请求写 failed 事件留痕，便于后台排查', async () => {
+    await recordOversizeWebhook({
+      providerKind: 'resend',
+      endpointId: ENDPOINT,
+      headers: { 'x-request-id': 'too-big-1' },
+      contentLength: 6_000_000,
+    })
+    const ev = (
+      await client.execute(
+        'SELECT status, error, type FROM webhook_event LIMIT 1',
+      )
+    ).rows[0]
+    expect(ev).toMatchObject({
+      status: 'failed',
+      error: 'payload_too_large',
+      type: 'inbound',
+    })
+  })
+
+  it('超限记录不会为不匹配的服务商类型落库', async () => {
+    await recordOversizeWebhook({
+      providerKind: 'plunk',
+      endpointId: ENDPOINT,
+      headers: {},
+      contentLength: 6_000_000,
+    })
+    expect(await count('webhook_event')).toBe(0)
+  })
+
+  it('失败事件达到重投上限后转 ignored，不再无限 5xx', async () => {
+    await client.execute({
+      sql: `INSERT INTO webhook_event
+            (id, endpoint_id, provider_config_id, provider_event_id, type, status, attempts, received_at)
+            VALUES ('ev_retry', ?, ?, 'e-retry', 'inbound', 'failed', 10, unixepoch())`,
+      args: [ENDPOINT, TEST_PROVIDER],
+    })
+    const result = await deliver(inbound('e-retry', 'pm-retry'))
+    expect(result.results[0]).toMatchObject({ duplicate: true })
+    const row = (
+      await client.execute(
+        "SELECT status, error FROM webhook_event WHERE id = 'ev_retry'",
+      )
+    ).rows[0]
+    expect(row).toMatchObject({ status: 'ignored', error: 'retry_exhausted' })
+  })
+
+  it('端点未配置签名密钥 → 401，避免服务商无限重试', async () => {
+    await client.execute({
+      sql: `INSERT OR IGNORE INTO webhook_endpoint
+            (id, provider_config_id, label, enabled, signing_secret_enc)
+            VALUES ('we_no_secret', ?, 'no secret', 1, 'garbage')`,
+      args: [TEST_PROVIDER],
+    })
+    await expect(
+      processWebhook({
+        providerKind: 'resend',
+        endpointId: 'we_no_secret',
+        rawBody: '{}',
+        headers: {},
+      }),
+    ).rejects.toMatchObject({ status: 401 })
   })
 
   it('端点不存在 → 404', async () => {

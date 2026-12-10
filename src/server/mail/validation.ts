@@ -67,7 +67,7 @@ export async function readLimitedText(
       throw new AppError('validation_failed', 'Content-Length 不合法')
     }
     if (bytes > maxChars) {
-      throw new AppError('validation_failed', '请求内容过大')
+      throw new AppError('validation_failed', '请求内容过大', 413)
     }
   }
 
@@ -85,14 +85,14 @@ export async function readLimitedText(
       text += decoder.decode(chunk.value, { stream: !done })
       if (text.length > maxChars) {
         await reader.cancel()
-        throw new AppError('validation_failed', '请求内容过大')
+        throw new AppError('validation_failed', '请求内容过大', 413)
       }
     }
   } finally {
     reader.releaseLock()
   }
   if (text.length > maxChars) {
-    throw new AppError('validation_failed', '请求内容过大')
+    throw new AppError('validation_failed', '请求内容过大', 413)
   }
   return text
 }
@@ -180,7 +180,8 @@ export const messageFolderSchema = z.enum([
 
 export const listMessagesSchema = z.object({
   mailboxId: z.string().optional(),
-  folder: messageFolderSchema,
+  // 面板支持跨文件夹的星标 / 未读视图；API 仍只暴露真实 folder
+  folder: z.enum([...messageFolderSchema.options, 'starred', 'unread']),
   q: z.string().max(100).optional(),
   cursor: z.string().optional(),
 })

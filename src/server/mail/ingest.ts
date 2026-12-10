@@ -19,6 +19,7 @@ import type {
   ProviderRuntimeConfig,
 } from '#/server/providers'
 import { isUniqueConstraintError, logError } from '#/server/errors'
+import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilities } from '#/server/levels'
 import {
   getSiteSettings,
@@ -439,6 +440,12 @@ export async function ingestInbound(params: {
     }
     throw error
   }
+
+  publishUserEvent(target.userId, {
+    type: 'mail.received',
+    messageId,
+    mailboxId: target.id,
+  })
 
   try {
     await storeInlineAttachments(messageId, attachmentMetas, attachmentIds)

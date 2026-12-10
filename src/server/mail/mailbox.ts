@@ -15,6 +15,7 @@ import { customAlphabet } from 'nanoid'
 import { db } from '#/db/client'
 import { domain, mailbox, message } from '#/db/schema'
 import { AppError, logError } from '#/server/errors'
+import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilitiesById } from '#/server/levels'
 import type { UserCapabilities } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
@@ -178,7 +179,7 @@ export async function listMailboxes(
 export async function getMailboxOrThrow(
   userId: string,
   mailboxId: string,
-  options: { allowExpired?: boolean } = {},
+  options: { allowExpired?: boolean; allowDisabled?: boolean } = {},
 ) {
   const row = (
     await db
@@ -191,7 +192,7 @@ export async function getMailboxOrThrow(
   if (!row || row.status === 'deleted') {
     throw new AppError('not_found', '邮箱不存在', 404)
   }
-  if (row.status === 'disabled') {
+  if (row.status === 'disabled' && !options.allowDisabled) {
     throw new AppError('forbidden', '该邮箱已被停用', 403)
   }
   if (
@@ -365,6 +366,8 @@ export async function createMailbox(
         })
       : false
 
+    publishUserEvent(userId, { type: 'mailbox.changed', mailboxId })
+
     return toView({
       ...row,
       domain: targetDomain.hostname,
@@ -494,12 +497,15 @@ export async function createTempAlias(
 export async function removeMailbox(userId: string, mailboxId: string) {
   const row = await getMailboxOrThrow(userId, mailboxId, {
     allowExpired: true,
+    // 停用只拦收发，不能拦用户删除自己的邮箱
+    allowDisabled: true,
   })
   await softDeleteMailbox({
     id: row.id,
     address: row.address,
     kind: row.kind,
   })
+  publishUserEvent(userId, { type: 'mailbox.changed', mailboxId: row.id })
 
   return { id: row.id }
 }

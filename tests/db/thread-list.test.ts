@@ -9,7 +9,7 @@ import {
   truncate,
 } from '../setup/db'
 
-import { listMessages } from '#/server/mail/message'
+import { listMessages, listThread } from '#/server/mail/message'
 
 const MAILBOX = 'mb_thread'
 
@@ -31,13 +31,14 @@ async function add(
     at: number
     folder?: string
     read?: boolean
+    starred?: boolean
     subject?: string
   },
 ) {
   await client.execute({
     sql: `INSERT INTO message (id, user_id, mailbox_id, direction, folder, provider_config_id,
-          provider_message_id, thread_key, from_address, to_json, subject, is_read, received_at)
-          VALUES (?, ?, ?, 'inbound', ?, ?, ?, ?, 'a@example.com', '[]', ?, ?, ?)`,
+          provider_message_id, thread_key, from_address, to_json, subject, is_read, is_starred, received_at)
+          VALUES (?, ?, ?, 'inbound', ?, ?, ?, ?, 'a@example.com', '[]', ?, ?, ?, ?)`,
     args: [
       id,
       TEST_USER,
@@ -48,6 +49,7 @@ async function add(
       opts.thread ?? null,
       opts.subject ?? 's',
       opts.read === false ? 0 : 1,
+      opts.starred ? 1 : 0,
       opts.at,
     ],
   })
@@ -109,5 +111,35 @@ describe('按会话分页', () => {
     })
     expect(items.map((i) => i.id)).toEqual(['s1'])
     expect(items[0].threadCount).toBe(2)
+  })
+
+  it('长会话返回最近 50 封与总数', async () => {
+    for (let i = 0; i < 55; i++) {
+      await add(`t${i}`, { thread: '<long>', at: BASE + i })
+    }
+    const thread = await listThread(TEST_USER, 't54')
+    expect(thread.total).toBe(55)
+    expect(thread.items).toHaveLength(50)
+    expect(thread.items[0].id).toBe('t5')
+    expect(thread.items.at(-1)?.id).toBe('t54')
+  })
+})
+
+describe('星标 / 未读视图', () => {
+  it('星标视图跨文件夹，排除回收站', async () => {
+    await add('s1', { at: BASE + 1, starred: true })
+    await add('s2', { at: BASE + 2, starred: true, folder: 'archive' })
+    await add('s3', { at: BASE + 3, starred: true, folder: 'trash' })
+    await add('s4', { at: BASE + 4 })
+    const { items } = await listMessages(TEST_USER, { folder: 'starred' })
+    expect(items.map((item) => item.id)).toEqual(['s2', 's1'])
+  })
+
+  it('未读视图只返回未读且排除回收站', async () => {
+    await add('u1', { at: BASE + 1, read: false })
+    await add('u2', { at: BASE + 2, read: true })
+    await add('u3', { at: BASE + 3, read: false, folder: 'trash' })
+    const { items } = await listMessages(TEST_USER, { folder: 'unread' })
+    expect(items.map((item) => item.id)).toEqual(['u1'])
   })
 })

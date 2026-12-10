@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { and, eq, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, lt, sql } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
@@ -20,6 +20,7 @@ import {
   user as userTable,
 } from '#/db/schema'
 import { AppError } from '#/server/errors'
+import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilitiesById } from '#/server/levels'
 import { ProviderError } from '#/server/providers'
 import type { OutboundMessage } from '#/server/providers'
@@ -476,6 +477,12 @@ async function finalizeAcceptedRequest(
       ),
     )
 
+  publishUserEvent(request.userId, {
+    type: 'send.changed',
+    requestId: request.id,
+    status: 'succeeded',
+  })
+
   return {
     id: messageId,
     providerMessageId,
@@ -887,6 +894,82 @@ function randomKey(mailboxId: string): string {
 }
 
 /** API 客户端可凭同键查询状态；只允许查询当前用户的请求。 */
+export interface UncertainSendView {
+  requestId: string
+  mailboxId: string
+  mailboxAddress: string
+  subject: string | null
+  to: string[]
+  error: string | null
+  attempts: number
+  updatedAt: number
+}
+
+/**
+ * 用户侧「待确认的发件」列表。
+ *
+ * uncertain 代表服务商可能已受理，系统不会自动重发；这里只把请求暴露出来，
+ * 让用户能发现「Sent 里没有但额度已扣」的情况，而不是 90 天后被 sweep 静默删除。
+ */
+export async function listUncertainSends(
+  userId: string,
+  limit = 20,
+): Promise<UncertainSendView[]> {
+  const rows = await db
+    .select({
+      id: outboundRequest.id,
+      mailboxId: outboundRequest.mailboxId,
+      mailboxAddress: mailbox.address,
+      payloadJson: outboundRequest.payloadJson,
+      error: outboundRequest.error,
+      attempts: outboundRequest.attempts,
+      updatedAt: outboundRequest.updatedAt,
+    })
+    .from(outboundRequest)
+    .innerJoin(
+      mailbox,
+      and(
+        eq(mailbox.id, outboundRequest.mailboxId),
+        eq(mailbox.userId, userId),
+      ),
+    )
+    .where(
+      and(
+        eq(outboundRequest.userId, userId),
+        eq(outboundRequest.status, 'uncertain'),
+      ),
+    )
+    .orderBy(desc(outboundRequest.updatedAt))
+    .limit(limit)
+
+  return rows.map((row) => {
+    let subject: string | null = null
+    let to: string[] = []
+    try {
+      const payload = JSON.parse(row.payloadJson) as {
+        subject?: string
+        to?: { address?: string }[]
+      }
+      subject = payload.subject ?? null
+      to = (payload.to ?? [])
+        .map((item) => item.address)
+        .filter((item): item is string => Boolean(item))
+    } catch {
+      // 历史载荷损坏时只丢展示字段，不影响列表
+    }
+    return {
+      requestId: row.id,
+      mailboxId: row.mailboxId,
+      mailboxAddress: row.mailboxAddress,
+      subject,
+      to,
+      error: row.error,
+      attempts: row.attempts,
+      updatedAt: row.updatedAt.getTime(),
+    }
+  })
+}
+
 export async function getOutboundRequestStatus(
   userId: string,
   idempotencyKey: string,

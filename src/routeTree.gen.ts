@@ -34,6 +34,8 @@ import { Route as AdminStorageRouteImport } from './routes/admin.storage'
 import { Route as AdminTelegramRouteImport } from './routes/admin.telegram'
 import { Route as AdminUpgradeCodesRouteImport } from './routes/admin.upgrade-codes'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as ApiEventsRouteImport } from './routes/api/events'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as MailIndexRouteImport } from './routes/mail.index'
 import { Route as MailMessageIdRouteImport } from './routes/mail.$messageId'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
@@ -51,6 +53,8 @@ import { Route as ApiV1AliasesRouteImport } from './routes/api/v1/aliases'
 import { Route as ApiV1MailboxesRouteImport } from './routes/api/v1/mailboxes'
 import { Route as ApiV1MessagesRouteImport } from './routes/api/v1/messages'
 import { Route as ApiV1SendRouteImport } from './routes/api/v1/send'
+import { Route as ApiMailboxesMailboxIdExportRouteImport } from './routes/api/mailboxes/$mailboxId/export'
+import { Route as ApiMessagesMessageIdEmlRouteImport } from './routes/api/messages/$messageId/eml'
 import { Route as ApiWebhooksProviderEndpointIdRouteImport } from './routes/api/webhooks/$provider/$endpointId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -178,6 +182,16 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiEventsRoute = ApiEventsRouteImport.update({
+  id: '/api/events',
+  path: '/api/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MailIndexRoute = MailIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -264,6 +278,17 @@ const ApiV1SendRoute = ApiV1SendRouteImport.update({
   path: '/api/v1/send',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMailboxesMailboxIdExportRoute =
+  ApiMailboxesMailboxIdExportRouteImport.update({
+    id: '/api/mailboxes/$mailboxId/export',
+    path: '/api/mailboxes/$mailboxId/export',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiMessagesMessageIdEmlRoute = ApiMessagesMessageIdEmlRouteImport.update({
+  id: '/api/messages/$messageId/eml',
+  path: '/api/messages/$messageId/eml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksProviderEndpointIdRoute =
   ApiWebhooksProviderEndpointIdRouteImport.update({
     id: '/api/webhooks/$provider/$endpointId',
@@ -296,6 +321,8 @@ export interface FileRoutesByFullPath {
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/upgrade-codes': typeof AdminUpgradeCodesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/events': typeof ApiEventsRoute
+  '/api/health': typeof ApiHealthRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
@@ -314,6 +341,8 @@ export interface FileRoutesByFullPath {
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
+  '/api/mailboxes/$mailboxId/export': typeof ApiMailboxesMailboxIdExportRoute
+  '/api/messages/$messageId/eml': typeof ApiMessagesMessageIdEmlRoute
   '/api/webhooks/$provider/$endpointId': typeof ApiWebhooksProviderEndpointIdRoute
 }
 export interface FileRoutesByTo {
@@ -338,6 +367,8 @@ export interface FileRoutesByTo {
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/upgrade-codes': typeof AdminUpgradeCodesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/events': typeof ApiEventsRoute
+  '/api/health': typeof ApiHealthRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
@@ -356,6 +387,8 @@ export interface FileRoutesByTo {
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
+  '/api/mailboxes/$mailboxId/export': typeof ApiMailboxesMailboxIdExportRoute
+  '/api/messages/$messageId/eml': typeof ApiMessagesMessageIdEmlRoute
   '/api/webhooks/$provider/$endpointId': typeof ApiWebhooksProviderEndpointIdRoute
 }
 export interface FileRoutesById {
@@ -384,6 +417,8 @@ export interface FileRoutesById {
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/upgrade-codes': typeof AdminUpgradeCodesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/events': typeof ApiEventsRoute
+  '/api/health': typeof ApiHealthRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
@@ -402,6 +437,8 @@ export interface FileRoutesById {
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
+  '/api/mailboxes/$mailboxId/export': typeof ApiMailboxesMailboxIdExportRoute
+  '/api/messages/$messageId/eml': typeof ApiMessagesMessageIdEmlRoute
   '/api/webhooks/$provider/$endpointId': typeof ApiWebhooksProviderEndpointIdRoute
 }
 export interface FileRouteTypes {
@@ -431,6 +468,8 @@ export interface FileRouteTypes {
     | '/admin/telegram'
     | '/admin/upgrade-codes'
     | '/admin/users'
+    | '/api/events'
+    | '/api/health'
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
@@ -449,6 +488,8 @@ export interface FileRouteTypes {
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
+    | '/api/mailboxes/$mailboxId/export'
+    | '/api/messages/$messageId/eml'
     | '/api/webhooks/$provider/$endpointId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -473,6 +514,8 @@ export interface FileRouteTypes {
     | '/admin/telegram'
     | '/admin/upgrade-codes'
     | '/admin/users'
+    | '/api/events'
+    | '/api/health'
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
@@ -491,6 +534,8 @@ export interface FileRouteTypes {
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
+    | '/api/mailboxes/$mailboxId/export'
+    | '/api/messages/$messageId/eml'
     | '/api/webhooks/$provider/$endpointId'
   id:
     | '__root__'
@@ -518,6 +563,8 @@ export interface FileRouteTypes {
     | '/admin/telegram'
     | '/admin/upgrade-codes'
     | '/admin/users'
+    | '/api/events'
+    | '/api/health'
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
@@ -536,6 +583,8 @@ export interface FileRouteTypes {
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
+    | '/api/mailboxes/$mailboxId/export'
+    | '/api/messages/$messageId/eml'
     | '/api/webhooks/$provider/$endpointId'
   fileRoutesById: FileRoutesById
 }
@@ -553,6 +602,8 @@ export interface RootRouteChildren {
   SiteDotwebmanifestRoute: typeof SiteDotwebmanifestRoute
   TermsRoute: typeof TermsRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  ApiEventsRoute: typeof ApiEventsRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   ApiAttachmentsAttachmentIdRoute: typeof ApiAttachmentsAttachmentIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronSweepRoute: typeof ApiCronSweepRoute
@@ -561,6 +612,8 @@ export interface RootRouteChildren {
   ApiV1MailboxesRoute: typeof ApiV1MailboxesRoute
   ApiV1MessagesRoute: typeof ApiV1MessagesRoute
   ApiV1SendRoute: typeof ApiV1SendRoute
+  ApiMailboxesMailboxIdExportRoute: typeof ApiMailboxesMailboxIdExportRoute
+  ApiMessagesMessageIdEmlRoute: typeof ApiMessagesMessageIdEmlRoute
   ApiWebhooksProviderEndpointIdRoute: typeof ApiWebhooksProviderEndpointIdRoute
 }
 
@@ -741,6 +794,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/events': {
+      id: '/api/events'
+      path: '/api/events'
+      fullPath: '/api/events'
+      preLoaderRoute: typeof ApiEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mail/': {
       id: '/mail/'
       path: '/'
@@ -860,6 +927,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1SendRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mailboxes/$mailboxId/export': {
+      id: '/api/mailboxes/$mailboxId/export'
+      path: '/api/mailboxes/$mailboxId/export'
+      fullPath: '/api/mailboxes/$mailboxId/export'
+      preLoaderRoute: typeof ApiMailboxesMailboxIdExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/messages/$messageId/eml': {
+      id: '/api/messages/$messageId/eml'
+      path: '/api/messages/$messageId/eml'
+      fullPath: '/api/messages/$messageId/eml'
+      preLoaderRoute: typeof ApiMessagesMessageIdEmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/$provider/$endpointId': {
       id: '/api/webhooks/$provider/$endpointId'
       path: '/api/webhooks/$provider/$endpointId'
@@ -952,6 +1033,8 @@ const rootRouteChildren: RootRouteChildren = {
   SiteDotwebmanifestRoute: SiteDotwebmanifestRoute,
   TermsRoute: TermsRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  ApiEventsRoute: ApiEventsRoute,
+  ApiHealthRoute: ApiHealthRoute,
   ApiAttachmentsAttachmentIdRoute: ApiAttachmentsAttachmentIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronSweepRoute: ApiCronSweepRoute,
@@ -960,6 +1043,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1MailboxesRoute: ApiV1MailboxesRoute,
   ApiV1MessagesRoute: ApiV1MessagesRoute,
   ApiV1SendRoute: ApiV1SendRoute,
+  ApiMailboxesMailboxIdExportRoute: ApiMailboxesMailboxIdExportRoute,
+  ApiMessagesMessageIdEmlRoute: ApiMessagesMessageIdEmlRoute,
   ApiWebhooksProviderEndpointIdRoute: ApiWebhooksProviderEndpointIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 
-import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
 import {
   SegmentedControl,
@@ -10,6 +9,7 @@ import {
 } from '#/components/base/segmented-control/segmented-control'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { ErrorState } from '#/components/application/errors/error-state'
+import { Pagination } from '#/components/application/ui/pagination'
 import { EmptyHint, PageSection } from '#/components/admin/ui'
 import {
   adminListAuditFn,
@@ -23,6 +23,80 @@ export const Route = createFileRoute('/admin/logs')({
   head: () => ({ meta: [{ title: '系统日志 · 管理后台' }] }),
   component: AdminLogs,
 })
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  'webhook.create': '创建 Webhook',
+  'webhook.update': '修改 Webhook',
+  'webhook.delete': '删除 Webhook',
+  'level.create': '创建等级',
+  'level.update': '修改等级',
+  'level.set_default': '设为默认等级',
+  'level.delete': '删除等级',
+  'upgrade_code.create': '创建升级码',
+  'upgrade_code.update': '修改升级码',
+  'upgrade_code.delete': '删除升级码',
+  'site.update': '修改站点配置',
+  'provider.create': '创建服务商',
+  'provider.update': '修改服务商',
+  'provider.delete': '删除服务商',
+  'domain.create': '添加域名',
+  'domain.verify': '验证域名',
+  'domain.update': '修改域名',
+  'domain.delete': '删除域名',
+  'mailbox.status': '修改邮箱状态',
+  'mailbox.delete': '删除邮箱',
+  'user.update': '修改用户',
+  'user.revoke_sessions': '强制用户下线',
+  'login_method.create': '添加登录方式',
+  'login_method.update': '修改登录方式',
+  'login_method.delete': '删除登录方式',
+}
+
+const TARGET_TYPE_LABELS: Record<string, string> = {
+  auth_provider: '登录方式',
+  domain: '域名',
+  level_upgrade_code: '升级码',
+  mailbox: '邮箱',
+  provider: '服务商',
+  site: '站点',
+  user: '用户',
+  user_level: '等级',
+  webhook: 'Webhook',
+}
+
+const WEBHOOK_STATUS_LABELS: Record<string, string> = {
+  processed: '已处理',
+  failed: '失败',
+  ignored: '已忽略',
+  received: '处理中',
+}
+
+const UNROUTED_REASON_LABELS: Record<string, string> = {
+  unknown: '找不到邮箱',
+  expired: '临时邮箱已失效',
+  domain_disabled: '域名已停收',
+  mailbox_disabled: '邮箱已停用',
+  account_disabled: '账号不可用',
+  provider_mismatch: '服务商不匹配',
+  blocked: '发件人已拉黑',
+}
+
+function auditActionLabel(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action
+}
+
+function targetTypeLabel(type: string | null): string {
+  if (!type) return '系统'
+  return TARGET_TYPE_LABELS[type] ?? type
+}
+
+function webhookStatusLabel(status: string): string {
+  return WEBHOOK_STATUS_LABELS[status] ?? status
+}
+
+function unroutedReasonLabel(reason: string): string {
+  return UNROUTED_REASON_LABELS[reason] ?? reason
+}
 
 const PAGE_SIZE = 50
 
@@ -121,7 +195,7 @@ function AdminLogs() {
                     >
                       <div className="min-w-0">
                         <p className="truncate text-body-regular text-text-primary">
-                          {row.action}
+                          {auditActionLabel(row.action)}
                           {row.targetId ? (
                             <span className="text-text-tertiary">
                               {' '}
@@ -135,7 +209,7 @@ function AdminLogs() {
                         </p>
                       </div>
                       <Chip className="shrink-0" color="gray">
-                        {row.targetType ?? 'system'}
+                        {targetTypeLabel(row.targetType)}
                       </Chip>
                     </div>
                   ))
@@ -166,7 +240,7 @@ function AdminLogs() {
                               : 'gray'
                         }
                       >
-                        {row.status}
+                        {webhookStatusLabel(row.status)}
                       </Chip>
                     </div>
                   ))
@@ -203,36 +277,20 @@ function AdminLogs() {
                         </p>
                       </div>
                       <Chip className="shrink-0" color="yellow">
-                        {row.reason}
+                        {unroutedReasonLabel(row.reason)}
                       </Chip>
                     </div>
                   ))
                 : null}
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <span className="text-caption-1-regular text-text-tertiary">
-                第 {offset + 1}–{offset + rows.length} 条
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  size="small"
-                  variant="secondary"
-                  disabled={offset === 0}
-                  onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                >
-                  上一页
-                </Button>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  disabled={!active.data?.hasMore}
-                  onClick={() => setOffset(offset + PAGE_SIZE)}
-                >
-                  下一页
-                </Button>
-              </div>
-            </div>
+            <Pagination
+              offset={offset}
+              pageSize={PAGE_SIZE}
+              count={rows.length}
+              hasMore={active.data?.hasMore}
+              onChange={setOffset}
+            />
           </>
         ) : null}
       </PageSection>

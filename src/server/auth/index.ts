@@ -80,7 +80,7 @@ async function loadAuthProviders(): Promise<ProviderRow[]> {
  *   - 站点开启邮箱验证时，目标账号必须已验证，避免抢注同名邮箱冒领管理员；
  *   - 站点配置读取失败时不提权（fail closed），下次实例重建或账号更新时再试。
  */
-async function promoteBootstrapAdmin() {
+export async function promoteBootstrapAdmin() {
   const target = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase()
   if (!target) return
 
@@ -103,9 +103,15 @@ async function promoteBootstrapAdmin() {
   ).at(0)
   if (!candidate) return
 
-  const settings = await getSiteSettings().catch(() => null)
-  if (!settings) return
-  if (settings.emailVerificationRequired && !candidate.emailVerified) return
+  // 无论站点是否开启邮箱验证，引导管理员都必须先证明邮箱所有权。
+  // 否则在默认（不验证）配置下，谁先注册这个地址谁就拿到 admin。
+  if (!candidate.emailVerified) {
+    logError(
+      '[asms2] bootstrap admin skipped: email not verified',
+      new Error('BOOTSTRAP_ADMIN_EMAIL candidate is not verified'),
+    )
+    return
+  }
 
   await db
     .update(schema.user)

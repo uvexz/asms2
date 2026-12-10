@@ -179,7 +179,28 @@ Bitwarden 配置:
 
 接口同时支持 `OPTIONS` 预检并返回 CORS 头,便于需要在浏览器发起请求的客户端。
 
-## 6. 错误码
+## 6. 导出
+
+两个接口都要求会话登录，只能导出当前用户自己的邮件；响应带 `Content-Disposition: attachment`。
+
+### 单封 EML
+
+`GET /api/messages/{messageId}/eml`
+
+返回 `message/rfc822`。包含发件人、收件人、抄送、主题、日期、Message-ID、Reply-To、会话头与正文；
+已转存到对象存储的附件以 base64 写入 `multipart/mixed`，未转存的附件省略，并在
+`X-ASMS2-Export-Note` 中说明数量。
+
+### 邮箱 MBOX
+
+`GET /api/mailboxes/{mailboxId}/export?format=mbox&folder=all`
+
+- `folder`：`all`（默认，不含回收站）/ `inbox` / `sent` / `spam` / `archive`。
+- 每条邮件以 `From <发件人> <日期>` 分隔，正文使用 base64，避免 `From ` 行转义问题。
+- 单次最多 5000 封，超出返回 413；响应头 `X-ASMS2-Export-Count` 给出实际封数。
+- 邮箱必须属于当前用户；不存在或无权访问返回 404。
+
+## 7. 错误码
 
 出错时一律是这个形状，前端可以直接按 `code` 分支：
 
@@ -210,7 +231,7 @@ Bitwarden 配置:
 | `internal`              | 500  | 未预期错误                             |
 | `not_implemented`       | 501  | 服务商能力未接入                       |
 
-## 7. 收件 Webhook（服务商 → 本站）
+## 8. 收件 Webhook（服务商 → 本站）
 
 `POST /api/webhooks/{provider}/{endpointId}`
 

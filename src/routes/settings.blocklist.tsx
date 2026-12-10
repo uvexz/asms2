@@ -11,7 +11,10 @@ import { Select, SelectItem } from '#/components/base/select/select'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
-import { EmptyHint, PageSection } from '#/components/admin/ui'
+import {
+  EmptyHint,
+  PageSection,
+} from '#/components/application/ui/page-section'
 import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import {

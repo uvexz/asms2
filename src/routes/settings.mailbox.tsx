@@ -1,9 +1,14 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   RiAddLine,
   RiDeleteBinLine,
+  RiDownloadLine,
   RiFileCopyLine,
   RiMailOpenLine,
   RiRefreshLine,
@@ -13,11 +18,14 @@ import { Button } from '#/components/base/buttons/button'
 import { IconButton } from '#/components/base/buttons/icon-button'
 import { Chip } from '#/components/base/badges/chip'
 import { Counter } from '#/components/base/badges/counter'
-import { AlertDialog } from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
-import { EmptyHint, PageSection } from '#/components/admin/ui'
+import { ConfirmDeleteDialog } from '#/components/application/ui/confirm-delete-dialog'
+import {
+  EmptyHint,
+  PageSection,
+} from '#/components/application/ui/page-section'
 import { CreateMailboxModal } from '#/components/mail/create-mailbox-modal'
 import { requestMailRefresh } from '#/components/mail/refresh-bus'
 import {
@@ -25,9 +33,10 @@ import {
   mailboxesInfiniteQuery,
   remainingLabel,
   removeMailboxFromCaches,
+  unwrap,
 } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
-import { removeMailboxFn } from '#/server/fns/mail'
+import { listUncertainSendsFn, removeMailboxFn } from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
 
 export const Route = createFileRoute('/settings/mailbox')({
@@ -55,8 +64,14 @@ function MailboxSettingsPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const query = useInfiniteQuery(mailboxesInfiniteQuery())
+  const uncertainQuery = useQuery({
+    queryKey: queryKeys.uncertainSends,
+    queryFn: async () => unwrap(await listUncertainSendsFn()),
+    staleTime: 30_000,
+  })
   const [createOpen, setCreateOpen] = useState(false)
   const [deleting, setDeleting] = useState<MailboxView | null>(null)
+  const [exportingId, setExportingId] = useState<string | null>(null)
 
   const mailboxes = useMemo(() => {
     const seen = new Set<string>()
@@ -86,6 +101,42 @@ function MailboxSettingsPage() {
     setDeleting(null)
     void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
     requestMailRefresh()
+  }
+
+  async function exportMbox(item: MailboxView) {
+    if (exportingId) return
+    setExportingId(item.id)
+    try {
+      const response = await fetch(
+        `/api/mailboxes/${encodeURIComponent(item.id)}/export?format=mbox`,
+      )
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          error?: { message?: string }
+        } | null
+        throw new Error(payload?.error?.message ?? '导出失败')
+      }
+      const blob = await response.blob()
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const utf8 = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+      const ascii = disposition.match(/filename="?([^";]+)"?/i)?.[1]
+      const filename = utf8
+        ? decodeURIComponent(utf8)
+        : ascii || `${item.address}-export.mbox`
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      anchor.click()
+      URL.revokeObjectURL(url)
+      toast.success('邮箱已导出')
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : '导出失败，请稍后重试',
+      )
+    } finally {
+      setExportingId(null)
+    }
   }
 
   function renderList(items: MailboxView[], empty: string) {
@@ -141,6 +192,14 @@ function MailboxSettingsPage() {
                       search: { folder: 'inbox', mailboxId: item.id },
                     })
                   }
+                />
+                <IconButton
+                  size="small"
+                  icon={RiDownloadLine}
+                  aria-label={`导出 ${item.address} 的 MBOX`}
+                  aria-busy={exportingId === item.id}
+                  disabled={Boolean(exportingId)}
+                  onClick={() => void exportMbox(item)}
                 />
                 <IconButton
                   size="small"
@@ -200,6 +259,39 @@ function MailboxSettingsPage() {
         />
       ) : null}
 
+      {uncertainQuery.data && uncertainQuery.data.length > 0 ? (
+        <PageSection
+          title={`待确认的发件（${uncertainQuery.data.length}）`}
+          description="网络或服务商超时导致结果未知。系统不会自动重发；请先核对服务商后台，确认未送达后再重新发送。"
+        >
+          <div className="flex flex-col gap-2">
+            {uncertainQuery.data.map((item) => (
+              <div
+                key={item.requestId}
+                className="flex flex-col gap-1 rounded-xl border border-border-button-default px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-body-medium text-text-primary">
+                    {item.subject || '（无主题）'}
+                  </span>
+                  <time className="text-caption-1-regular text-text-tertiary">
+                    {formatDateTime(item.updatedAt)}
+                  </time>
+                </div>
+                <p className="break-all text-caption-1-regular text-text-secondary">
+                  {item.mailboxAddress} → {item.to.join(', ') || '（无收件人）'}
+                </p>
+                {item.error ? (
+                  <p className="break-all text-caption-1-regular text-text-error-primary">
+                    {item.error}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </PageSection>
+      ) : null}
+
       <PageSection
         title={`长期邮箱（${permanent.length}）`}
         description="长期有效，可正常收发"
@@ -229,7 +321,7 @@ function MailboxSettingsPage() {
 
       <CreateMailboxModal isOpen={createOpen} onOpenChange={setCreateOpen} />
 
-      <AlertDialog
+      <ConfirmDeleteDialog
         isOpen={Boolean(deleting)}
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
@@ -240,8 +332,6 @@ function MailboxSettingsPage() {
             ? `确定删除「${deleting.address}」吗？删除后将无法再查看该邮箱中的邮件或继续收信，且该地址在冷却期内不能被重新注册。`
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
         pendingLabel="删除中…"
         onConfirm={remove}
       />

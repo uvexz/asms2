@@ -2,23 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import {
-  RiArchiveLine,
-  RiArrowLeftLine,
-  RiAttachment2,
   RiCornerUpLeftLine,
-  RiDeleteBinLine,
+  RiDownloadLine,
   RiForbidLine,
-  RiInboxLine,
   RiMailOpenLine,
-  RiMailUnreadLine,
-  RiSpam2Line,
-  RiStarFill,
-  RiStarLine,
+  RiReplyAllLine,
+  RiShareForwardLine,
 } from '@remixicon/react'
 
-import { Button } from '#/components/base/buttons/button'
-import { IconButton } from '#/components/base/buttons/icon-button'
-import { Chip } from '#/components/base/badges/chip'
+import { Button, ButtonLink } from '#/components/base/buttons/button'
 import { Divider } from '#/components/base/divider/divider'
 import {
   Modal,
@@ -29,7 +21,6 @@ import {
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import {
-  formatBytes,
   formatDateTime,
   messageQuery,
   threadQuery,
@@ -41,9 +32,14 @@ import {
 } from '#/lib/api'
 import { splitMailboxAddress } from '#/lib/email-address'
 import { queryKeys } from '#/lib/query-keys'
-import { cx } from '#/utils/cx'
 import { blockMessageSenderFn, updateMessageFn } from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
+import { AttachmentList } from './reader/attachment-list'
+import { MessageBody } from './reader/message-body'
+import { MessageHeader } from './reader/message-header'
+import { ReaderToolbar } from './reader/reader-toolbar'
+import { ThreadPanel } from './reader/thread-panel'
+import { buildSrcDoc } from './reader/reader-utils'
 import { ErrorState } from '#/components/application/errors/error-state'
 import {
   ScrollFade,
@@ -51,21 +47,6 @@ import {
 } from '#/components/foundations/scroll-fade/scroll-fade'
 
 import { useCompose } from './compose-context'
-
-function buildSrcDoc(html: string, allowRemoteImages: boolean) {
-  const imgSrc = allowRemoteImages
-    ? "'self' https: http: data: cid:"
-    : 'data: cid:'
-  return `<!doctype html><html><head><meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${imgSrc}; style-src 'unsafe-inline'; font-src data:;" />
-<base target="_blank" />
-<style>
-  html,body{margin:0;padding:16px;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1f2937;background:#fff;word-break:break-word;}
-  img{max-width:100%;height:auto;} table{max-width:100%;border-collapse:collapse;}
-  a{color:#185fa5;} blockquote{margin:0;padding-left:12px;border-left:3px solid #e5e7eb;color:#4b5563;}
-  pre{white-space:pre-wrap;word-break:break-word;}
-</style></head><body>${html}</body></html>`
-}
 
 const rootApi = getRouteApi('__root__')
 
@@ -85,6 +66,7 @@ export function MessageReader({
   const { progress, onScroll, reset } = useScrollFade()
   const markUnreadId = useRef<string | null>(null)
   const autoReadId = useRef<string | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     // 换邮件必须重置：上一封放行过的远程图片不能延续到下一封（隐私）
@@ -92,6 +74,7 @@ export function MessageReader({
     setBlockOpen(false)
     markUnreadId.current = null
     autoReadId.current = null
+    scrollRef.current?.scrollTo({ top: 0 })
     reset()
   }, [messageId, reset])
 
@@ -197,6 +180,8 @@ export function MessageReader({
       ? '临时邮箱默认仅支持收信，暂不支持回复'
       : undefined
   const senderDomain = splitMailboxAddress(message.fromAddress).domain
+  // 列表/工单类邮件用 Reply-To 指定回信地址；没有时才退回发件地址
+  const replyTarget = message.replyTo[0] ?? message.fromAddress
 
   async function act(
     action: 'trash' | 'unread' | 'star' | 'archive' | 'spam' | 'inbox',
@@ -285,241 +270,129 @@ export function MessageReader({
     }
   }
 
+  function openReply(all: boolean) {
+    if (!message || !canReply || !fromMailbox) return
+    const subject = message.subject?.startsWith('Re:')
+      ? message.subject
+      : `Re: ${message.subject ?? ''}`
+    const cc = all
+      ? Array.from(
+          new Set(
+            [...message.to, ...message.cc].filter((address) => {
+              const lower = address.toLowerCase()
+              return (
+                lower !== message.mailboxAddress.toLowerCase() &&
+                lower !== replyTarget.toLowerCase()
+              )
+            }),
+          ),
+        ).join(', ')
+      : undefined
+    openCompose({
+      fromMailboxId: fromMailbox.id,
+      to: replyTarget,
+      cc,
+      inReplyTo: message.id,
+      subject,
+    })
+  }
+
+  function openForward() {
+    if (!message || !canReply || !fromMailbox) return
+    const header = [
+      '---------- 转发邮件 ----------',
+      `发件人：${message.fromName ? `${message.fromName} <${message.fromAddress}>` : message.fromAddress}`,
+      `时间：${formatDateTime(message.receivedAt)}`,
+      `收件人：${message.to.join(', ') || '（无）'}`,
+      message.cc.length > 0 ? `抄送：${message.cc.join(', ')}` : '',
+      '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+    openCompose({
+      fromMailboxId: fromMailbox.id,
+      subject: message.subject?.startsWith('Fwd:')
+        ? message.subject
+        : `Fwd: ${message.subject ?? ''}`,
+      text: `${header}${message.text ?? ''}`,
+    })
+  }
+
   return (
     <section className="flex min-w-0 flex-1 flex-col bg-background-primary-default">
-      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-separator-border px-3">
-        <IconButton
-          className="md:hidden"
-          size="small"
-          icon={RiArrowLeftLine}
-          aria-label="返回列表"
-          onClick={() =>
-            void navigate({ to: '/mail', search: (prev) => ({ ...prev }) })
-          }
-        />
-        {/* 发件箱里的邮件没有「回复」语义：回复会把自己变成收件人 */}
-        {message.direction === 'inbound' ? (
-          <IconButton
-            size="small"
-            icon={RiCornerUpLeftLine}
-            aria-label="回复"
-            title={replyDisabledHint}
-            disabled={!canReply}
-            onClick={() => {
-              if (!canReply || !fromMailbox) return
-              openCompose({
-                fromMailboxId: fromMailbox.id,
-                to: message.fromAddress,
-                inReplyTo: message.id,
-                subject: message.subject?.startsWith('Re:')
-                  ? message.subject
-                  : `Re: ${message.subject ?? ''}`,
-              })
-            }}
-          />
-        ) : null}
-        <IconButton
-          size="small"
-          icon={message.isStarred ? RiStarFill : RiStarLine}
-          aria-label={message.isStarred ? '取消星标' : '加星标'}
-          disabled={updating}
-          onClick={() => void act('star')}
-        />
-        <IconButton
-          size="small"
-          icon={message.folder === 'archive' ? RiInboxLine : RiArchiveLine}
-          aria-label={message.folder === 'archive' ? '移回收件箱' : '移入归档'}
-          disabled={updating}
-          onClick={() =>
-            void act(message.folder === 'archive' ? 'inbox' : 'archive')
-          }
-        />
-        <IconButton
-          size="small"
-          icon={message.folder === 'spam' ? RiInboxLine : RiSpam2Line}
-          aria-label={message.folder === 'spam' ? '移回收件箱' : '标记垃圾邮件'}
-          disabled={updating}
-          onClick={() => void act(message.folder === 'spam' ? 'inbox' : 'spam')}
-        />
-        {/* 发件箱里的邮件没有可拉黑的发件人：from 是自己的邮箱 */}
-        {message.direction === 'inbound' ? (
-          <IconButton
-            size="small"
-            icon={RiForbidLine}
-            aria-label="拉黑发件人"
-            title="拉黑发件地址或发件域名"
-            disabled={blocking}
-            onClick={() => setBlockOpen(true)}
-          />
-        ) : null}
-        <IconButton
-          size="small"
-          icon={RiMailUnreadLine}
-          aria-label="标记未读"
-          disabled={updating}
-          onClick={() => void act('unread')}
-        />
-        <IconButton
-          size="small"
-          icon={RiDeleteBinLine}
-          aria-label="移入回收站"
-          disabled={updating}
-          onClick={() => void act('trash')}
-        />
-        <div className="flex-1" />
-        <span className="hidden text-caption-1-regular text-text-tertiary md:block">
-          {formatDateTime(message.receivedAt)}
-        </span>
-      </header>
+      <ReaderToolbar
+        direction={message.direction}
+        isStarred={message.isStarred}
+        folder={message.folder}
+        receivedAt={formatDateTime(message.receivedAt)}
+        updating={updating}
+        blocking={blocking}
+        canReply={canReply}
+        replyDisabledHint={replyDisabledHint}
+        onBack={() =>
+          void navigate({ to: '/mail', search: (prev) => ({ ...prev }) })
+        }
+        onReply={() => openReply(false)}
+        onStar={() => void act('star')}
+        onToggleArchive={() =>
+          void act(message.folder === 'archive' ? 'inbox' : 'archive')
+        }
+        onToggleSpam={() =>
+          void act(message.folder === 'spam' ? 'inbox' : 'spam')
+        }
+        onBlock={() => setBlockOpen(true)}
+        onUnread={() => void act('unread')}
+        onTrash={() => void act('trash')}
+      />
 
       <div className="relative min-h-0 flex-1">
-        <div onScroll={onScroll} className="h-full overflow-y-auto">
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          className="h-full overflow-y-auto"
+        >
           <div className="flex flex-col gap-4 p-5 lg:p-8">
-            <div className="flex flex-col gap-1">
-              <h1 className="text-title-3-semibold text-text-primary">
-                {message.subject || '(无主题)'}
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption-1-regular text-text-tertiary">
-                <span className="text-body-medium text-text-secondary">
-                  {message.fromName || message.fromAddress}
-                </span>
-                <span>&lt;{message.fromAddress}&gt;</span>
-                {message.to.length > 0 ? (
-                  <span>发给 {message.to.join(', ')}</span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Chip color="neutral">{message.mailboxAddress}</Chip>
-                <Chip color="blue">
-                  {message.direction === 'inbound' ? '收件' : '发件'}
-                </Chip>
-                {message.attachments.length > 0 ? (
-                  <Chip color="gray">{message.attachments.length} 个附件</Chip>
-                ) : null}
-              </div>
-            </div>
+            <MessageHeader
+              subject={message.subject}
+              fromName={message.fromName}
+              fromAddress={message.fromAddress}
+              replyTo={message.replyTo}
+              to={message.to}
+              mailboxAddress={message.mailboxAddress}
+              direction={message.direction}
+              attachmentCount={message.attachments.length}
+            />
 
-            {thread.data && thread.data.length > 1 ? (
-              <div className="flex flex-col gap-1 rounded-xl border border-separator-border p-2">
-                <p className="px-2 text-caption-1-regular text-text-tertiary">
-                  本会话共 {thread.data.length} 封
-                </p>
-                {thread.data.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={item.id === messageId}
-                    aria-current={item.id === messageId ? 'true' : undefined}
-                    onClick={() =>
-                      void navigate({
-                        to: '/mail/$messageId',
-                        params: { messageId: item.id },
-                        search: (prev) => ({ ...prev }),
-                      })
-                    }
-                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-start text-caption-1-regular hover:bg-background-tertiary-default disabled:bg-background-tertiary-default"
-                  >
-                    <span
-                      className={cx(
-                        'shrink-0',
-                        item.isRead
-                          ? 'text-text-secondary'
-                          : 'text-text-primary',
-                      )}
-                    >
-                      {item.direction === 'outbound'
-                        ? '我'
-                        : item.fromName || item.fromAddress}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-text-tertiary">
-                      {item.snippet}
-                    </span>
-                    <span className="shrink-0 text-text-tertiary">
-                      {new Date(item.receivedAt).toLocaleString()}
-                    </span>
-                  </button>
-                ))}
-              </div>
+            {thread.data ? (
+              <ThreadPanel
+                total={thread.data.total}
+                items={thread.data.items}
+                activeId={messageId}
+                onOpen={(id) =>
+                  void navigate({
+                    to: '/mail/$messageId',
+                    params: { messageId: id },
+                    search: (prev) => ({ ...prev }),
+                  })
+                }
+              />
             ) : null}
 
             <Divider />
 
-            {message.attachments.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {message.attachments.map((file) => {
-                  const inner = (
-                    <>
-                      <RiAttachment2 className="size-4" aria-hidden />
-                      {file.filename}
-                      <span className="text-text-tertiary">
-                        {formatBytes(file.size)}
-                      </span>
-                    </>
-                  )
-                  const cls =
-                    'inline-flex items-center gap-2 rounded-lg border border-border-button-default px-3 py-2 text-caption-1-regular text-text-secondary'
-                  return message.attachmentDownload ? (
-                    <a
-                      key={file.id}
-                      href={`/api/attachments/${encodeURIComponent(file.id)}`}
-                      rel="noreferrer"
-                      title="下载附件"
-                      className={cx(
-                        cls,
-                        'hover:bg-background-tertiary-default',
-                      )}
-                    >
-                      {inner}
-                    </a>
-                  ) : (
-                    <span
-                      key={file.id}
-                      title="管理员未开启附件下载，仅展示附件名与大小"
-                      className={cls}
-                    >
-                      {inner}
-                    </span>
-                  )
-                })}
-              </div>
-            ) : null}
+            <AttachmentList
+              files={message.attachments}
+              direction={message.direction}
+              downloadEnabled={message.attachmentDownload}
+            />
 
-            {message.html ? (
-              <div className="overflow-hidden rounded-xl border border-separator-border">
-                {!allowImages ? (
-                  <div className="flex items-center justify-between gap-3 border-b border-separator-border bg-background-tertiary-default px-4 py-2">
-                    <span className="text-caption-1-regular text-text-secondary">
-                      为防止追踪你的阅读行为，邮件中的外部图片已默认隐藏
-                    </span>
-                    <Button
-                      size="small"
-                      variant="ghost"
-                      onClick={() => setAllowImages(true)}
-                    >
-                      显示图片
-                    </Button>
-                  </div>
-                ) : null}
-                <iframe
-                  title="邮件正文"
-                  // allow-scripts 故意不给：邮件内容无法执行脚本。
-                  // allow-popups-to-escape-sandbox 必须给：否则用户点链接打开的新标签页
-                  // 会继承沙箱标志（等于未授予 allow-scripts），目标站点 JS 被禁用，
-                  // 登录/支付类页面直接白屏（审计 H1）。逃逸后的弹窗是独立顶层上下文，
-                  // 邮件内容无法控制它；链接已强制 rel="noopener noreferrer nofollow"。
-                  sandbox="allow-popups allow-popups-to-escape-sandbox"
-                  referrerPolicy="no-referrer"
-                  srcDoc={srcDoc}
-                  // 故意用 bg-white 而不是语义 token：srcDoc 里的邮件画布固定是 #fff，
-                  // 换成会随暗色模式翻转的 token 会在加载瞬间露出与正文不一致的底色。
-                  className="h-[60vh] w-full bg-white"
-                />
-              </div>
-            ) : (
-              <pre className="whitespace-pre-wrap break-words text-body-regular text-text-primary">
-                {message.text || '（无正文）'}
-              </pre>
-            )}
+            <MessageBody
+              html={message.html}
+              text={message.text}
+              srcDoc={srcDoc}
+              allowImages={allowImages}
+              onAllowImages={() => setAllowImages(true)}
+            />
 
             {message.direction === 'inbound' ? (
               <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -528,19 +401,36 @@ export function MessageReader({
                   leadingIcon={RiCornerUpLeftLine}
                   title={replyDisabledHint}
                   disabled={!canReply}
-                  onClick={() => {
-                    if (!canReply || !fromMailbox) return
-                    openCompose({
-                      fromMailboxId: fromMailbox.id,
-                      to: message.fromAddress,
-                      subject: message.subject?.startsWith('Re:')
-                        ? message.subject
-                        : `Re: ${message.subject ?? ''}`,
-                    })
-                  }}
+                  onClick={() => openReply(false)}
                 >
                   回复
                 </Button>
+                <Button
+                  variant="secondary"
+                  leadingIcon={RiReplyAllLine}
+                  title={replyDisabledHint}
+                  disabled={!canReply}
+                  onClick={() => openReply(true)}
+                >
+                  回复全部
+                </Button>
+                <Button
+                  variant="secondary"
+                  leadingIcon={RiShareForwardLine}
+                  title={replyDisabledHint}
+                  disabled={!canReply}
+                  onClick={openForward}
+                >
+                  转发
+                </Button>
+                <ButtonLink
+                  variant="secondary"
+                  leadingIcon={RiDownloadLine}
+                  href={`/api/messages/${encodeURIComponent(message.id)}/eml`}
+                  download
+                >
+                  导出 EML
+                </ButtonLink>
                 {replyDisabledHint ? (
                   <span className="text-caption-1-regular text-text-tertiary">
                     {replyDisabledHint}

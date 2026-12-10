@@ -4,6 +4,7 @@ import { RiMenuLine } from '@remixicon/react'
 
 import { IconButton } from '#/components/base/buttons/icon-button'
 import { Drawer, DrawerBody } from '#/components/base/drawer/drawer'
+import { CommandPalette } from '#/components/command-palette/command-palette'
 import { cx } from '#/utils/cx'
 
 export function AppShell({
@@ -57,6 +58,7 @@ export function AppShell({
             onClick={() => setNavOpen(true)}
           />
           {header}
+          <CommandPalette />
         </header>
         {fixed ? (
           <main className="flex min-h-0 flex-1">{children}</main>

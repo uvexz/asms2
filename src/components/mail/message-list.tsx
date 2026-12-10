@@ -14,7 +14,6 @@ import {
 
 import { Button } from '#/components/base/buttons/button'
 import { Skeleton } from '#/components/base/skeleton/skeleton'
-import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
 import {
@@ -31,6 +30,8 @@ import {
   refreshMessageFirstPage,
   unwrap,
 } from '#/lib/api'
+import { useEventConnection } from '#/lib/events'
+import { queryKeys } from '#/lib/query-keys'
 import { updateMessageFn } from '#/server/fns/mail'
 
 import { subscribeMailRefresh } from './refresh-bus'
@@ -43,6 +44,7 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
   const search = mailRoute.useSearch()
   const navigate = useNavigate({ from: '/mail' })
   const queryClient = useQueryClient()
+  const sseConnected = useEventConnection()
   const scrollRef = useRef<HTMLDivElement>(null)
   const { progress, onScroll, reset } = useScrollFade()
   const lastRefreshRef = useRef(0)
@@ -66,6 +68,8 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
     lastRefreshRef.current = now
     try {
       await refreshMessageFirstPage(queryClient, filters)
+      // 列表与侧栏未读数同源刷新，避免新信已出现、徽标却晚 40 秒
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mailboxes })
     } catch {
       // 轮询失败不打扰用户；列表自身的错误态与重试按钮负责显式失败
     }
@@ -77,13 +81,16 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
   )
 
   useEffect(() => {
-    if (!query.isSuccess) return
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'hidden') return
-      void refreshFirstPage()
-    }, POLL_INTERVAL)
+    // 失败后仍继续轮询：否则一次网络抖动会让自动刷新永久停摆，只能手动重试
+    const timer = setInterval(
+      () => {
+        if (document.visibilityState === 'hidden') return
+        void refreshFirstPage()
+      },
+      sseConnected ? 300_000 : POLL_INTERVAL,
+    )
     return () => clearInterval(timer)
-  }, [query.isSuccess, refreshFirstPage])
+  }, [refreshFirstPage, sseConnected])
 
   // 首次进入某个筛选条件时，若缓存已经过期就先补一次首页：
   // 挂载时不再重取全部分页，但也不该让人对着旧列表等满一个轮询周期。
@@ -177,11 +184,8 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
     >
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-separator-border px-4">
         <span className="text-caption-1-semibold text-text-tertiary">
-          {query.isError ? '加载失败' : `${items.length} 个会话`}
+          {query.isError ? '加载失败' : `已加载 ${items.length} 个会话`}
         </span>
-        {query.isFetching && !query.isLoading ? (
-          <Spinner className="size-4" />
-        ) : null}
       </div>
 
       <div className="relative min-h-0 flex-1">

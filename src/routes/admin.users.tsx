@@ -12,6 +12,7 @@ import { Switch } from '#/components/base/switch/switch'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
+import { Pagination } from '#/components/application/ui/pagination'
 import { PageSection } from '#/components/admin/ui'
 import {
   adminListLevelsFn,
@@ -151,29 +152,14 @@ function AdminUsers() {
         </div>
 
         {rows.length > 0 ? (
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <span className="text-caption-1-regular text-text-tertiary">
-              第 {offset + 1}–{offset + rows.length} 位
-            </span>
-            <div className="flex gap-2">
-              <Button
-                size="small"
-                variant="secondary"
-                disabled={offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-              >
-                上一页
-              </Button>
-              <Button
-                size="small"
-                variant="secondary"
-                disabled={!query.data?.hasMore}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
-              >
-                下一页
-              </Button>
-            </div>
-          </div>
+          <Pagination
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            count={rows.length}
+            hasMore={query.data?.hasMore}
+            onChange={setOffset}
+            unit="位"
+          />
         ) : null}
       </PageSection>
     </div>

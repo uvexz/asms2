@@ -18,7 +18,7 @@ import {
   webhookEvent,
 } from '#/db/schema'
 import { logError } from '#/server/errors'
-import { getSiteSettings } from '#/server/settings'
+import { getSiteSettings, setMeta } from '#/server/settings'
 import { runAutoUpgradeSweep } from '#/server/level-upgrade'
 import { getLevelsCache } from '#/server/levels-cache'
 import { refundSendQuota } from '#/server/mail/quota'
@@ -38,6 +38,34 @@ const DELETED_MAILBOX_BATCH = 100
 const USAGE_RETENTION_DAYS = 90
 const AUDIT_RETENTION_DAYS = 365
 const UNCERTAIN_REQUEST_RETENTION_DAYS = 90
+const SWEEP_LEASE_KEY = 'sweep:lease'
+const SWEEP_LAST_STARTED_KEY = 'sweep:last_started_at'
+const SWEEP_LAST_SUCCESS_KEY = 'sweep:last_success_at'
+const SWEEP_LAST_DURATION_KEY = 'sweep:last_duration_ms'
+const SWEEP_LAST_STATS_KEY = 'sweep:last_stats'
+
+/**
+ * 单飞租约：多实例或上一轮未结束时，避免两个 sweep 重叠。
+ * 租约写在 app_meta，值是过期时间（毫秒时间戳）；过期后其他实例可抢占，
+ * 进程崩溃不会留下永久锁。
+ */
+export async function acquireSweepLease(ttlMs = 60_000): Promise<boolean> {
+  const now = Date.now()
+  const expires = now + Math.max(5_000, ttlMs)
+  const result = await db.run(sql`
+    insert into app_meta (key, value, updated_at)
+    values (${SWEEP_LEASE_KEY}, ${String(expires)}, unixepoch())
+    on conflict(key) do update set
+      value = excluded.value,
+      updated_at = unixepoch()
+    where cast(app_meta.value as integer) < ${now}
+  `)
+  return Number(result.rowsAffected) > 0
+}
+
+export async function releaseSweepLease(): Promise<void> {
+  await setMeta(SWEEP_LEASE_KEY, '0')
+}
 
 export interface SweepStats {
   expiredMailboxes: number
@@ -71,6 +99,8 @@ async function optimizePlanner() {
  * 全部用「先算时间点，再按索引扫」的写法，避免 SQLite 里做时间函数运算。
  */
 export async function sweep(): Promise<SweepStats> {
+  const startedAt = Date.now()
+  await setMeta(SWEEP_LAST_STARTED_KEY, String(startedAt))
   const settings = await getSiteSettings()
   const now = Date.now()
   const counters: PurgeCounters = emptyPurgeCounters()
@@ -81,7 +111,9 @@ export async function sweep(): Promise<SweepStats> {
     .where(
       and(
         eq(mailbox.kind, 'temp'),
-        eq(mailbox.status, 'active'),
+        // 停用的临时邮箱同样要过期：否则 address 永远占着唯一索引，
+        // 用户自己删不掉（getMailboxOrThrow 对 disabled 返回 403），只能等管理员手动删。
+        or(eq(mailbox.status, 'active'), eq(mailbox.status, 'disabled')),
         lt(mailbox.expiresAt, new Date()),
       ),
     )
@@ -364,7 +396,7 @@ export async function sweep(): Promise<SweepStats> {
     }
   })()
 
-  return {
+  const stats: SweepStats = {
     expiredMailboxes: Number(expired.rowsAffected),
     purgedMailboxes: staleTemp.length,
     purgedMessages,
@@ -385,4 +417,12 @@ export async function sweep(): Promise<SweepStats> {
     failedStorageObjects: counters.storageObjectsFailed,
     autoUpgraded,
   }
+
+  const finishedAt = Date.now()
+  await Promise.all([
+    setMeta(SWEEP_LAST_SUCCESS_KEY, String(finishedAt)),
+    setMeta(SWEEP_LAST_DURATION_KEY, String(finishedAt - startedAt)),
+    setMeta(SWEEP_LAST_STATS_KEY, JSON.stringify(stats)).catch(() => undefined),
+  ]).catch(() => undefined)
+  return stats
 }

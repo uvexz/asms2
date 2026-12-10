@@ -22,7 +22,8 @@ vi.mock('#/server/providers', async (importOriginal) => {
   return { ...actual, getProvider: () => fake.current!.provider }
 })
 
-const { sendMail } = await import('#/server/mail/send')
+const { sendMail, getOutboundRequestStatus, listUncertainSends } =
+  await import('#/server/mail/send')
 const { listThread } = await import('#/server/mail/message')
 const { ProviderError } = await import('#/server/providers')
 const { encryptSecret } = await import('#/server/crypto/secret-box')
@@ -157,6 +158,35 @@ describe('幂等发送', () => {
     expect(fake.current!.send).toHaveBeenCalledTimes(1)
   })
 
+  it('uncertain 可按同键查询，且只对当前用户可见', async () => {
+    fake.current!.send.mockRejectedValueOnce(
+      new ProviderError('down', { retryable: true, httpStatus: 503 }),
+    )
+    await expect(sendMail(user, input('k-status'))).rejects.toMatchObject({
+      code: 'send_uncertain',
+    })
+
+    const status = await getOutboundRequestStatus(
+      TEST_USER,
+      'test-key-k-status',
+      MAILBOX,
+    )
+    expect(status.status).toBe('uncertain')
+    expect(status.error).toContain('待确认')
+
+    const pending = await listUncertainSends(TEST_USER)
+    expect(pending).toHaveLength(1)
+    expect(pending[0]).toMatchObject({
+      mailboxAddress: 'sender@t.local',
+      subject: 'hi',
+    })
+
+    await expect(
+      getOutboundRequestStatus('u_other', 'test-key-k-status', MAILBOX),
+    ).rejects.toMatchObject({ code: 'not_found' })
+    expect(await listUncertainSends('u_other')).toHaveLength(0)
+  })
+
   it('超出每日上限 → quota_exceeded 且不调服务商', async () => {
     for (const k of ['q1', 'q2', 'q3']) await sendMail(user, input(k))
     await expect(sendMail(user, input('q4'))).rejects.toMatchObject({
@@ -187,7 +217,10 @@ describe('会话线程', () => {
     expect(sent.headers?.['Message-ID']).toMatch(/^<[0-9a-f]{32}@t\.local>$/)
 
     const thread = await listThread(TEST_USER, 'in_parent')
-    expect(thread.map((t) => t.direction)).toEqual(['inbound', 'outbound'])
+    expect(thread.items.map((t) => t.direction)).toEqual([
+      'inbound',
+      'outbound',
+    ])
     await client.execute("DELETE FROM message WHERE id = 'in_parent'")
   })
 

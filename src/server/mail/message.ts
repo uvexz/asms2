@@ -1,19 +1,22 @@
-import { and, desc, asc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { attachment, mailbox, message, messageBody } from '#/db/schema'
 import { isAttachmentDownloadEnabled } from '#/server/storage/config'
 import { AppError } from '#/server/errors'
 import { containsInsensitive } from '#/server/sql'
+import { parseAddress } from '#/lib/email-address'
 import { ftsMatchIds } from '#/server/mail/fts'
 
 import { getMailboxOrThrow, visibleMailboxFilter } from './mailbox'
 
 export type MessageFolder = 'inbox' | 'sent' | 'trash' | 'spam' | 'archive'
+/** 存储 folder + 跨文件夹的虚拟视图 */
+export type MessageView = MessageFolder | 'starred' | 'unread'
 
 export interface MessageFilters {
   mailboxId?: string
-  folder: MessageFolder
+  folder: MessageView
   q?: string
   cursor?: string
   limit?: number
@@ -78,13 +81,21 @@ export async function listMessages(
   filters: MessageFilters,
 ): Promise<{ items: MessageListItem[]; nextCursor: string | null }> {
   const limit = Math.min(Math.max(filters.limit ?? 30, 1), 50)
+  const isStarredView = filters.folder === 'starred'
+  const isUnreadView = filters.folder === 'unread'
   const conditions = [
     eq(message.userId, userId),
-    eq(message.folder, filters.folder),
     // 与侧栏的 isVisible 对齐：未保留且已过期的临时邮箱不再出现在列表里，
     // 否则会出现「点开一封来自侧栏不存在邮箱的邮件」
     visibleMailboxFilter(),
   ]
+  if (isStarredView) {
+    conditions.push(eq(message.isStarred, true), ne(message.folder, 'trash'))
+  } else if (isUnreadView) {
+    conditions.push(eq(message.isRead, false), ne(message.folder, 'trash'))
+  } else {
+    conditions.push(eq(message.folder, filters.folder as MessageFolder))
+  }
 
   if (filters.mailboxId) {
     conditions.push(eq(message.mailboxId, filters.mailboxId))
@@ -175,6 +186,12 @@ export async function listMessages(
         select count(*) from message m2
         where m2.user_id = ${userId} and m2.thread_key = ${ranked.threadKey}
           and m2.folder <> 'trash'
+          and exists (
+            select 1 from mailbox mb where mb.id = m2.mailbox_id
+              and mb.status <> 'deleted'
+              and (mb.kind <> 'temp' or mb.retained_at is not null
+                or mb.expires_at is null or mb.expires_at > unixepoch())
+          )
       ) end`,
       receivedAt: ranked.receivedAt,
       createdAt: ranked.createdAt,
@@ -222,11 +239,30 @@ export async function listMessages(
   const last = items.at(-1)
   // 空结果时补一次归属校验，区分「邮箱不存在」和「这个邮箱没有邮件」
   if (filters.mailboxId && items.length === 0) {
-    await getMailboxOrThrow(userId, filters.mailboxId, { allowExpired: true })
+    await getMailboxOrThrow(userId, filters.mailboxId, {
+      allowExpired: true,
+      allowDisabled: true,
+    })
   }
   return {
     items,
     nextCursor: hasMore && last ? encodeCursor(last) : null,
+  }
+}
+
+/** Reply-To 存的是原始头字符串数组；解析成可回信的地址，坏数据不阻塞详情。 */
+function parseReplyTo(raw: string | null): string[] {
+  if (!raw) return []
+  try {
+    const values = JSON.parse(raw) as unknown
+    if (!Array.isArray(values)) return []
+    return values
+      .map((value) =>
+        typeof value === 'string' ? parseAddress(value).address : '',
+      )
+      .filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+  } catch {
+    return []
   }
 }
 
@@ -278,6 +314,7 @@ export async function getMessage(
     to: JSON.parse(m.toJson) as string[],
     cc: m.ccJson ? (JSON.parse(m.ccJson) as string[]) : [],
     bcc: m.bccJson ? (JSON.parse(m.bccJson) as string[]) : [],
+    replyTo: parseReplyTo(m.replyToJson),
     receivedAt: m.receivedAt?.getTime() ?? m.createdAt.getTime(),
     createdAt: m.createdAt.getTime(),
     attachments: attachments.map((item) => ({
@@ -402,11 +439,14 @@ export interface ThreadItem {
   receivedAt: number
 }
 
-/** 同一会话键下当前用户可见的邮件（不含回收站），按时间正序，最多 50 封 */
+/**
+ * 同一会话键下当前用户可见的邮件（不含回收站）。
+ * 取最近 50 封后按时间正序返回，同时给出总数，避免长会话只看到最旧的一批。
+ */
 export async function listThread(
   userId: string,
   messageId: string,
-): Promise<ThreadItem[]> {
+): Promise<{ items: ThreadItem[]; total: number }> {
   const base = (
     await db
       .select({ threadKey: message.threadKey })
@@ -414,7 +454,21 @@ export async function listThread(
       .where(and(eq(message.id, messageId), eq(message.userId, userId)))
       .limit(1)
   ).at(0)
-  if (!base?.threadKey) return []
+  if (!base?.threadKey) return { items: [], total: 0 }
+
+  const conditions = and(
+    eq(message.userId, userId),
+    eq(message.threadKey, base.threadKey),
+    ne(message.folder, 'trash'),
+    visibleMailboxCondition(),
+  )
+
+  const totalRow = (
+    await db
+      .select({ count: sql<number>`count(*)` })
+      .from(message)
+      .where(conditions)
+  ).at(0)
 
   const rows = await db
     .select({
@@ -429,18 +483,12 @@ export async function listThread(
       createdAt: message.createdAt,
     })
     .from(message)
-    .where(
-      and(
-        eq(message.userId, userId),
-        eq(message.threadKey, base.threadKey),
-        ne(message.folder, 'trash'),
-        visibleMailboxCondition(),
-      ),
-    )
-    .orderBy(asc(message.receivedAt), asc(message.id))
+    .where(conditions)
+    // 长会话只保留最近 50 封；先倒序截断，再反转成正序展示
+    .orderBy(desc(message.receivedAt), desc(message.id))
     .limit(50)
 
-  return rows.map((row) => ({
+  const items = rows.reverse().map((row) => ({
     id: row.id,
     direction: row.direction,
     folder: row.folder,
@@ -450,4 +498,6 @@ export async function listThread(
     isRead: row.isRead,
     receivedAt: (row.receivedAt ?? row.createdAt).getTime(),
   }))
+
+  return { items, total: Number(totalRow?.count ?? items.length) }
 }

@@ -5,7 +5,8 @@
  * 永远不会被失效的缓存条目。失效时用 `.all` / 无参形式做前缀匹配。
  */
 
-export type MailFolder = 'inbox' | 'sent' | 'trash' | 'spam' | 'archive'
+export type MailFolder =
+  'inbox' | 'sent' | 'trash' | 'spam' | 'archive' | 'starred' | 'unread'
 
 export interface MessageListFilters {
   mailboxId?: string
@@ -27,6 +28,7 @@ export const queryKeys = {
   publicLoginConfig: ['public-login-config'] as const,
   mailboxes: ['mailboxes'] as const,
   quota: ['quota'] as const,
+  uncertainSends: ['uncertain-sends'] as const,
   domains: (kind: 'permanent' | 'temp') => ['domains', kind] as const,
 
   messages: {

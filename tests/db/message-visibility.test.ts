@@ -18,6 +18,8 @@ import {
   truncate,
 } from '../setup/db'
 
+import { removeMailbox } from '#/server/mail/mailbox'
+
 import {
   getMessage,
   listMessages,
@@ -189,13 +191,16 @@ describe('可见性口径', () => {
     await addMessage('m2', 'mb_exp', { thread: '<t1>' })
 
     const thread = await listThread(TEST_USER, 'm1')
-    expect(thread.map((item) => item.id)).toEqual(['m1'])
+    expect(thread.items.map((item) => item.id)).toEqual(['m1'])
+
+    const list = await listMessages(TEST_USER, { folder: 'inbox' })
+    expect(list.items[0].threadCount).toBe(1)
   })
 
   it('会话入口本身也拒绝不可见邮件', async () => {
     await addMailbox('mb_del', { status: 'deleted' })
     await addMessage('m1', 'mb_del', { thread: '<t1>' })
-    expect(await listThread(TEST_USER, 'm1')).toEqual([])
+    expect((await listThread(TEST_USER, 'm1')).items).toEqual([])
   })
 })
 
@@ -223,5 +228,48 @@ describe('越权', () => {
       (await listMessages(TEST_USER, { folder: 'inbox' })).items,
     ).toHaveLength(0)
     await expect(getMessage(TEST_USER, 'm1')).rejects.toThrow()
+  })
+})
+
+describe('Reply-To', () => {
+  it('详情解析原始 Reply-To 头，坏数据不阻塞读取', async () => {
+    await addMailbox('mb_reply')
+    await addMessage('m1', 'mb_reply')
+    await client.execute({
+      sql: 'UPDATE message SET reply_to_json = ? WHERE id = ?',
+      args: [
+        JSON.stringify(['Support <support@example.com>', 'not-an-email']),
+        'm1',
+      ],
+    })
+
+    const detail = await getMessage(TEST_USER, 'm1')
+    expect(detail.replyTo).toEqual(['support@example.com'])
+  })
+})
+
+describe('停用邮箱', () => {
+  it('空列表不报 403，且用户可自行删除', async () => {
+    await addMailbox('mb_disabled', { status: 'disabled' })
+    const empty = await listMessages(TEST_USER, {
+      folder: 'inbox',
+      mailboxId: 'mb_disabled',
+    })
+    expect(empty.items).toEqual([])
+
+    await addMessage('m1', 'mb_disabled')
+    const list = await listMessages(TEST_USER, {
+      folder: 'inbox',
+      mailboxId: 'mb_disabled',
+    })
+    expect(list.items).toHaveLength(1)
+
+    await removeMailbox(TEST_USER, 'mb_disabled')
+    const row = (
+      await client.execute(
+        "SELECT status FROM mailbox WHERE id = 'mb_disabled'",
+      )
+    ).rows[0]
+    expect(row.status).toBe('deleted')
   })
 })

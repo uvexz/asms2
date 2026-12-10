@@ -9,7 +9,15 @@ import {
 } from '#/lib/api'
 import type { MailFolder } from '#/lib/query-keys'
 
-const FOLDERS = ['inbox', 'sent', 'spam', 'trash', 'archive'] as const
+const FOLDERS = [
+  'inbox',
+  'sent',
+  'spam',
+  'trash',
+  'archive',
+  'starred',
+  'unread',
+] as const
 
 export interface MailSearch {
   folder: MailFolder

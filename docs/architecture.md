@@ -43,17 +43,19 @@ routes / components → server/fns → server/{mail,webhooks,jobs,telegram} → 
 
 反向依赖禁止：service 不引用路由，adapter 不读数据库与环境变量。
 
-### 2.1 五条入口
+### 2.1 入口
 
-进得来的一共五种请求，鉴权各不相同，别串了：
+进得来的一共七种请求，鉴权各不相同，别串了：
 
-| 入口          | 路径                                    | 鉴权                              | 用途            |
-| ------------- | --------------------------------------- | --------------------------------- | --------------- |
-| 面板 RPC      | `createServerFn`                        | session cookie                    | 面板全部读写    |
-| 对外 REST     | `/api/v1/*`                             | `x-api-key`                       | 脚本/第三方集成 |
-| 收件回调      | `/api/webhooks/{provider}/{endpointId}` | svix 签名                         | 服务商推送      |
-| Telegram 回调 | `/api/telegram/webhook`                 | `X-Telegram-Bot-Api-Secret-Token` | Bot 更新        |
-| 定时任务      | `/api/cron/sweep`                       | `CRON_SECRET`                     | 过期与清理      |
+| 入口          | 路径                                    | 鉴权                              | 用途                   |
+| ------------- | --------------------------------------- | --------------------------------- | ---------------------- |
+| 面板 RPC      | `createServerFn`                        | session cookie                    | 面板全部读写           |
+| 对外 REST     | `/api/v1/*`                             | `x-api-key`                       | 脚本/第三方集成        |
+| 收件回调      | `/api/webhooks/{provider}/{endpointId}` | svix 签名                         | 服务商推送             |
+| Telegram 回调 | `/api/telegram/webhook`                 | `X-Telegram-Bot-Api-Secret-Token` | Bot 更新               |
+| 定时任务      | `/api/cron/sweep`                       | `CRON_SECRET`                     | 过期与清理             |
+| 健康检查      | `/api/health`                           | 无（公开只读）                    | 进程/DB 与 sweep 状态  |
+| 实时事件      | `/api/events`                           | session cookie                    | 收件/发件/邮箱变更通知 |
 
 ### 2.2 适配层契约
 
@@ -233,7 +235,7 @@ erDiagram
 | 用户   | `user.role='user'`  | 只能操作自己的资源             |
 | 管理员 | `user.role='admin'` | 配置与治理；默认不可读邮件正文 |
 
-首个管理员：`BOOTSTRAP_ADMIN_EMAIL` 对应账号在**站内无管理员**时自动提权（注册后触发一次）。
+首个管理员：`BOOTSTRAP_ADMIN_EMAIL` 对应账号在**站内无管理员且邮箱已验证**时自动提权（注册/验证后触发）。
 
 ### 4.2 权限矩阵
 

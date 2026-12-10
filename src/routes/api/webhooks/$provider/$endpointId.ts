@@ -6,7 +6,10 @@ import { AppError, logError } from '#/server/errors'
 import { ProviderError } from '#/server/providers'
 import { readLimitedText } from '#/server/mail/validation'
 import { checkRateLimit } from '#/server/security/rate-limit'
-import { processWebhook } from '#/server/webhooks/process'
+import {
+  processWebhook,
+  recordOversizeWebhook,
+} from '#/server/webhooks/process'
 import type { BackgroundRunner } from '#/server/mail/ingest'
 
 /**
@@ -74,6 +77,20 @@ export const Route = createFileRoute('/api/webhooks/$provider/$endpointId')({
           return Response.json(result)
         } catch (error) {
           if (error instanceof AppError) {
+            if (error.status === 413) {
+              // 超限请求连验签都没走到：留一条 failed 事件供后台排查，再返回 413。
+              const contentLength = Number(
+                request.headers.get('content-length') ?? 0,
+              )
+              await recordOversizeWebhook({
+                providerKind: params.provider,
+                endpointId: params.endpointId,
+                headers,
+                contentLength: Number.isFinite(contentLength)
+                  ? contentLength
+                  : 0,
+              })
+            }
             return Response.json(
               { ok: false, error: error.message },
               { status: error.status },

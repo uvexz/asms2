@@ -14,6 +14,7 @@ import {
 import { invalidatePublicLoginConfig } from '#/server/auth/public-providers'
 import { decryptSecret } from '#/server/crypto/secret-box'
 import { AppError, logError } from '#/server/errors'
+import { publishUserEvent } from '#/server/events/bus'
 import { ingestInbound } from '#/server/mail/ingest'
 import type { BackgroundRunner } from '#/server/mail/ingest'
 import { webhookEventDiagnostic } from '#/server/mail/diagnostic-payload'
@@ -31,6 +32,8 @@ const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
  * 允许服务商重投时重新抢占；入库本身按 providerMessageId 幂等，重跑是安全的。
  */
 const STALE_RECEIVED_MS = 5 * 60 * 1000
+/** 失败事件的重投上限；超过后转 ignored，避免永久 5xx 拖住服务商队列 */
+const MAX_EVENT_ATTEMPTS = 10
 /** 投诉自动停用阈值(近 7 天) */
 const COMPLAINT_DISABLE_THRESHOLD = 5
 const COMPLAINT_WINDOW_MS = 7 * 24 * 3600 * 1000
@@ -43,6 +46,66 @@ const STATUS_RANK: Record<string, number> = {
   complained: 3,
   failed: 3,
   suppressed: 3,
+}
+
+/**
+ * 记录因请求体超限而被拒绝的 Webhook。
+ *
+ * 这类请求在验签/解析之前就失败了，拿不到 event id；但必须留一条可见的
+ * webhook_event，否则后台只会看到「服务商说推了、本站没收到」。
+ * 只做留痕，不重试、不改变端点统计。
+ */
+export async function recordOversizeWebhook(input: {
+  providerKind: string
+  endpointId: string
+  headers: Record<string, string | undefined>
+  contentLength: number
+}): Promise<void> {
+  try {
+    const row = (
+      await db
+        .select({ endpoint: webhookEndpoint, config: providerConfig })
+        .from(webhookEndpoint)
+        .innerJoin(
+          providerConfig,
+          eq(providerConfig.id, webhookEndpoint.providerConfigId),
+        )
+        .where(eq(webhookEndpoint.id, input.endpointId))
+        .limit(1)
+    ).at(0)
+    if (!row || !row.endpoint.enabled) return
+    if (input.providerKind && input.providerKind !== row.config.kind) return
+
+    const hint =
+      input.headers['svix-id'] ??
+      input.headers['x-webhook-id'] ??
+      input.headers['x-request-id'] ??
+      input.headers['date'] ??
+      String(Date.now())
+    const providerEventId = `oversize:${hint}:${input.contentLength}`.slice(
+      0,
+      200,
+    )
+
+    await db
+      .insert(webhookEvent)
+      .values({
+        id: idPart(),
+        endpointId: row.endpoint.id,
+        providerConfigId: row.config.id,
+        providerEventId,
+        type: 'inbound',
+        payloadJson: JSON.stringify({
+          rejected: 'payload_too_large',
+          contentLength: input.contentLength,
+        }),
+        status: 'failed',
+        error: 'payload_too_large',
+      })
+      .onConflictDoNothing()
+  } catch (error) {
+    logError('[webhook] failed to record oversize event:', error)
+  }
 }
 
 export interface ProcessWebhookInput {
@@ -98,6 +161,7 @@ async function claimEvent(params: {
       id: webhookEvent.id,
       status: webhookEvent.status,
       receivedAt: webhookEvent.receivedAt,
+      attempts: webhookEvent.attempts,
     })
     .from(webhookEvent)
     .where(
@@ -108,9 +172,29 @@ async function claimEvent(params: {
     )
     .limit(1)
   const existing = existingRows[0] as
-    | Pick<typeof webhookEvent.$inferSelect, 'id' | 'status' | 'receivedAt'>
+    | Pick<
+        typeof webhookEvent.$inferSelect,
+        'id' | 'status' | 'receivedAt' | 'attempts'
+      >
     | undefined
   if (!existing) return null
+
+  if (existing.status === 'failed' && existing.attempts >= MAX_EVENT_ATTEMPTS) {
+    await db
+      .update(webhookEvent)
+      .set({
+        status: 'ignored',
+        error: 'retry_exhausted',
+        processedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(webhookEvent.id, existing.id),
+          eq(webhookEvent.status, 'failed'),
+        ),
+      )
+    return null
+  }
 
   const staleCutoff = new Date(Date.now() - STALE_RECEIVED_MS)
   const reclaimable =
@@ -199,8 +283,14 @@ async function applyOutboundStatus(params: {
             else 1 end) <= ${params.rank}`,
         ),
       )
-      .returning({ id: message.id })
-    if (rows.length > 0) return 'updated'
+      .returning({ id: message.id, userId: message.userId })
+    if (rows.length > 0) {
+      publishUserEvent(rows[0].userId, {
+        type: 'mail.changed',
+        messageId: rows[0].id,
+      })
+      return 'updated'
+    }
     if (
       await outboundMessageExists(
         params.providerConfigId,
@@ -421,12 +511,27 @@ export async function processWebhook(input: ProcessWebhookInput) {
     )
   }
 
+  // 没有可用签名密钥时一律拒绝：这是配置错误，不能返回 5xx 让服务商无限重试
+  let webhookSecret = ''
+  try {
+    webhookSecret = decryptSecret(endpoint.signingSecretEnc)
+  } catch {
+    webhookSecret = ''
+  }
+  if (!webhookSecret) {
+    throw new AppError(
+      'unauthorized',
+      'Webhook 端点签名密钥无效，请在管理后台重新保存',
+      401,
+    )
+  }
+
   const provider = getProvider(config.kind)
   const runtime: ProviderRuntimeConfig = {
     apiKey: decryptSecret(config.apiKeyEnc),
     apiBaseUrl: config.apiBaseUrl,
     accountId: config.externalAccountId,
-    webhookSecret: decryptSecret(endpoint.signingSecretEnc),
+    webhookSecret,
   }
 
   // 验签失败直接 401，不写事件表

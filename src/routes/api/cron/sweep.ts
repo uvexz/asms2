@@ -1,7 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { safeEqual } from '#/server/crypto/secret-box'
-import { sweep } from '#/server/jobs/sweep'
+import {
+  acquireSweepLease,
+  releaseSweepLease,
+  sweep,
+} from '#/server/jobs/sweep'
 
 export const Route = createFileRoute('/api/cron/sweep')({
   server: {
@@ -14,8 +18,15 @@ export const Route = createFileRoute('/api/cron/sweep')({
           return new Response('unauthorized', { status: 401 })
         }
 
-        const stats = await sweep()
-        return Response.json({ ok: true, stats })
+        if (!(await acquireSweepLease())) {
+          return Response.json({ ok: true, skipped: 'already_running' })
+        }
+        try {
+          const stats = await sweep()
+          return Response.json({ ok: true, stats })
+        } finally {
+          await releaseSweepLease().catch(() => undefined)
+        }
       },
       GET: async () =>
         new Response(null, { status: 405, headers: { allow: 'POST' } }),

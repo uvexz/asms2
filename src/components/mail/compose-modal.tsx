@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { RiSendPlaneLine } from '@remixicon/react'
+import { RiAttachment2, RiCloseLine, RiSendPlaneLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
+import { IconButton } from '#/components/base/buttons/icon-button'
 import { Input } from '#/components/base/input/input'
 import {
   Modal,
@@ -13,12 +14,34 @@ import {
 import { Select, SelectItem } from '#/components/base/select/select'
 import { Textarea } from '#/components/base/textarea/textarea'
 import { toast } from '#/components/base/toast/toast'
-import { quotaQuery } from '#/lib/api'
+import { formatBytes, quotaQuery } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import type { MailboxView } from '#/server/mail/mailbox'
-import { sendMailFn } from '#/server/fns/mail'
+import { getSendStatusFn, sendMailFn } from '#/server/fns/mail'
 
 import { requestMailRefresh } from './refresh-bus'
+
+const MAX_ATTACHMENTS = 3
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+const DRAFT_STORAGE_KEY = 'asms2:compose:draft:v1'
+
+interface ComposeDraft {
+  fromId?: string
+  to?: string
+  cc?: string
+  bcc?: string
+  subject?: string
+  text?: string
+}
+
+interface PendingAttachment {
+  key: string
+  filename: string
+  contentType: string
+  size: number
+  /** 不带 data: 前缀的 base64，与后端 sendSchema 一致 */
+  content: string
+}
 
 export function ComposeModal({
   isOpen,
@@ -27,8 +50,11 @@ export function ComposeModal({
   allowTempSend,
   defaultFromId,
   defaultTo,
+  defaultCc,
   defaultSubject,
+  defaultText,
   defaultInReplyTo,
+  draftOwnerId,
 }: {
   isOpen: boolean
   onOpenChange: (open: boolean) => void
@@ -36,8 +62,12 @@ export function ComposeModal({
   allowTempSend: boolean
   defaultFromId?: string
   defaultTo?: string
+  defaultCc?: string
   defaultSubject?: string
+  defaultText?: string
   defaultInReplyTo?: string
+  /** 本机草稿按用户隔离，避免共享浏览器上串号 */
+  draftOwnerId?: string
 }) {
   const queryClient = useQueryClient()
   const quota = useQuery({ ...quotaQuery, enabled: isOpen })
@@ -52,27 +82,128 @@ export function ComposeModal({
     [mailboxes, allowTempSend],
   )
 
+  // 邮箱列表每 60 秒可能刷新；用 ref 读取，避免把它放进「打开时初始化」的依赖里
+  const sendableRef = useRef(sendable)
+  sendableRef.current = sendable
+
   const [fromId, setFromId] = useState<string | null>(null)
   const [to, setTo] = useState('')
   const [cc, setCc] = useState('')
   const [showCc, setShowCc] = useState(false)
+  const [bcc, setBcc] = useState('')
+  const [showBcc, setShowBcc] = useState(false)
+  const [attachments, setAttachments] = useState<PendingAttachment[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [subject, setSubject] = useState('')
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   // 每次打开写信是一个新请求；网络中断/结果未知时保留此键重试。
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID())
+  // 结果未知时保留幂等键与发件箱，允许用户按同键查询，而不是只能重新写一封
+  const [uncertain, setUncertain] = useState<{
+    key: string
+    fromMailboxId: string
+  } | null>(null)
+  const [statusText, setStatusText] = useState<string | null>(null)
+  const [draftRestored, setDraftRestored] = useState(false)
+  const draftStorageKey = draftOwnerId
+    ? `${DRAFT_STORAGE_KEY}:${draftOwnerId}`
+    : DRAFT_STORAGE_KEY
+  const isFreshCompose =
+    !defaultTo &&
+    !defaultCc &&
+    !defaultSubject &&
+    !defaultText &&
+    !defaultInReplyTo
+
+  function clearDraft() {
+    try {
+      localStorage.removeItem(draftStorageKey)
+    } catch {
+      // 隐私模式下 localStorage 不可用；忽略即可
+    }
+    setDraftRestored(false)
+  }
 
   useEffect(() => {
     if (!isOpen) return
-    setFromId(defaultFromId ?? sendable.at(0)?.id ?? null)
+    setFromId(defaultFromId ?? sendableRef.current.at(0)?.id ?? null)
     setTo(defaultTo ?? '')
+    setCc(defaultCc ?? '')
+    setShowCc(Boolean(defaultCc))
     setSubject(defaultSubject ?? '')
-    setText('')
-    setCc('')
-    setShowCc(false)
+    setText(defaultText ?? '')
+    setBcc('')
+    setShowBcc(false)
+    setAttachments([])
     setDraftKey(crypto.randomUUID())
+    setUncertain(null)
+    setStatusText(null)
+    setDraftRestored(false)
+
+    // 只对「新写信」恢复草稿；回复/转发不应覆盖用户正在写的新邮件
+    if (isFreshCompose) {
+      try {
+        const raw = localStorage.getItem(draftStorageKey)
+        if (raw) {
+          const draft = JSON.parse(raw) as ComposeDraft
+          if (draft.to || draft.subject || draft.text) {
+            setTo(draft.to ?? '')
+            setCc(draft.cc ?? '')
+            setShowCc(Boolean(draft.cc))
+            setBcc(draft.bcc ?? '')
+            setShowBcc(Boolean(draft.bcc))
+            setSubject(draft.subject ?? '')
+            setText(draft.text ?? '')
+            if (
+              draft.fromId &&
+              sendableRef.current.some((item) => item.id === draft.fromId)
+            ) {
+              setFromId(draft.fromId)
+            }
+            setDraftRestored(true)
+          }
+        }
+      } catch {
+        // 坏草稿不影响写信
+      }
+    }
     // 只在打开时初始化，避免后台刷新把正在编辑的内容重置
-  }, [isOpen, defaultFromId, defaultTo, defaultSubject])
+  }, [
+    isOpen,
+    defaultFromId,
+    defaultTo,
+    defaultCc,
+    defaultSubject,
+    defaultText,
+    isFreshCompose,
+  ])
+
+  // 新写信自动存本机草稿；回复/转发不写，避免覆盖
+  useEffect(() => {
+    if (!isOpen || !isFreshCompose) return
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({ fromId, to, cc, bcc, subject, text }),
+        )
+      } catch {
+        // 配额满或隐私模式：忽略
+      }
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [
+    isOpen,
+    isFreshCompose,
+    draftStorageKey,
+    fromId,
+    to,
+    cc,
+    bcc,
+    subject,
+    text,
+  ])
 
   async function submit() {
     if (sending) return
@@ -102,6 +233,15 @@ export function ComposeModal({
             .split(/[,;\s]+/)
             .map((item) => item.trim())
             .filter(Boolean),
+          bcc: bcc
+            .split(/[,;\s]+/)
+            .map((item) => item.trim())
+            .filter(Boolean),
+          attachments: attachments.map((item) => ({
+            filename: item.filename,
+            contentType: item.contentType || undefined,
+            content: item.content,
+          })),
           subject: subject.trim() || undefined,
           text,
           idempotencyKey: draftKey,
@@ -116,10 +256,16 @@ export function ComposeModal({
           result.error.code !== 'provider_retryable'
         ) {
           setDraftKey(crypto.randomUUID())
+          setUncertain(null)
+        } else {
+          setUncertain({ key: draftKey, fromMailboxId: fromId })
         }
         return
       }
 
+      setUncertain(null)
+      setStatusText(null)
+      clearDraft()
       toast.success('邮件已发送')
       // 只刷新列表首页与配额；不再把无限列表的全部分页重取一遍
       void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
@@ -130,6 +276,70 @@ export function ComposeModal({
     } finally {
       setSending(false)
     }
+  }
+
+  async function addFiles(files: FileList | null) {
+    if (!files || files.length === 0) return
+    const next = [...attachments]
+    for (const file of Array.from(files)) {
+      if (next.length >= MAX_ATTACHMENTS) {
+        toast.error(`最多添加 ${MAX_ATTACHMENTS} 个附件`)
+        break
+      }
+      if (file.size === 0) {
+        toast.error(`${file.name} 是空文件`)
+        continue
+      }
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        toast.error(`${file.name} 超过 10MB`)
+        continue
+      }
+      const total = next.reduce((sum, item) => sum + item.size, 0) + file.size
+      if (total > MAX_ATTACHMENT_BYTES) {
+        toast.error('附件合计不能超过 10MB')
+        break
+      }
+      try {
+        const content = await readBase64(file)
+        next.push({
+          key: crypto.randomUUID(),
+          filename: file.name,
+          contentType: file.type,
+          size: file.size,
+          content,
+        })
+      } catch {
+        toast.error(`读取 ${file.name} 失败`)
+      }
+    }
+    setAttachments(next)
+  }
+
+  async function checkStatus() {
+    if (!uncertain) return
+    const result = await getSendStatusFn({
+      data: {
+        idempotencyKey: uncertain.key,
+        fromMailboxId: uncertain.fromMailboxId,
+      },
+    })
+    if (!result.ok) {
+      setStatusText(result.error.message)
+      return
+    }
+    const labels: Record<string, string> = {
+      pending: '排队中',
+      processing: '发送中',
+      submitted: '已提交服务商',
+      succeeded: '已发送',
+      failed: '发送失败',
+      uncertain: '结果未知，请核对服务商后台',
+    }
+    setStatusText(
+      `${labels[result.data.status] ?? result.data.status}（${new Date(
+        result.data.updatedAt,
+      ).toLocaleString()}）`,
+    )
   }
 
   return (
@@ -173,6 +383,28 @@ export function ComposeModal({
               </p>
             ) : null}
 
+            {draftRestored ? (
+              <div className="flex flex-wrap items-center gap-2 text-caption-1-regular text-text-tertiary">
+                <span>已恢复上次未发送的本机草稿（只保存在此浏览器）。</span>
+                <button
+                  type="button"
+                  className="text-accent-700 hover:underline"
+                  onClick={() => {
+                    setTo('')
+                    setCc('')
+                    setShowCc(false)
+                    setBcc('')
+                    setShowBcc(false)
+                    setSubject('')
+                    setText('')
+                    clearDraft()
+                  }}
+                >
+                  清除草稿
+                </button>
+              </div>
+            ) : null}
+
             <Input
               label="收件人"
               placeholder="输入收件人地址，多个用逗号分隔"
@@ -194,15 +426,96 @@ export function ComposeModal({
                 autoCorrect="off"
                 spellCheck="false"
               />
-            ) : (
-              <button
-                type="button"
-                className="w-fit text-caption-1-medium text-accent-700 hover:underline"
-                onClick={() => setShowCc(true)}
-              >
-                + 添加抄送
-              </button>
-            )}
+            ) : null}
+
+            {showBcc ? (
+              <Input
+                label="密送"
+                placeholder="可选，收件人看不到"
+                value={bcc}
+                onChange={setBcc}
+                inputDir="ltr"
+                autoCorrect="off"
+                spellCheck="false"
+              />
+            ) : null}
+
+            {!showCc || !showBcc ? (
+              <div className="flex flex-wrap items-center gap-4">
+                {!showCc ? (
+                  <button
+                    type="button"
+                    className="w-fit text-caption-1-medium text-accent-700 hover:underline"
+                    onClick={() => setShowCc(true)}
+                  >
+                    + 添加抄送
+                  </button>
+                ) : null}
+                {!showBcc ? (
+                  <button
+                    type="button"
+                    className="w-fit text-caption-1-medium text-accent-700 hover:underline"
+                    onClick={() => setShowBcc(true)}
+                  >
+                    + 添加密送
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="small"
+                  variant="secondary"
+                  leadingIcon={RiAttachment2}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={attachments.length >= MAX_ATTACHMENTS}
+                >
+                  添加附件
+                </Button>
+                <span className="text-caption-1-regular text-text-tertiary">
+                  最多 {MAX_ATTACHMENTS} 个，合计不超过 10MB
+                </span>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                className="sr-only"
+                onChange={(event) => {
+                  void addFiles(event.target.files)
+                  event.target.value = ''
+                }}
+              />
+              {attachments.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex items-center gap-2 rounded-lg border border-border-button-default px-2.5 py-1.5"
+                >
+                  <RiAttachment2
+                    className="size-4 shrink-0 text-foreground-icon-quaternary"
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1 truncate text-caption-1-regular text-text-secondary">
+                    {item.filename}
+                  </span>
+                  <span className="shrink-0 text-caption-1-regular text-text-tertiary">
+                    {formatBytes(item.size)}
+                  </span>
+                  <IconButton
+                    size="small"
+                    icon={RiCloseLine}
+                    aria-label={`移除 ${item.filename}`}
+                    onClick={() =>
+                      setAttachments((current) =>
+                        current.filter((file) => file.key !== item.key),
+                      )
+                    }
+                  />
+                </div>
+              ))}
+            </div>
 
             <Input
               label="主题"
@@ -218,6 +531,33 @@ export function ComposeModal({
               onChange={setText}
               rows={8}
             />
+            {uncertain ? (
+              <div className="rounded-lg border border-border-button-default bg-background-tertiary-default p-3">
+                <p className="text-caption-1-medium text-text-primary">
+                  发送结果待确认
+                </p>
+                <p className="mt-1 text-caption-1-regular text-text-secondary">
+                  网络或服务商超时，邮件可能已经发出。不要直接重写一封；可用下方幂等键查询状态。
+                </p>
+                <p className="mt-2 break-all font-mono text-caption-1-regular text-text-tertiary">
+                  {uncertain.key}
+                </p>
+                <div className="mt-2 flex items-center gap-3">
+                  <Button
+                    size="small"
+                    variant="secondary"
+                    onClick={() => void checkStatus()}
+                  >
+                    查询状态
+                  </Button>
+                  {statusText ? (
+                    <span className="text-caption-1-regular text-text-secondary">
+                      {statusText}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
@@ -235,4 +575,18 @@ export function ComposeModal({
       )}
     </Modal>
   )
+}
+
+/** FileReader 的 data URL 去掉前缀就是 sendSchema 需要的 base64。 */
+function readBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const value = String(reader.result ?? '')
+      const comma = value.indexOf(',')
+      resolve(comma >= 0 ? value.slice(comma + 1) : value)
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('read failed'))
+    reader.readAsDataURL(file)
+  })
 }

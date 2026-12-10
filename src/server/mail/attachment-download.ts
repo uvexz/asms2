@@ -1,9 +1,10 @@
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { attachment, mailbox, message } from '#/db/schema'
 import { AppError } from '#/server/errors'
 import { getProviderById } from '#/server/mail/provider-config'
+import { visibleMailboxFilter } from '#/server/mail/mailbox'
 import { ProviderError } from '#/server/providers'
 import { getActiveStorage } from '#/server/storage/config'
 import { presignGet, putObject, uriEncode } from '#/server/storage/s3'
@@ -58,7 +59,7 @@ export async function resolveAttachmentDownload(
           eq(attachment.id, attachmentId),
           eq(message.userId, userId),
           eq(mailbox.userId, userId),
-          ne(mailbox.status, 'deleted'),
+          visibleMailboxFilter(),
         ),
       )
       .limit(1)

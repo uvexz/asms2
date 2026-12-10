@@ -7,11 +7,12 @@ import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
 import type { ChipColor } from '#/components/base/badges/chip'
 import { Input } from '#/components/base/input/input'
-import { AlertDialog } from '#/components/base/modal/modal'
 import { Select, SelectItem } from '#/components/base/select/select'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
+import { Pagination } from '#/components/application/ui/pagination'
+import { ConfirmDeleteDialog } from '#/components/application/ui/confirm-delete-dialog'
 import { EmptyHint, PageSection } from '#/components/admin/ui'
 import {
   adminDeleteMailboxFn,
@@ -350,33 +351,19 @@ function AdminMailboxes() {
         </div>
 
         {rows.length > 0 ? (
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <span className="text-caption-1-regular text-text-tertiary">
-              共 {total} 个邮箱 · 第 {offset + 1}–{offset + rows.length} 个
-            </span>
-            <div className="flex gap-2">
-              <Button
-                size="small"
-                variant="secondary"
-                disabled={offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-              >
-                上一页
-              </Button>
-              <Button
-                size="small"
-                variant="secondary"
-                disabled={!query.data?.hasMore}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
-              >
-                下一页
-              </Button>
-            </div>
-          </div>
+          <Pagination
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            count={rows.length}
+            hasMore={query.data?.hasMore}
+            onChange={setOffset}
+            unit="个邮箱"
+            total={total}
+          />
         ) : null}
       </PageSection>
 
-      <AlertDialog
+      <ConfirmDeleteDialog
         isOpen={Boolean(deleting)}
         onOpenChange={(next) => {
           if (!next) setDeleting(null)
@@ -387,8 +374,6 @@ function AdminMailboxes() {
             ? `确定删除「${deleting.address}」吗？删除后该地址立即停止收发，用户侧也会隐藏；邮件会随已删除邮箱的保留期一并清理。`
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
         pendingLabel="删除中…"
         onConfirm={remove}
       />
