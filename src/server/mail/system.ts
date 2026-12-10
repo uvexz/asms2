@@ -43,6 +43,8 @@ async function resolveSystemSender() {
       desc(providerConfig.isDefaultForSend),
       desc(domain.isDefaultPermanent),
       desc(domain.isDefaultTemp),
+      // 管理端拖拽排序：数值小的优先，与用户端域名列表保持一致
+      asc(domain.sortOrder),
       asc(domain.createdAt),
     )
     .limit(1)

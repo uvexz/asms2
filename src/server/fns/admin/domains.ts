@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { desc, eq, sql } from 'drizzle-orm'
+import { asc, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '#/db/client'
 import { domain, mailbox, providerConfig } from '#/db/schema'
@@ -10,6 +10,16 @@ import { getProviderById } from '#/server/mail/provider-config'
 import type { DnsRecord } from '#/server/providers'
 
 import { idPart, audit } from './shared'
+
+/** 新域名追加到列表末尾，不打断管理员已经排好的顺序 */
+async function nextDomainSortOrder(): Promise<number> {
+  const row = (
+    await db
+      .select({ max: sql<number>`coalesce(max(${domain.sortOrder}), -1)` })
+      .from(domain)
+  ).at(0)
+  return Number(row?.max ?? -1) + 1
+}
 
 export const adminListDomainsFn = createServerFn({ method: 'GET' }).handler(
   async () =>
@@ -26,7 +36,8 @@ export const adminListDomainsFn = createServerFn({ method: 'GET' }).handler(
           providerConfig,
           eq(providerConfig.id, domain.providerConfigId),
         )
-        .orderBy(desc(domain.createdAt))
+        // 管理端拖拽排序优先；历史数据 sortOrder 全为 0，按创建时间倒序兜底
+        .orderBy(asc(domain.sortOrder), desc(domain.createdAt))
       return rows.map((row) => ({
         ...row.domain,
         providerLabel: row.providerLabel ?? '',
@@ -83,6 +94,7 @@ export const adminCreateDomainFn = createServerFn({ method: 'POST' })
         allowPermanentCreate: data.allowPermanentCreate,
         allowTempCreate: data.allowTempCreate,
         status: created.status as 'pending' | 'verified' | 'failed',
+        sortOrder: await nextDomainSortOrder(),
         dnsRecordsJson: JSON.stringify(created.records),
         lastCheckedAt: new Date(),
         createdAt: new Date(),
@@ -172,6 +184,45 @@ export const adminUpdateDomainFn = createServerFn({ method: 'POST' })
       invalidatePublicLoginConfig()
       await audit(actor.id, 'domain.update', 'domain', id, patch)
       return { id }
+    }),
+  )
+
+export const adminReorderDomainsFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        ids: z.array(z.string()).min(1).max(500),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const actor = await requireAdmin()
+      const ids = [...new Set(data.ids)]
+      if (ids.length !== data.ids.length) {
+        throw new AppError('validation_failed', '域名排序数据无效', 400)
+      }
+
+      // 必须提交完整列表：否则漏掉的域名会停在旧序号上，前台顺序变成随机的
+      const existing = await db.select({ id: domain.id }).from(domain)
+      const current = new Set(existing.map((row) => row.id))
+      if (ids.length !== current.size || ids.some((id) => !current.has(id))) {
+        throw new AppError('conflict', '域名列表已变化，请刷新后重试', 409)
+      }
+
+      const now = new Date()
+      await db.batch(
+        ids.map((id, index) =>
+          db
+            .update(domain)
+            .set({ sortOrder: index, updatedAt: now })
+            .where(eq(domain.id, id)),
+        ) as never,
+      )
+
+      invalidatePublicLoginConfig()
+      await audit(actor.id, 'domain.reorder', 'domain', undefined, { ids })
+      return { ids }
     }),
   )
 
@@ -308,8 +359,9 @@ export const adminImportProviderDomainsFn = createServerFn({ method: 'POST' })
       }
 
       const now = new Date()
+      const baseSortOrder = await nextDomainSortOrder()
       await db.insert(domain).values(
-        details.map((item) => ({
+        details.map((item, index) => ({
           id: idPart(),
           hostname: item.hostname,
           providerConfigId: data.providerConfigId,
@@ -317,6 +369,7 @@ export const adminImportProviderDomainsFn = createServerFn({ method: 'POST' })
           allowPermanentCreate: true,
           allowTempCreate: true,
           status: item.status,
+          sortOrder: baseSortOrder + index,
           dnsRecordsJson:
             item.records.length > 0 ? JSON.stringify(item.records) : null,
           lastCheckedAt: now,

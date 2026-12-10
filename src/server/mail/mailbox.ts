@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
@@ -229,6 +230,7 @@ async function resolveDomain(
     .where(and(...conditions))
     .orderBy(
       desc(kind === 'temp' ? domain.isDefaultTemp : domain.isDefaultPermanent),
+      asc(domain.sortOrder),
       desc(domain.createdAt),
     )
     .limit(1)
@@ -541,6 +543,7 @@ export async function listSelectableDomains(
     .where(and(...conditions))
     .orderBy(
       desc(kind === 'temp' ? domain.isDefaultTemp : domain.isDefaultPermanent),
+      asc(domain.sortOrder),
       desc(domain.createdAt),
     )
   return rows

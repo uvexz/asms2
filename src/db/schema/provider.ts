@@ -96,6 +96,12 @@ export const domain = sqliteTable(
     isDefaultTemp: integer('is_default_temp', { mode: 'boolean' })
       .notNull()
       .default(false),
+    /**
+     * 管理端拖拽排序位；数值越小越靠前。所有面向用户的域名列表
+     * （新建邮箱选择器、默认域解析、管理端筛选）都按它排序。
+     * 历史数据统一为 0，此时回退到 created_at 决定先后。
+     */
+    sortOrder: integer('sort_order').notNull().default(0),
     dnsRecordsJson: text('dns_records_json'),
     lastCheckedAt: integer('last_checked_at', { mode: 'timestamp' }),
     verifiedAt: integer('verified_at', { mode: 'timestamp' }),
