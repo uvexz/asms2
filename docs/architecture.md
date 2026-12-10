@@ -381,6 +381,14 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - 匹配为精确域名：`example.com` 不放行 `mail.example.com`。归一（小写、去 `@` 前缀、去首尾点）在读写两侧都做，`src/lib/email-domain.ts` 是唯一口径。
 - 开启但列表为空 = 拒绝所有注册（fail closed）；面板保存时直接拒绝这种组合，让「开启」只可能带有可用域名。
 
+邮箱别名去重（`src/lib/email-identity.ts` / `src/server/auth/email-identity.ts`）：
+
+- 地址里的 `.` 与 `+` 后缀不参与账号区分：`username@`、`user.name@`、`user.name+tag@`、`username+tag@` 视为同一个邮箱，第二个注册会被拒（422，文案点明规则）。
+- 判定点在 `databaseHooks.user.create.before`，因此邮箱密码注册与第三方登录首次建号走同一口径；`hooks.before` 只命中 `/sign-up/email`，覆盖不到 OAuth 建号。
+- 库里仍保存用户输入的原始地址（登录、收发按原样走），归一值只用于冲突判定；域名精确比较（域名里的点是真实的）。
+- 不加「归一邮箱列 + 唯一索引」：存量回填要在迁移 SQL 里再实现一遍规则，历史别名账号还会让唯一索引直接建不上。
+- 已知边界：登录与找回密码仍按原地址精确匹配，用别名地址登录会失败，需用注册时那个地址。
+
 ### 5.8 账号注销
 
 用户自助注销走 `/settings/security` 的「注销账号」，三步确认（风险清单 → 输入账号邮箱 → 输入当前登录密码），服务端 `deleteAccountFn` 再独立校验一遍：`confirmations` 必须是字面量 3、邮箱二次比对、`verifyCurrentPassword()` 走 Better Auth 的 `verifyPassword`（无密码账号跳过）、最后一个未封禁管理员拒绝注销（与 `adminUpdateUserFn` 同口径）。成功后写审计 `account.self_delete`，`actorUserId` 留空（user 行已删），身份与清理计数进 `metaJson`。
