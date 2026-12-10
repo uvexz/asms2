@@ -363,7 +363,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 - 已启用的 OAuth 方式全部进 `trustedProviders`：管理员配置的 IdP 即本站可信来源，绑定不再依赖 IdP 返回 `email_verified`。
 - `allowDifferentEmails: true`：允许绑定邮箱不同的账号（个人 GitHub 常见）；前提是已登录并完成目标平台授权。
-- `/settings/profile`「第三方账号」列出已绑定的 `account` 行与仍可绑定的方式，解绑走 `unlinkSsoAccountFn`（带 `userId` 兜底 + 审计日志）。
+- `/settings/security`「第三方账号」列出已绑定的 `account` 行与仍可绑定的方式，解绑走 `unlinkSsoAccountFn`（带 `userId` 兜底 + 审计日志）。
 - 解绑后登录方式不能归零：服务端按 `account` 行 + Passkey 计数，剩最后一种时拒绝。
 - 管理员用户页按 `account` 行展示「登录来源」，OIDC 取 `auth_provider.display_name`，Passkey 单独计数。
 
@@ -381,19 +381,34 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - 匹配为精确域名：`example.com` 不放行 `mail.example.com`。归一（小写、去 `@` 前缀、去首尾点）在读写两侧都做，`src/lib/email-domain.ts` 是唯一口径。
 - 开启但列表为空 = 拒绝所有注册（fail closed）；面板保存时直接拒绝这种组合，让「开启」只可能带有可用域名。
 
+### 5.8 账号注销
+
+用户自助注销走 `/settings/security` 的「注销账号」，三步确认（风险清单 → 输入账号邮箱 → 输入当前登录密码），服务端 `deleteAccountFn` 再独立校验一遍：`confirmations` 必须是字面量 3、邮箱二次比对、`verifyCurrentPassword()` 走 Better Auth 的 `verifyPassword`（无密码账号跳过）、最后一个未封禁管理员拒绝注销（与 `adminUpdateUserFn` 同口径）。成功后写审计 `account.self_delete`，`actorUserId` 留空（user 行已删），身份与清理计数进 `metaJson`。
+
+数据清理在 `src/server/account/purge.ts`：
+
+- **不依赖 ON DELETE CASCADE**：libSQL 连接池只有首个连接执行过 `PRAGMA foreign_keys=ON`，远程 Turso 也不保证；靠级联会出现「user 行没了、正文与附件还在」。
+- 顺序固定：邮件（复用 `server/mail/purge.ts`，一并处理正文、附件行、对象存储、FTS）→ 引用 user/mailbox 的从表 → `mailbox` → `user`。反序就拿不到 `storage_key`，附件二进制会永久滞留在 bucket。
+- 邮件超过 200 批（每批 500 封）直接抛 409，不删 user 行：宁可让用户重试一次，也不留孤儿数据。
+- 地址不做墓碑化，注销后立即释放、可被重新注册——墓碑的意义是「原主人冷却期内找回」，此时已无主体可找回。UI 上写明这一点。
+
+清理逻辑与 sweep 共用同一份实现（`purgeMessages` / `deleteInChunks`），避免两套删除代码各写一遍。
+
 ## 6. 前端
 
 ### 6.1 路由
 
-| 路由                                                        | 页面                                                 |
-| ----------------------------------------------------------- | ---------------------------------------------------- |
-| `/login`、`/register`                                       | 认证（按站点配置渲染登录方式）                       |
-| `/verify-email`                                             | 邮箱验证提醒与重发                                   |
-| `/mail`、`/mail/$messageId`                                 | 三栏邮件界面，阅读区可深链                           |
-| `/settings/profile`                                         | 昵称、等级与配额、升级码兑换、登录与安全、第三方账号 |
-| `/settings/api`                                             | API Key 管理、接口文档、Bitwarden addy.io 集成       |
-| `/admin`、`/admin/{site,domains,providers,auth,users,logs}` | 管理后台                                             |
-| `/admin/levels`、`/admin/upgrade-codes`                     | 用户等级、自动升级配置、升级码管理                   |
+| 路由                                                        | 页面                                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------- |
+| `/login`、`/register`                                       | 认证（按站点配置渲染登录方式）                              |
+| `/verify-email`                                             | 邮箱验证提醒与重发                                          |
+| `/mail`、`/mail/$messageId`                                 | 三栏邮件界面，阅读区可深链                                  |
+| `/settings/profile`                                         | 昵称、Telegram 绑定                                         |
+| `/settings/level`                                           | 当前等级、配额占用、升级码兑换                              |
+| `/settings/security`                                        | 邮箱验证、Passkey、修改密码、登录设备、第三方账号、注销账号 |
+| `/settings/api`                                             | API Key 管理、接口文档、Bitwarden addy.io 集成              |
+| `/admin`、`/admin/{site,domains,providers,auth,users,logs}` | 管理后台                                                    |
+| `/admin/levels`、`/admin/upgrade-codes`                     | 用户等级、自动升级配置、升级码管理                          |
 
 ### 6.2 布局
 

@@ -28,7 +28,8 @@ src/
   server/
     auth/               # getAuth 懒加载、requireUser/Admin、API Key 鉴权
     providers/          # MailProvider 接口、resend/custom、unitpost、ahasend、groundmail、mailtrap、plunk、reloop、验签与事件归一
-    mail/               # address / mailbox / message / quota / send / content / ingest
+    mail/               # address / mailbox / message / quota / send / content / ingest / purge（清理共用）
+    account/purge.ts    # 账号注销：按依赖顺序删表，不依赖外键级联
     levels.ts           # 等级能力解析（levels-cache.ts 存缓存，level-upgrade.ts 存自动升级与升级码）
     webhooks/process.ts # 验签、去重、分发
     jobs/sweep.ts       # 定时清理 + 等级自动升级
@@ -59,6 +60,7 @@ src/routes / src/components → server/fns → server/{mail,webhooks,jobs} → p
 | `fns/site.ts`         | `getPublicSiteFn`、`getPublicLoginConfigFn`、`getSessionFn`                                                                                               |
 | `fns/mail.ts`         | `listMailboxesFn`、`createMailboxFn`、`removeMailboxFn`、`listDomainsFn`、`listMessagesFn`、`getMessageFn`、`updateMessageFn`、`sendMailFn`、`getQuotaFn` |
 | `fns/upgrade-code.ts` | `redeemUpgradeCodeFn`（升级码兑换，`requireVerifiedUser`）                                                                                                |
+| `fns/account.ts`      | `listSsoAccountsFn`、`unlinkSsoAccountFn`、`deleteAccountFn`（注销：三次确认 + 密码校验 + 最后管理员保护）                                                |
 | `fns/admin.ts`        | `adminOverviewFn`、站点读写、域名 CRUD/验证、服务商 CRUD、Webhook CRUD、登录配置、用户管理、等级 CRUD、升级码 CRUD、审计/事件/墓碑查询                    |
 
 每个函数模样都一样：入参过 zod，首行 `requireVerifiedUser()`（业务能力）、`requireUser()`（仅账号设置）或 `requireAdmin()`，返回 `attempt()` 包过的 `{ ok, data | error }`。不这么写，前端那套 `unwrap()` 就接不住。

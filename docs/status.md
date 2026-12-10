@@ -179,3 +179,13 @@
 - **测试**：`tests/db/levels.test.ts`（能力解析、缓存失效、白名单、升级路径）、`tests/db/level-upgrade.test.ts`（自动升级与升级码兑换）、Telegram 回信按实际等级解析的回归；发件测试改为把额度写进数据库。
 - **待实测**：管理端等级页、升级码页与个人设置的兑换区未在浏览器验收；自动升级未在真实 cron 调度下观察过。
 - **上线注意**：0025 把 `level_since` 回填为 `created_at`，一旦给默认等级配了自动升级，存量用户可能立刻满足条件并被批量升级；0024 的默认等级固定 5/20/5，站点自定义配额对存量用户不再生效（配额一律以等级为准）；白名单 JSON 损坏会让对应等级立即不可用任何域名，上线前扫一遍 `user_level` 的两个 JSON 列。
+
+## 15. 2026-12-10 设置页拆分与账号注销
+
+无新迁移。若本地库停在 0024 会因缺 `level_since` 让注册接口 500，先跑 `db:migrate`。
+
+- **设置页拆分**：`/settings/profile` 一页拆三页——`profile`（昵称 + Telegram）、`level`（配额与等级 + 升级码兑换）、`security`（邮箱验证、Passkey、修改密码、登录设备、第三方账号、注销账号）。导航加两项；OAuth 绑定回跳从 `/settings/profile` 改为 `/settings/security?linked=…`，该路由 `validateSearch` 接 `linked` / `error` 并在用完后清掉。
+- **账号注销**：三步确认 + 服务端独立校验（确认数、邮箱比对、密码 `verifyPassword`、最后一个未封禁管理员保护），写审计 `account.self_delete`。设计见 [architecture.md](./architecture.md) §5.8。
+- **清理逻辑抽公共模块**：`server/mail/purge.ts`（`purgeMessages` / `deleteInChunks` / `emptyPurgeCounters`）从 `jobs/sweep.ts` 抽出，sweep 与注销共用；`server/account/purge.ts` 负责按依赖顺序删表，不依赖外键级联。
+- **验证**：ego lite 跑通注册 → 登录 → 三页渲染 → 三步注销；注销前埋 1 邮箱 1 邮件，注销后 user/account/session/mailbox/message 全为 0，审计落库、跳转 `/login`。门禁 tsc / eslint / prettier / vitest（22 文件 199 用例）全绿。
+- **待实测**：最后管理员保护只有代码路径，未造管理员账号实测；升级码兑换区仅做渲染验证。
