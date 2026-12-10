@@ -41,7 +41,7 @@ let pragmasReady: Promise<void> | null = null
  *
  * foreign_keys 显式打开只是尽力而为：池中后续连接与远程 Turso 都不保证开启。
  * 因此业务代码**不得依赖 ON DELETE CASCADE**——删邮件时必须显式删除
- * message_body / attachment（见 server/jobs/sweep.ts 的 purgeMessages）。
+ * message_body / attachment（见 server/mail/purge.ts 的 purgeMessages）。
  */
 export function ensurePragmas(): Promise<void> {
   if (!isLocal) return Promise.resolve()

@@ -39,8 +39,10 @@ import { Route as MailMessageIdRouteImport } from './routes/mail.$messageId'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsApiRouteImport } from './routes/settings.api'
 import { Route as SettingsBlocklistRouteImport } from './routes/settings.blocklist'
+import { Route as SettingsLevelRouteImport } from './routes/settings.level'
 import { Route as SettingsMailboxRouteImport } from './routes/settings.mailbox'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
+import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 import { Route as ApiAttachmentsAttachmentIdRouteImport } from './routes/api/attachments/$attachmentId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
@@ -201,6 +203,11 @@ const SettingsBlocklistRoute = SettingsBlocklistRouteImport.update({
   path: '/blocklist',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsLevelRoute = SettingsLevelRouteImport.update({
+  id: '/level',
+  path: '/level',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsMailboxRoute = SettingsMailboxRouteImport.update({
   id: '/mailbox',
   path: '/mailbox',
@@ -209,6 +216,11 @@ const SettingsMailboxRoute = SettingsMailboxRouteImport.update({
 const SettingsProfileRoute = SettingsProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
   getParentRoute: () => SettingsRoute,
 } as any)
 const ApiAttachmentsAttachmentIdRoute =
@@ -287,8 +299,10 @@ export interface FileRoutesByFullPath {
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
+  '/settings/level': typeof SettingsLevelRoute
   '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/settings/security': typeof SettingsSecurityRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -327,8 +341,10 @@ export interface FileRoutesByTo {
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
+  '/settings/level': typeof SettingsLevelRoute
   '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/settings/security': typeof SettingsSecurityRoute
   '/admin': typeof AdminIndexRoute
   '/mail': typeof MailIndexRoute
   '/settings': typeof SettingsIndexRoute
@@ -371,8 +387,10 @@ export interface FileRoutesById {
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
   '/settings/blocklist': typeof SettingsBlocklistRoute
+  '/settings/level': typeof SettingsLevelRoute
   '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/settings/security': typeof SettingsSecurityRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -416,8 +434,10 @@ export interface FileRouteTypes {
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
+    | '/settings/level'
     | '/settings/mailbox'
     | '/settings/profile'
+    | '/settings/security'
     | '/admin/'
     | '/mail/'
     | '/settings/'
@@ -456,8 +476,10 @@ export interface FileRouteTypes {
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
+    | '/settings/level'
     | '/settings/mailbox'
     | '/settings/profile'
+    | '/settings/security'
     | '/admin'
     | '/mail'
     | '/settings'
@@ -499,8 +521,10 @@ export interface FileRouteTypes {
     | '/mail/$messageId'
     | '/settings/api'
     | '/settings/blocklist'
+    | '/settings/level'
     | '/settings/mailbox'
     | '/settings/profile'
+    | '/settings/security'
     | '/admin/'
     | '/mail/'
     | '/settings/'
@@ -752,6 +776,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsBlocklistRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/level': {
+      id: '/settings/level'
+      path: '/level'
+      fullPath: '/settings/level'
+      preLoaderRoute: typeof SettingsLevelRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/mailbox': {
       id: '/settings/mailbox'
       path: '/mailbox'
@@ -764,6 +795,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/settings/profile'
       preLoaderRoute: typeof SettingsProfileRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/security': {
+      id: '/settings/security'
+      path: '/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof SettingsSecurityRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/api/attachments/$attachmentId': {
@@ -879,16 +917,20 @@ const MailRouteWithChildren = MailRoute._addFileChildren(MailRouteChildren)
 interface SettingsRouteChildren {
   SettingsApiRoute: typeof SettingsApiRoute
   SettingsBlocklistRoute: typeof SettingsBlocklistRoute
+  SettingsLevelRoute: typeof SettingsLevelRoute
   SettingsMailboxRoute: typeof SettingsMailboxRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
+  SettingsSecurityRoute: typeof SettingsSecurityRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsApiRoute: SettingsApiRoute,
   SettingsBlocklistRoute: SettingsBlocklistRoute,
+  SettingsLevelRoute: SettingsLevelRoute,
   SettingsMailboxRoute: SettingsMailboxRoute,
   SettingsProfileRoute: SettingsProfileRoute,
+  SettingsSecurityRoute: SettingsSecurityRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 }
 

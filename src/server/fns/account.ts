@@ -1,11 +1,23 @@
 import { createServerFn } from '@tanstack/react-start'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 import { z } from 'zod'
 
 import { db } from '#/db/client'
-import { account, auditLog, authProvider, passkey } from '#/db/schema'
-import { clientIp, requireUser, userAgent } from '#/server/auth/guards'
+import {
+  account,
+  auditLog,
+  authProvider,
+  passkey,
+  user as userTable,
+} from '#/db/schema'
+import { purgeUserAccount } from '#/server/account/purge'
+import {
+  clientIp,
+  requireUser,
+  userAgent,
+  verifyCurrentPassword,
+} from '#/server/auth/guards'
 import { accountKind, accountLabel } from '#/server/auth/provider-labels'
 import type { LoginAccountKind } from '#/server/auth/provider-labels'
 import { AppError, attempt } from '#/server/errors'
@@ -156,5 +168,110 @@ export const unlinkSsoAccountFn = createServerFn({ method: 'POST' })
       })
 
       return { id: target.id }
+    }),
+  )
+
+/* --------------------------------------------------------------- 注销账号 */
+
+/** 账号是否存在可校验的登录密码；纯 OAuth / Passkey 账号没有 */
+async function hasCredentialPassword(userId: string) {
+  const rows = await db
+    .select({ id: account.id })
+    .from(account)
+    .where(
+      and(
+        eq(account.userId, userId),
+        eq(account.providerId, 'credential'),
+        isNotNull(account.password),
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
+}
+
+/**
+ * 注销当前账号（不可恢复）。
+ *
+ * 三道门，缺一不可：
+ *   1. `confirmations` 必须为 3 —— 前端逐步收集三次「同意」，服务端只接受已完成的；
+ *   2. 输入的邮箱必须与当前账号一致 —— 防止误点、也防止 CSRF 之外的脚本化误调用；
+ *   3. 有密码的账号必须再次输入当前密码 —— 会话被劫持时不能凭 cookie 删号。
+ *
+ * 纯 OAuth / Passkey 账号没有密码可校验，第 3 条自动跳过；此时第 2 条与三次确认
+ * 是唯一的护栏，所以前端不能把「输入邮箱」做成可跳过的步骤。
+ */
+export const deleteAccountFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z
+      .object({
+        confirmations: z.literal(3),
+        email: z.string().trim().min(1).max(320),
+        password: z.string().min(1).max(200).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const current = await requireUser()
+
+      if (
+        data.email.trim().toLowerCase() !== current.email.trim().toLowerCase()
+      ) {
+        throw new AppError('validation_failed', '输入的邮箱与当前账号不一致')
+      }
+
+      if (await hasCredentialPassword(current.id)) {
+        if (!data.password) {
+          throw new AppError('validation_failed', '请输入当前登录密码')
+        }
+        if (!(await verifyCurrentPassword(data.password))) {
+          throw new AppError('validation_failed', '密码不正确')
+        }
+      }
+
+      // 最后一个未封禁管理员注销后管理面会永久锁死，与 adminUpdateUserFn 同一口径
+      if (current.role === 'admin') {
+        const row = (
+          await db
+            .select({ count: sql<number>`count(*)` })
+            .from(userTable)
+            .where(
+              and(
+                eq(userTable.role, 'admin'),
+                sql`coalesce(${userTable.banned}, 0) = 0`,
+              ),
+            )
+        ).at(0)
+        if (Number(row?.count ?? 0) <= 1) {
+          throw new AppError(
+            'conflict',
+            '你是最后一个未封禁的管理员，请先指定其他管理员再注销',
+            409,
+          )
+        }
+      }
+
+      const result = await purgeUserAccount(current.id)
+
+      // user 行已删除，actorUserId 留空（外键 onDelete set null），身份记进 meta
+      await db.insert(auditLog).values({
+        id: idPart(),
+        actorUserId: null,
+        actorRole: 'user',
+        action: 'account.self_delete',
+        targetType: 'user',
+        targetId: current.id,
+        metaJson: JSON.stringify({
+          email: current.email,
+          messages: result.messages,
+          mailboxes: result.mailboxes,
+          attachments: result.attachments,
+        }).slice(0, 5000),
+        ip: clientIp(),
+        userAgent: userAgent(),
+        createdAt: new Date(),
+      })
+
+      return result
     }),
   )

@@ -105,3 +105,25 @@ export function userAgent(): string | undefined {
     return undefined
   }
 }
+
+/**
+ * 校验当前会话账号的登录密码。
+ *
+ * 走 better-auth 的 server-only 端点 `/verify-password`，而不是自己取 hash 比对：
+ * 哈希算法与参数由 better-auth 维护，另写一份等于把「改密码后旧密码是否还能用」
+ * 这类口径分叉成两套。密码错误时端点抛错，这里统一收敛成 false。
+ */
+export async function verifyCurrentPassword(
+  password: string,
+): Promise<boolean> {
+  const auth = await getAuth()
+  try {
+    const result = await auth.api.verifyPassword({
+      body: { password },
+      headers: getRequestHeaders(),
+    })
+    return result.status === true
+  } catch {
+    return false
+  }
+}
