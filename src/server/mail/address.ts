@@ -91,12 +91,12 @@ export function validateLocalPart(
   input: string,
   kind: 'permanent' | 'temp',
   settings: SiteSettings,
-  options: { allowReserved?: boolean } = {},
+  options: { minLength: number; maxLength: number; allowReserved?: boolean },
 ): string {
   const localPart = input.trim().toLowerCase()
-  const min =
-    kind === 'temp' ? settings.tempPrefixMin : settings.permanentPrefixMin
-  const max = settings.prefixMax
+  // 长度由账号等级决定，调用方从能力层传入
+  const min = options.minLength
+  const max = options.maxLength
 
   if (localPart.length < min) {
     throw new AppError(

@@ -181,6 +181,11 @@ export const getQuotaFn = createServerFn({ method: 'GET' }).handler(async () =>
       mailboxLimit,
       tempCreatePerHour: caps.tempCreatePerHour,
       tempUsed,
+      // 前缀长度与新账号发信冷却按等级解析：个人设置展示、创建弹窗提示都要用
+      permanentPrefixMin: caps.permanentPrefixMin,
+      tempPrefixMin: caps.tempPrefixMin,
+      prefixMax: caps.prefixMax,
+      newAccountSendCooldownHours: caps.newAccountSendCooldownHours,
       level: caps.level
         ? {
             id: caps.level.id,

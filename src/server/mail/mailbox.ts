@@ -276,6 +276,9 @@ export async function createMailbox(
     capabilitiesForUser(userId),
   ])
   const localPart = validateLocalPart(input.localPart, input.kind, settings, {
+    minLength:
+      input.kind === 'temp' ? caps.tempPrefixMin : caps.permanentPrefixMin,
+    maxLength: caps.prefixMax,
     allowReserved: input.allowReserved,
   })
   const allowedDomainIds =
@@ -433,9 +436,9 @@ export async function createTempAlias(
     capabilitiesForUser(userId),
   ])
   const tempDomainIds = caps.tempDomainIds
-  // randomNameLocalPart 至少需要 8 位;存量站点若被改成更小值,明确报配置错误。
-  if (settings.prefixMax < 8) {
-    throw new AppError('internal', '站点前缀配置异常,请联系管理员', 500)
+  // randomNameLocalPart 至少需要 8 位;等级数据异常(脏数据)时明确报配置错误。
+  if (caps.prefixMax < 8) {
+    throw new AppError('internal', '账号等级的前缀配置异常,请联系管理员', 500)
   }
 
   const requested = input.domain ? normalizeHostname(input.domain) : ''
@@ -469,14 +472,16 @@ export async function createTempAlias(
   }
 
   const displayName = input.description?.trim().slice(0, 60) || undefined
+  // 长度区间取等级能力；脏数据导致最短大于最长时也不能让生成器抛错
+  const tempPrefixMin = Math.min(caps.tempPrefixMin, caps.prefixMax)
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       return await createMailbox(userId, {
         kind: 'temp',
         localPart: randomNameLocalPart({
-          minLength: settings.tempPrefixMin,
-          maxLength: settings.prefixMax,
+          minLength: tempPrefixMin,
+          maxLength: caps.prefixMax,
         }),
         domainId: targetDomainId,
         displayName,

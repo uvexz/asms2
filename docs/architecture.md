@@ -165,19 +165,19 @@ erDiagram
 
 **站点（3 张）**
 
-| 表              | 关键字段                                                                                                                                                                                                                                                                                                                       | 说明                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| `site_settings` | 单行 `default`；站点资料、注册开关、`email_verification_required`、`email_domain_whitelist_enabled` / `_json`（注册域名白名单）、默认配额、前缀长度、`temp_ttl_minutes`（考察期）、`temp_grace_minutes`、冷却时长、`deleted_mailbox_retention_days`、`allow_temp_send`、时区（`admin_can_read_mail` 已废弃，仅为避免删列保留） | typed 单行配置，零散扩展放 `extra_json`             |
-| `auth_provider` | kind（email/google/github/oidc/passkey）、providerId(UK，运行时 ID 与回调路径段)、displayName、enabled、clientId、clientSecretEnc、issuer、scopes                                                                                                                                                                              | 登录方式配置，保存后触发 auth 实例重建；OIDC 可多条 |
-| `app_meta`      | key(PK), value                                                                                                                                                                                                                                                                                                                 | 配置版本号等（含 `user_levels_version`）            |
+| 表              | 关键字段                                                                                                                                                                                                                                                                                                                                                    | 说明                                                |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `site_settings` | 单行 `default`；站点资料、注册开关、`email_verification_required`、`email_domain_whitelist_enabled` / `_json`（注册域名白名单）、`temp_ttl_minutes`（考察期）、`temp_grace_minutes`、冷却时长、`deleted_mailbox_retention_days`、`allow_temp_send`、时区（默认配额与前缀长度等列已废弃，改用 `user_level`；`admin_can_read_mail` 已废弃，均为避免删列保留） | typed 单行配置，零散扩展放 `extra_json`             |
+| `auth_provider` | kind（email/google/github/oidc/passkey）、providerId(UK，运行时 ID 与回调路径段)、displayName、enabled、clientId、clientSecretEnc、issuer、scopes                                                                                                                                                                                                           | 登录方式配置，保存后触发 auth 实例重建；OIDC 可多条 |
+| `app_meta`      | key(PK), value                                                                                                                                                                                                                                                                                                                                              | 配置版本号等（含 `user_levels_version`）            |
 
 **等级与升级（3 张）**
 
-| 表                         | 关键字段                                                                                                                                                                                          | 说明                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `user_level`               | id, name(UK), 配额三项、`permanent_domain_ids_json` / `temp_domain_ids_json`、`allow_attachments`, `is_default`, `sort_order`, `upgrade_hint`, `auto_upgrade_level_id`, `auto_upgrade_after_days` | 配额与能力的载体；能力解析优先级：个人覆盖 > 等级 > 站点兜底   |
-| `level_upgrade_code`       | id, code(UK), levelId, note, `max_uses`, `used_count`, `starts_at`, `ends_at`, `enabled`                                                                                                          | 升级码；`max_uses` NULL = 不限，时间窗两侧都可留空，码明文存储 |
-| `level_upgrade_redemption` | id, codeId, userId, fromLevelId, toLevelId，UK(codeId,userId)                                                                                                                                     | 每人每码一次的判定依据 + 升级来源台账                          |
+| 表                         | 关键字段                                                                                                                                                                                                                                                                                        | 说明                                                                 |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `user_level`               | id, name(UK), 配额三项、`permanent_prefix_min` / `temp_prefix_min` / `prefix_max`、`new_account_send_cooldown_hours`、`permanent_domain_ids_json` / `temp_domain_ids_json`、`allow_attachments`, `is_default`, `sort_order`, `upgrade_hint`, `auto_upgrade_level_id`, `auto_upgrade_after_days` | 配额与能力的唯一载体；能力解析优先级：个人覆盖 > 等级 > 代码内默认值 |
+| `level_upgrade_code`       | id, code(UK), levelId, note, `max_uses`, `used_count`, `starts_at`, `ends_at`, `enabled`                                                                                                                                                                                                        | 升级码；`max_uses` NULL = 不限，时间窗两侧都可留空，码明文存储       |
+| `level_upgrade_redemption` | id, codeId, userId, fromLevelId, toLevelId，UK(codeId,userId)                                                                                                                                                                                                                                   | 每人每码一次的判定依据 + 升级来源台账                                |
 
 细节（能力解析、自动升级、升级码兑换）见 [levels.md](./levels.md)。
 
@@ -317,14 +317,16 @@ erDiagram
 
 - 读取时惰性判定 + 每分钟 cron 落库，双保险；已保留的 `expiresAt` 为 NULL，不会被清理。
 - 到期后不复活，迟到邮件进墓碑。
-- 创建限流：每小时上限取等级 `temp_create_per_hour`，等级未配置时回落站点 `default_temp_create_per_hour`（20）；按小时桶原子预占，删除临时邮箱不归还。
+- 创建限流：每小时上限取等级 `temp_create_per_hour`（无等级时默认 20）；按小时桶原子预占，删除临时邮箱不归还。随机前缀的最短长度取该等级的 `temp_prefix_min`。
 
 ### 5.4 配额
 
-- 额度一律走等级解析（个人覆盖 > 等级 > 站点兜底），执行侧用 `resolveUserCapabilitiesById(userId)` 按 id 读库，不信任调用方传的会话字段。
-- 长期邮箱：`user.mailbox_limit` → `level.permanent_mailbox_limit` → `default_mailbox_limit`（5）。停用的邮箱仍占额度。
-- 日发件：`user.send_limit` → `level.daily_send_limit` → `default_daily_send_limit`（5），按站点时区切日。
-- 临时邮箱每小时：`level.temp_create_per_hour` → `default_temp_create_per_hour`（20）。
+- 额度一律走等级解析（个人覆盖 > 等级 > 代码内默认值），执行侧用 `resolveUserCapabilitiesById(userId)` 按 id 读库，不信任调用方传的会话字段。
+- 长期邮箱：`user.mailbox_limit` → `level.permanent_mailbox_limit` → 默认 5。停用的邮箱仍占额度。
+- 日发件：`user.send_limit` → `level.daily_send_limit` → 默认 5，按站点时区切日。
+- 临时邮箱每小时：`level.temp_create_per_hour` → 默认 20。
+- 前缀长度：`level.permanent_prefix_min` / `temp_prefix_min` / `prefix_max`（默认 3 / 8 / 32），最短不得超过最长。
+- 新账号发信冷却：`level.new_account_send_cooldown_hours`（默认 24 小时，0 = 不限制），管理员不受限；配额、前缀长度与冷却的站点同名字段已废弃，不再参与解析。
 - 域名白名单与附件权限只看等级，没有个人覆盖；白名单数据损坏按「拒绝全部域名」处理（fail closed）。
 - 预留用单条 `INSERT … ON CONFLICT … DO UPDATE … WHERE sent_count < limit`，受影响行数为 0 即超额。
 - 失败回滚 `refundSendQuota`；超时等未知结果不回滚（宁可少发不可超发）。

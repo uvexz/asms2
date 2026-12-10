@@ -190,6 +190,20 @@
       "when": 1796912494564,
       "tag": "0026_whole_dazzler",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1796917017712,
+      "tag": "0027_tiny_rocket_raccoon",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1796917895689,
+      "tag": "0028_outstanding_hellfire_club",
+      "breakpoints": true
     }
   ]
 }

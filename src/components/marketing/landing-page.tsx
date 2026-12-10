@@ -22,7 +22,6 @@ interface LandingSite {
   footerText: string | null
   registrationEnabled: boolean
   tempTtlMinutes: number
-  tempPrefixMin: number
 }
 
 interface LandingPageProps {
@@ -184,7 +183,6 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
   const description = site?.siteDescription ?? '简洁轻量的网页邮箱与临时邮箱服务'
   const registrationEnabled = site?.registrationEnabled ?? true
   const ttl = ttlLabel(site?.tempTtlMinutes ?? 60)
-  const tempPrefixMin = site?.tempPrefixMin ?? 8
   const year = new Date().getFullYear()
 
   return (
@@ -271,7 +269,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               className="landing-enter mt-6 text-caption-1-regular text-text-secondary"
               style={{ animationDelay: '260ms' }}
             >
-              {`纯网页端收发 · 临时邮箱 ${ttl} 考察期 · 前缀至少 ${tempPrefixMin} 位 · 无需配置客户端`}
+              {`纯网页端收发 · 临时邮箱 ${ttl} 考察期 · 无需配置客户端`}
             </p>
           </section>
 

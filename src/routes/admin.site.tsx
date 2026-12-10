@@ -27,29 +27,6 @@ const NUMBER_FIELDS: {
   hint?: string
 }[] = [
   {
-    key: 'defaultMailboxLimit',
-    label: '默认长期邮箱上限',
-    hint: '每个用户可创建的长期邮箱数',
-  },
-  {
-    key: 'defaultDailySendLimit',
-    label: '默认每日发件上限',
-    hint: '每天 0 点（站点时区）重置；等级未配置时生效',
-  },
-  {
-    key: 'defaultTempCreatePerHour',
-    label: '默认临时邮箱每小时创建数',
-    hint: '等级未配置临时邮箱每小时上限时的站点兜底值',
-  },
-  {
-    key: 'newAccountSendCooldownHours',
-    label: '新账号发信冷却（小时）',
-    hint: '注册后这段时间内不能发信，管理员除外；0 表示不限制',
-  },
-  { key: 'permanentPrefixMin', label: '长期邮箱前缀最短长度' },
-  { key: 'tempPrefixMin', label: '临时邮箱前缀最短长度' },
-  { key: 'prefixMax', label: '前缀最长长度' },
-  {
     key: 'tempTtlMinutes',
     label: '临时邮箱考察期（分钟）',
     hint: '考察期内收到邮件即永久保留，否则失效',
@@ -157,13 +134,6 @@ function AdminSite() {
           footerText: form.footerText,
           registrationEnabled: form.registrationEnabled,
           captchaEnabled: form.captchaEnabled,
-          defaultMailboxLimit: form.defaultMailboxLimit,
-          defaultDailySendLimit: form.defaultDailySendLimit,
-          defaultTempCreatePerHour: form.defaultTempCreatePerHour,
-          newAccountSendCooldownHours: form.newAccountSendCooldownHours,
-          permanentPrefixMin: form.permanentPrefixMin,
-          tempPrefixMin: form.tempPrefixMin,
-          prefixMax: form.prefixMax,
           tempTtlMinutes: form.tempTtlMinutes,
           tempGraceMinutes: form.tempGraceMinutes,
           tempCooldownHours: form.tempCooldownHours,
@@ -259,8 +229,8 @@ function AdminSite() {
       </PageSection>
 
       <PageSection
-        title="配额与有效期"
-        description="调整后仅对后续新创建的邮箱或新周期生效，不影响已存在的邮箱"
+        title="有效期与清理"
+        description="配额、前缀长度与新账号发信冷却已全部改为按用户等级配置；这里只保留站点级有效期与清理策略"
       >
         <div className="grid gap-4 md:grid-cols-3">
           {NUMBER_FIELDS.map((field) => (

@@ -8,7 +8,7 @@ import { AppError, logError } from '#/server/errors'
 import { maybeAutoUpgrade } from '#/server/level-upgrade'
 import { findLevel, getLevelsCache } from '#/server/levels-cache'
 import type { UserLevel } from '#/server/levels-cache'
-import { getSiteSettings } from '#/server/settings'
+import { LEVEL_DEFAULTS } from '#/lib/limits'
 
 // 缓存与等级查找拆在 levels-cache：level-upgrade 也要用它们，
 // 放在这里会形成 levels ⇄ level-upgrade 的循环依赖。
@@ -67,11 +67,19 @@ function resolveDomainIds(raw: string | null, field: string): string[] | null {
 }
 
 export interface UserCapabilities {
-  /** 用户的等级；未分配或等级被删时为 null（全部回落站点兜底） */
+  /** 用户的等级；未分配或等级被删时为 null（全部回落代码内默认值） */
   level: UserLevel | null
   permanentMailboxLimit: number
   tempCreatePerHour: number
   dailySendLimit: number
+  /** 长期邮箱前缀最短长度 */
+  permanentPrefixMin: number
+  /** 临时邮箱前缀最短长度 */
+  tempPrefixMin: number
+  /** 邮箱前缀最长长度（长期与临时共用） */
+  prefixMax: number
+  /** 新账号发信冷却小时数；0 表示不限制 */
+  newAccountSendCooldownHours: number
   allowAttachments: boolean
   /** null 表示不限制；否则仅可用列表内的域名 id 建邮箱 */
   permanentDomainIds: string[] | null
@@ -79,22 +87,24 @@ export interface UserCapabilities {
 }
 
 /**
- * 用户能力解析：个人覆盖值 > 等级值 > 站点兜底值。
+ * 用户能力解析：个人覆盖值 > 等级值 > 代码内默认值。
  *
- * - 长期邮箱数：user.mailboxLimit > level.permanentMailboxLimit > site.defaultMailboxLimit
- * - 每日发件：user.sendLimit > level.dailySendLimit > site.defaultDailySendLimit
- * - 临时每小时数：level.tempCreatePerHour > site.defaultTempCreatePerHour（无个人覆盖字段）
+ * - 长期邮箱数：user.mailboxLimit > level.permanentMailboxLimit（无等级时 5）
+ * - 每日发件：user.sendLimit > level.dailySendLimit（无等级时 5）
+ * - 临时每小时数：level.tempCreatePerHour（无个人覆盖字段，无等级时 20）
+ * - 前缀长度：level.permanentPrefixMin / tempPrefixMin / prefixMax（无等级时 3 / 8 / 32）
+ * - 新账号发信冷却：只看等级（无等级时 24）
  * - 附件与域名白名单只看等级，无个人覆盖。
+ *
+ * 站点配置不再参与兜底：`site_settings` 里的同名配额列已废弃，
+ * 管理员只通过等级调整这些能力。
  */
 export async function resolveUserCapabilities(input: {
   levelId?: string | null
   mailboxLimit?: number | null
   sendLimit?: number | null
 }): Promise<UserCapabilities> {
-  const [cache, settings] = await Promise.all([
-    getLevelsCache(),
-    getSiteSettings(),
-  ])
+  const cache = await getLevelsCache()
 
   const level = findLevel(cache, input.levelId)
 
@@ -103,13 +113,18 @@ export async function resolveUserCapabilities(input: {
     permanentMailboxLimit:
       input.mailboxLimit ??
       level?.permanentMailboxLimit ??
-      settings.defaultMailboxLimit,
+      LEVEL_DEFAULTS.permanentMailboxLimit,
     dailySendLimit:
-      input.sendLimit ??
-      level?.dailySendLimit ??
-      settings.defaultDailySendLimit,
+      input.sendLimit ?? level?.dailySendLimit ?? LEVEL_DEFAULTS.dailySendLimit,
     tempCreatePerHour:
-      level?.tempCreatePerHour ?? settings.defaultTempCreatePerHour,
+      level?.tempCreatePerHour ?? LEVEL_DEFAULTS.tempCreatePerHour,
+    permanentPrefixMin:
+      level?.permanentPrefixMin ?? LEVEL_DEFAULTS.permanentPrefixMin,
+    tempPrefixMin: level?.tempPrefixMin ?? LEVEL_DEFAULTS.tempPrefixMin,
+    prefixMax: level?.prefixMax ?? LEVEL_DEFAULTS.prefixMax,
+    newAccountSendCooldownHours:
+      level?.newAccountSendCooldownHours ??
+      LEVEL_DEFAULTS.newAccountSendCooldownHours,
     allowAttachments: level?.allowAttachments ?? true,
     permanentDomainIds: resolveDomainIds(
       level?.permanentDomainIdsJson ?? null,
@@ -177,7 +192,7 @@ interface LevelChanges {
   caveats: string[]
 }
 
-/** 数值型能力：变多算提升，变少算需要注意的降级 */
+/** 数值型能力：变大算提升，变小算需要注意的降级 */
 function pushNumericChange(
   out: LevelChanges,
   label: string,
@@ -188,6 +203,20 @@ function pushNumericChange(
   if (to === from) return
   const line = `${label} ${from} → ${to} ${unit}`
   if (to > from) out.benefits.push(line)
+  else out.caveats.push(line)
+}
+
+/** 限制型能力（前缀最短长度、发信冷却）：变小才更宽松，算提升 */
+function pushLowerIsBetter(
+  out: LevelChanges,
+  label: string,
+  from: number,
+  to: number,
+  unit: string,
+): void {
+  if (to === from) return
+  const line = `${label} ${from} → ${to} ${unit}`
+  if (to < from) out.benefits.push(line)
   else out.caveats.push(line)
 }
 
@@ -248,6 +277,28 @@ function describeLevelChanges(
     to.dailySendLimit,
     '封/天',
   )
+  pushLowerIsBetter(
+    out,
+    '长期邮箱前缀最短',
+    from.permanentPrefixMin,
+    to.permanentPrefixMin,
+    '位',
+  )
+  pushLowerIsBetter(
+    out,
+    '临时邮箱前缀最短',
+    from.tempPrefixMin,
+    to.tempPrefixMin,
+    '位',
+  )
+  pushNumericChange(out, '邮箱前缀最长', from.prefixMax, to.prefixMax, '位')
+  pushLowerIsBetter(
+    out,
+    '新账号发信冷却',
+    from.newAccountSendCooldownHours,
+    to.newAccountSendCooldownHours,
+    '小时',
+  )
 
   if (!from.allowAttachments && to.allowAttachments) {
     out.benefits.push('新增附件接收')
@@ -265,12 +316,7 @@ function describeLevelChanges(
     from.permanentDomainIds,
     permanent.ok ? permanent.ids : [],
   )
-  pushDomainChange(
-    out,
-    '临时域名',
-    from.tempDomainIds,
-    temp.ok ? temp.ids : [],
-  )
+  pushDomainChange(out, '临时域名', from.tempDomainIds, temp.ok ? temp.ids : [])
 
   return out
 }
@@ -288,7 +334,9 @@ export async function listUpgradePaths(
   const currentLevel = current.level
   const currentOrder = currentLevel?.sortOrder ?? -1
   return cache.levels
-    .filter((item) => item.sortOrder > currentOrder && item.id !== currentLevel?.id)
+    .filter(
+      (item) => item.sortOrder > currentOrder && item.id !== currentLevel?.id,
+    )
     .map((item) => {
       const changes = describeLevelChanges(current, item)
       return {

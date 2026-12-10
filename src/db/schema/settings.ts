@@ -43,21 +43,29 @@ export const siteSettings = sqliteTable('site_settings', {
   /** 允许注册的邮箱域名，JSON 字符串数组；元素已归一为小写且不含 @ */
   emailDomainWhitelistJson: text('email_domain_whitelist_json'),
 
+  /**
+   * @deprecated 配额已全部迁到 user_level（等级为准），此列不再参与能力解析。
+   * 保留列避免 SQLite 破坏性迁移。
+   */
   defaultMailboxLimit: integer('default_mailbox_limit').notNull().default(5),
+  /** @deprecated 见 defaultMailboxLimit：配额以等级为准 */
   defaultDailySendLimit: integer('default_daily_send_limit')
     .notNull()
     .default(5),
-  /** 临时邮箱每小时创建数的站点兜底（等级未配置时生效） */
+  /** @deprecated 见 defaultMailboxLimit：临时邮箱每小时创建数以等级为准 */
   defaultTempCreatePerHour: integer('default_temp_create_per_hour')
     .notNull()
     .default(20),
-  /** 新注册账号在这么多小时内不能发信（管理员除外）；0 表示不限制 */
+  /** @deprecated 新账号发信冷却已迁到 user_level（等级为准） */
   newAccountSendCooldownHours: integer('new_account_send_cooldown_hours')
     .notNull()
     .default(24),
 
+  /** @deprecated 长期邮箱前缀最短长度已迁到 user_level（等级为准） */
   permanentPrefixMin: integer('permanent_prefix_min').notNull().default(3),
+  /** @deprecated 临时邮箱前缀最短长度已迁到 user_level（等级为准） */
   tempPrefixMin: integer('temp_prefix_min').notNull().default(8),
+  /** @deprecated 前缀最长长度已迁到 user_level（等级为准） */
   prefixMax: integer('prefix_max').notNull().default(32),
 
   tempTtlMinutes: integer('temp_ttl_minutes').notNull().default(60),

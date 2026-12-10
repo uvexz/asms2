@@ -139,9 +139,7 @@ export async function getPublicSiteConfig() {
     contactEmail: s.contactEmail,
     footerText: s.footerText,
     registrationEnabled: s.registrationEnabled,
-    permanentPrefixMin: s.permanentPrefixMin,
-    tempPrefixMin: s.tempPrefixMin,
-    prefixMax: s.prefixMax,
+    // 前缀长度按账号等级解析（见 levels.ts），公开配置不再下发
     allowTempSend: s.allowTempSend,
     allowUserDomainChoice: s.allowUserDomainChoice,
     tempTtlMinutes: s.tempTtlMinutes,

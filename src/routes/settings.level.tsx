@@ -81,6 +81,24 @@ function LevelPage() {
               }
             />
             <KeyValue
+              label="前缀长度"
+              value={
+                quota.data
+                  ? `长期 ${quota.data.permanentPrefixMin}–${quota.data.prefixMax} 位 / 临时 ${quota.data.tempPrefixMin}–${quota.data.prefixMax} 位`
+                  : '—'
+              }
+            />
+            <KeyValue
+              label="新账号发信冷却"
+              value={
+                quota.data
+                  ? quota.data.newAccountSendCooldownHours > 0
+                    ? `注册后 ${quota.data.newAccountSendCooldownHours} 小时`
+                    : '不限制'
+                  : '—'
+              }
+            />
+            <KeyValue
               label="接收附件"
               value={
                 quota.data

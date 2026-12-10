@@ -518,12 +518,15 @@ export async function sendMail(
   user: SessionUser,
   input: SendMailInput,
 ): Promise<SendMailResult> {
-  const [settings, box] = await Promise.all([
+  const [settings, box, caps] = await Promise.all([
     getSiteSettings(),
     getMailboxOrThrow(user.id, input.fromMailboxId),
+    // 额度与新账号冷却一律按 user.id 从数据库解析：不依赖调用方是否把
+    // levelId / 个人覆盖值带全
+    resolveUserCapabilitiesById(user.id),
   ])
 
-  await assertSendCooldownPassed(user, settings.newAccountSendCooldownHours)
+  await assertSendCooldownPassed(user, caps.newAccountSendCooldownHours)
 
   if (box.kind === 'temp' && !settings.allowTempSend) {
     throw new AppError('forbidden', '临时邮箱不支持发信', 403)
@@ -600,8 +603,7 @@ export async function sendMail(
     outbound,
   })
 
-  // 额度一律按 user.id 从数据库解析：不依赖调用方是否把 levelId / 个人覆盖值带全
-  const caps = await resolveUserCapabilitiesById(user.id)
+  // 额度已在入口处按 user.id 解析，这里直接使用同一份能力
   const limit = caps.dailySendLimit
   const usageDate = usageDateFor(settings.timezone)
 

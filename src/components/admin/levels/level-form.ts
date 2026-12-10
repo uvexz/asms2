@@ -5,6 +5,10 @@ export interface LevelRow {
   permanentMailboxLimit: number
   tempCreatePerHour: number
   dailySendLimit: number
+  permanentPrefixMin: number
+  tempPrefixMin: number
+  prefixMax: number
+  newAccountSendCooldownHours: number
   permanentDomainIds: string[] | null
   tempDomainIds: string[] | null
   /** 白名单 JSON 损坏：执行侧按「拒绝全部域名」处理，必须重新选择后才能保存 */
@@ -28,6 +32,10 @@ export interface LevelForm {
   permanentMailboxLimit: string
   tempCreatePerHour: string
   dailySendLimit: string
+  permanentPrefixMin: string
+  tempPrefixMin: string
+  prefixMax: string
+  newAccountSendCooldownHours: string
   permanentDomainIds: string[]
   tempDomainIds: string[]
   /** 存量白名单 JSON 损坏，未重新选择前禁止保存（避免把「拒绝全部」写成「不限制」） */
@@ -48,6 +56,10 @@ export function emptyForm(): LevelForm {
     permanentMailboxLimit: '5',
     tempCreatePerHour: '20',
     dailySendLimit: '5',
+    permanentPrefixMin: '3',
+    tempPrefixMin: '8',
+    prefixMax: '32',
+    newAccountSendCooldownHours: '24',
     permanentDomainIds: [],
     tempDomainIds: [],
     permanentDomainIdsCorrupted: false,
@@ -68,6 +80,10 @@ export function rowToForm(row: LevelRow): LevelForm {
     permanentMailboxLimit: String(row.permanentMailboxLimit),
     tempCreatePerHour: String(row.tempCreatePerHour),
     dailySendLimit: String(row.dailySendLimit),
+    permanentPrefixMin: String(row.permanentPrefixMin),
+    tempPrefixMin: String(row.tempPrefixMin),
+    prefixMax: String(row.prefixMax),
+    newAccountSendCooldownHours: String(row.newAccountSendCooldownHours),
     permanentDomainIds: row.permanentDomainIds ?? [],
     tempDomainIds: row.tempDomainIds ?? [],
     permanentDomainIdsCorrupted: row.permanentDomainIdsCorrupted,

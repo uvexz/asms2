@@ -19,7 +19,8 @@ import { Select, SelectItem } from '#/components/base/select/select'
 import { toast } from '#/components/base/toast/toast'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { createMailboxFn } from '#/server/fns/mail'
-import { domainsQuery, prependMailboxToCaches } from '#/lib/api'
+import { domainsQuery, prependMailboxToCaches, quotaQuery } from '#/lib/api'
+import { LEVEL_DEFAULTS } from '#/lib/limits'
 import { queryKeys } from '#/lib/query-keys'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 
@@ -47,9 +48,15 @@ export function CreateMailboxModal({
   const [submitting, setSubmitting] = useState(false)
 
   const allowDomainChoice = site.allowUserDomainChoice
-  const tempPrefixMin = Math.max(site.tempPrefixMin, 8)
-  const permanentPrefixMin = site.permanentPrefixMin
-  const prefixMax = site.prefixMax
+  // 前缀最短长度按账号等级解析；加载完成前用等级默认值占位
+  const quota = useQuery({ ...quotaQuery, enabled: isOpen })
+  const tempPrefixMin = Math.max(
+    quota.data?.tempPrefixMin ?? LEVEL_DEFAULTS.tempPrefixMin,
+    8,
+  )
+  const permanentPrefixMin =
+    quota.data?.permanentPrefixMin ?? LEVEL_DEFAULTS.permanentPrefixMin
+  const prefixMax = quota.data?.prefixMax ?? LEVEL_DEFAULTS.prefixMax
 
   const domains = useQuery({ ...domainsQuery(kind), enabled: isOpen })
 
@@ -68,7 +75,7 @@ export function CreateMailboxModal({
         }),
       )
     } catch {
-      // 存量站点可能配置了 prefixMax < 8;不要让它把弹窗打崩
+      // 等级数据异常（prefixMax < 8）时不要让随机生成把弹窗打崩
       setPrefix('')
     }
     setDomainId(null)

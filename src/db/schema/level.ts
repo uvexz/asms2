@@ -11,9 +11,10 @@ import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 /**
  * 用户等级：把配额与能力从「逐用户手配」升级为「按等级批量管理」。
  *
- * 能力解析优先级：用户个人覆盖值 > 等级值 > site_settings 兜底值。
+ * 能力解析优先级：用户个人覆盖值 > 等级值 > 代码内默认值。
+ * 配额、前缀长度、新账号发信冷却一律以等级为准，site_settings 的同名字段已废弃。
  * 白名单 JSON 存域名 id（domain.id）；null / 空数组表示不限制域名。
- * 删除等级时 user.level_id 置空，用户回落到站点兜底，不会被连带删除。
+ * 删除等级时 user.level_id 置空，用户回落到默认等级，不会被连带删除。
  */
 export const userLevel = sqliteTable(
   'user_level',
@@ -30,6 +31,16 @@ export const userLevel = sqliteTable(
     tempCreatePerHour: integer('temp_create_per_hour').notNull().default(20),
     /** 每日发件上限 */
     dailySendLimit: integer('daily_send_limit').notNull().default(5),
+    /** 长期邮箱前缀最短长度 */
+    permanentPrefixMin: integer('permanent_prefix_min').notNull().default(3),
+    /** 临时邮箱前缀最短长度 */
+    tempPrefixMin: integer('temp_prefix_min').notNull().default(8),
+    /** 邮箱前缀最长长度（长期与临时共用），必须 >= 两个最短长度 */
+    prefixMax: integer('prefix_max').notNull().default(32),
+    /** 新注册账号在这么多小时内不能发信（管理员除外）；0 表示不限制 */
+    newAccountSendCooldownHours: integer('new_account_send_cooldown_hours')
+      .notNull()
+      .default(24),
     /** 允许创建长期邮箱的域名 id 列表；null / 空 = 不限制 */
     permanentDomainIdsJson: text('permanent_domain_ids_json'),
     /** 允许创建临时邮箱的域名 id 列表；null / 空 = 不限制 */
