@@ -44,6 +44,8 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
   AND status IN ('active', 'expired');
 ```
 
+等级体系的两条回填也是这么写的：`0024` 建默认等级并把存量用户全部挂上，`0025` 在加 `user.level_since` 后回填 `level_since = created_at`（自动升级的计时起点）。生成后一定要自己读一遍——回填语义错了不会报错，只会在上线后静默改掉一批用户的状态。
+
 ### 2.3 迁移前
 
 - 本地：`cp data/asms2.db data/backup-$(date +%F).db`
@@ -83,6 +85,8 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
 - `daily_usage(user_id, usage_date)` UNIQUE、`(usage_date)`：配额 UPSERT 与历史清理。
 - `webhook_event(endpoint_id, provider_event_id)` UNIQUE：重复事件去重。
 - `unrouted_message(provider_message_id)`：墓碑查重。
+- `user_level(name)` UNIQUE、`(auto_upgrade_level_id)`：等级名唯一；删等级前清理指向它的自动升级配置。
+- `level_upgrade_code(code)` UNIQUE：兑换按码定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。
 
 加查询之前先翻一眼现有索引，八成已经有能用的。另外列表查询别随手 `SELECT *`——`message_body` 会被一起拖出来，列表立刻慢一个量级。
 

@@ -22,17 +22,18 @@ asms2 是**邮件应用层**，不是邮件传输代理（MTA）。这句话决�
 
 ## 2. 模块划分
 
-| 模块          | 职责                                              | 代码位置                                                                                          |
-| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 用户面板      | 邮箱管理、收发件、筛选、配额、个人设置、API 访问  | `src/routes/mail*`、`src/routes/settings*`、`src/components/mail/*`、`src/components/developer/*` |
-| 管理面板      | 站点、域名、服务商、Webhook、登录方式、用户、日志 | `src/routes/admin*`、`src/components/admin/*`                                                     |
-| 邮件适配层    | 统一收发/域名/Webhook 验签，错误归一              | `src/server/providers/*`                                                                          |
-| 收件处理      | 验签 → 去重 → 解析收件人 → 拉正文 → 净化 → 入库   | `src/server/webhooks/process.ts`、`src/server/mail/ingest.ts`                                     |
-| 发件服务      | 校验 → 配额 → 调服务商 → 落库                     | `src/server/mail/send.ts`                                                                         |
-| 认证与权限    | Better Auth、角色、API Key、守卫                  | `src/server/auth/*`                                                                               |
-| Telegram 通知 | Bot 配置、绑定码、update 分发、入站推送           | `src/server/telegram/*`、`src/routes/api/telegram/webhook.ts`                                     |
-| 数据层        | Drizzle schema、libSQL 客户端、迁移               | `src/db/*`、`drizzle/*`                                                                           |
-| 定时任务      | 过期邮箱、垃圾/墓碑清理                           | `src/server/jobs/sweep.ts`、`src/routes/api/cron/sweep.ts`                                        |
+| 模块          | 职责                                              | 代码位置                                                                                                                                   |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 用户面板      | 邮箱管理、收发件、筛选、配额、个人设置、API 访问  | `src/routes/mail*`、`src/routes/settings*`、`src/components/mail/*`、`src/components/developer/*`                                          |
+| 管理面板      | 站点、域名、服务商、Webhook、登录方式、用户、日志 | `src/routes/admin*`、`src/components/admin/*`                                                                                              |
+| 邮件适配层    | 统一收发/域名/Webhook 验签，错误归一              | `src/server/providers/*`                                                                                                                   |
+| 收件处理      | 验签 → 去重 → 解析收件人 → 拉正文 → 净化 → 入库   | `src/server/webhooks/process.ts`、`src/server/mail/ingest.ts`                                                                              |
+| 发件服务      | 校验 → 配额 → 调服务商 → 落库                     | `src/server/mail/send.ts`                                                                                                                  |
+| 认证与权限    | Better Auth、角色、API Key、守卫                  | `src/server/auth/*`                                                                                                                        |
+| 等级与配额    | 能力解析、自动升级、升级码兑换                    | `src/server/levels*.ts`、`src/server/level-upgrade.ts`、`src/server/fns/admin/{levels,upgrade-codes}.ts`、`src/server/fns/upgrade-code.ts` |
+| Telegram 通知 | Bot 配置、绑定码、update 分发、入站推送           | `src/server/telegram/*`、`src/routes/api/telegram/webhook.ts`                                                                              |
+| 数据层        | Drizzle schema、libSQL 客户端、迁移               | `src/db/*`、`drizzle/*`                                                                                                                    |
+| 定时任务      | 过期邮箱、垃圾/墓碑清理                           | `src/server/jobs/sweep.ts`、`src/routes/api/cron/sweep.ts`                                                                                 |
 
 依赖方向（强约束）：
 
@@ -81,6 +82,10 @@ erDiagram
   user ||--o{ apikey : "签发"
   user ||--o{ daily_usage : "累计"
   user ||--o{ audit_log : "产生"
+  user }o--|| user_level : "属于"
+  user ||--o{ level_upgrade_redemption : "兑换"
+  user_level ||--o{ level_upgrade_code : "目标"
+  level_upgrade_code ||--o{ level_upgrade_redemption : "记录"
   provider_config ||--o{ domain : "承载"
   provider_config ||--o{ webhook_endpoint : "签名"
   domain ||--o{ mailbox : "提供地址"
@@ -94,6 +99,25 @@ erDiagram
     text role "user|admin"
     int mailbox_limit "覆盖值，可空"
     int send_limit "覆盖值，可空"
+    text level_id "等级，可空=跟随默认"
+    int level_since "进入当前等级的时间"
+  }
+  user_level {
+    text id PK
+    text name UK
+    int sort_order "越大越高"
+    bool is_default
+    text auto_upgrade_level_id "自动升级目标"
+    int auto_upgrade_after_days
+  }
+  level_upgrade_code {
+    text id PK
+    text code UK
+    text level_id FK
+    int max_uses "null=不限"
+    int used_count
+    int starts_at
+    int ends_at
   }
   mailbox {
     text id PK
@@ -128,14 +152,14 @@ erDiagram
 
 **认证（Better Auth 生成，6 张）**
 
-| 表             | 关键字段                                                                    | 说明                                      |
-| -------------- | --------------------------------------------------------------------------- | ----------------------------------------- |
-| `user`         | id, email(UK), name, role, banned, `mailbox_limit`, `send_limit`, createdAt | 后两列为单用户配额覆盖，NULL 表示跟随站点 |
-| `session`      | id, token(UK), userId, expiresAt, ipAddress, userAgent                      | 会话                                      |
-| `account`      | id, userId, providerId, accountId, password, accessToken…                   | 密码与 OAuth，开启 token 加密             |
-| `verification` | id, identifier, value, expiresAt                                            | 邮箱验证/重置                             |
-| `passkey`      | id, userId, credentialID, publicKey, counter, deviceType, backedUp, aaguid  | `@better-auth/passkey` 插件               |
-| `apikey`       | id, name, start, key(哈希), referenceId, rateLimit*                         | `@better-auth/api-key` 插件               |
+| 表             | 关键字段                                                                                               | 说明                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`         | id, email(UK), name, role, banned, `mailbox_limit`, `send_limit`, `level_id`, `level_since`, createdAt | 前两列为单用户配额覆盖，NULL 表示跟随等级；`level_id` NULL 表示跟随默认等级，`level_since` 为自动升级计时起点（NULL 沿用 `created_at`） |
+| `session`      | id, token(UK), userId, expiresAt, ipAddress, userAgent                                                 | 会话                                                                                                                                    |
+| `account`      | id, userId, providerId, accountId, password, accessToken…                                              | 密码与 OAuth，开启 token 加密                                                                                                           |
+| `verification` | id, identifier, value, expiresAt                                                                       | 邮箱验证/重置                                                                                                                           |
+| `passkey`      | id, userId, credentialID, publicKey, counter, deviceType, backedUp, aaguid                             | `@better-auth/passkey` 插件                                                                                                             |
+| `apikey`       | id, name, start, key(哈希), referenceId, rateLimit*                                                    | `@better-auth/api-key` 插件                                                                                                             |
 
 **站点（3 张）**
 
@@ -143,7 +167,17 @@ erDiagram
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
 | `site_settings` | 单行 `default`；站点资料、注册开关、`email_verification_required`、`email_domain_whitelist_enabled` / `_json`（注册域名白名单）、默认配额、前缀长度、`temp_ttl_minutes`（考察期）、`temp_grace_minutes`、冷却时长、`deleted_mailbox_retention_days`、`allow_temp_send`、时区（`admin_can_read_mail` 已废弃，仅为避免删列保留） | typed 单行配置，零散扩展放 `extra_json`             |
 | `auth_provider` | kind（email/google/github/oidc/passkey）、providerId(UK，运行时 ID 与回调路径段)、displayName、enabled、clientId、clientSecretEnc、issuer、scopes                                                                                                                                                                              | 登录方式配置，保存后触发 auth 实例重建；OIDC 可多条 |
-| `app_meta`      | key(PK), value                                                                                                                                                                                                                                                                                                                 | 配置版本号等                                        |
+| `app_meta`      | key(PK), value                                                                                                                                                                                                                                                                                                                 | 配置版本号等（含 `user_levels_version`）            |
+
+**等级与升级（3 张）**
+
+| 表                         | 关键字段                                                                                                                                                                                          | 说明                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `user_level`               | id, name(UK), 配额三项、`permanent_domain_ids_json` / `temp_domain_ids_json`、`allow_attachments`, `is_default`, `sort_order`, `upgrade_hint`, `auto_upgrade_level_id`, `auto_upgrade_after_days` | 配额与能力的载体；能力解析优先级：个人覆盖 > 等级 > 站点兜底   |
+| `level_upgrade_code`       | id, code(UK), levelId, note, `max_uses`, `used_count`, `starts_at`, `ends_at`, `enabled`                                                                                                          | 升级码；`max_uses` NULL = 不限，时间窗两侧都可留空，码明文存储 |
+| `level_upgrade_redemption` | id, codeId, userId, fromLevelId, toLevelId，UK(codeId,userId)                                                                                                                                     | 每人每码一次的判定依据 + 升级来源台账                          |
+
+细节（能力解析、自动升级、升级码兑换）见 [levels.md](./levels.md)。
 
 **邮箱与邮件（4 张）**
 
@@ -179,6 +213,8 @@ erDiagram
 - `message(thread_key)`、`(internet_message_id)`：为后续线程聚合预留。
 - `daily_usage(user_id, usage_date)` UNIQUE：配额 UPSERT 的冲突目标。
 - `webhook_event(endpoint_id, provider_event_id)` UNIQUE：重复投递直接忽略；唯一例外是上次处理失败（`status='failed'`），此时允许服务商重投重跑并递增 `attempts`，其余状态一律按重复丢弃。
+- `user_level(name)` UNIQUE；`user_level(auto_upgrade_level_id)`：删除等级前清理指向它的自动升级配置。
+- `level_upgrade_code(code)` UNIQUE：兑换按码 O(1) 定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。
 
 ### 3.4 存储兼容
 
@@ -205,13 +241,15 @@ erDiagram
 | ---------------------------------- | ---- | -------------------- | -------------------------- |
 | 站点公开信息                       | 读   | 读                   | 读写                       |
 | 域名 / 服务商 / Webhook / 登录方式 | —    | —                    | 读写                       |
-| 创建长期邮箱                       | —    | 受配额（默认 5）     | 受配额                     |
+| 创建长期邮箱                       | —    | 受等级配额           | 受配额                     |
 | 创建临时邮箱                       | —    | 不限量，受频率限制   | 同用户                     |
 | 删除/停用自己的邮箱                | —    | ✅                   | ✅                         |
 | 查看邮件                           | —    | 仅自己               | 元数据全站；正文默认不可见 |
 | 发件                               | —    | 仅长期邮箱，受日限额 | 同用户（不代发）           |
+| 升级码兑换                         | —    | ✅（只升不降）       | 同用户                     |
+| 等级 / 升级码管理                  | —    | —                    | 读写                       |
 | API Key                            | —    | 自己签发/吊销        | 同用户                     |
-| 用户管理（封禁/配额）              | —    | —                    | ✅                         |
+| 用户管理（封禁/配额/等级）         | —    | —                    | ✅                         |
 | 审计日志                           | —    | 仅自己的关键操作     | 全站                       |
 
 ### 4.3 三道闸
@@ -277,14 +315,19 @@ erDiagram
 
 - 读取时惰性判定 + 每分钟 cron 落库，双保险；已保留的 `expiresAt` 为 NULL，不会被清理。
 - 到期后不复活，迟到邮件进墓碑。
-- 创建限流：20/小时/用户（服务端硬编码，见 `mailbox-quota.ts` 的 `TEMP_MAILBOXES_PER_HOUR`）。
+- 创建限流：每小时上限取等级 `temp_create_per_hour`，等级未配置时回落站点 `default_temp_create_per_hour`（20）；按小时桶原子预占，删除临时邮箱不归还。
 
 ### 5.4 配额
 
-- 长期邮箱：`user.mailbox_limit` → `site_settings.default_mailbox_limit`（5）。停用的邮箱仍占额度。
-- 日发件：`user.send_limit` → `default_daily_send_limit`（5），按站点时区切日。
+- 额度一律走等级解析（个人覆盖 > 等级 > 站点兜底），执行侧用 `resolveUserCapabilitiesById(userId)` 按 id 读库，不信任调用方传的会话字段。
+- 长期邮箱：`user.mailbox_limit` → `level.permanent_mailbox_limit` → `default_mailbox_limit`（5）。停用的邮箱仍占额度。
+- 日发件：`user.send_limit` → `level.daily_send_limit` → `default_daily_send_limit`（5），按站点时区切日。
+- 临时邮箱每小时：`level.temp_create_per_hour` → `default_temp_create_per_hour`（20）。
+- 域名白名单与附件权限只看等级，没有个人覆盖；白名单数据损坏按「拒绝全部域名」处理（fail closed）。
 - 预留用单条 `INSERT … ON CONFLICT … DO UPDATE … WHERE sent_count < limit`，受影响行数为 0 即超额。
 - 失败回滚 `refundSendQuota`；超时等未知结果不回滚（宁可少发不可超发）。
+
+等级变更的失效窗口、自动升级与升级码见 [levels.md](./levels.md)。
 
 ### 5.5 列表与筛选
 
@@ -342,14 +385,15 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 ### 6.1 路由
 
-| 路由                                                        | 页面                                           |
-| ----------------------------------------------------------- | ---------------------------------------------- |
-| `/login`、`/register`                                       | 认证（按站点配置渲染登录方式）                 |
-| `/verify-email`                                             | 邮箱验证提醒与重发                             |
-| `/mail`、`/mail/$messageId`                                 | 三栏邮件界面，阅读区可深链                     |
-| `/settings/profile`                                         | 昵称、配额、登录与安全、第三方账号             |
-| `/settings/api`                                             | API Key 管理、接口文档、Bitwarden addy.io 集成 |
-| `/admin`、`/admin/{site,domains,providers,auth,users,logs}` | 管理后台                                       |
+| 路由                                                        | 页面                                                 |
+| ----------------------------------------------------------- | ---------------------------------------------------- |
+| `/login`、`/register`                                       | 认证（按站点配置渲染登录方式）                       |
+| `/verify-email`                                             | 邮箱验证提醒与重发                                   |
+| `/mail`、`/mail/$messageId`                                 | 三栏邮件界面，阅读区可深链                           |
+| `/settings/profile`                                         | 昵称、等级与配额、升级码兑换、登录与安全、第三方账号 |
+| `/settings/api`                                             | API Key 管理、接口文档、Bitwarden addy.io 集成       |
+| `/admin`、`/admin/{site,domains,providers,auth,users,logs}` | 管理后台                                             |
+| `/admin/levels`、`/admin/upgrade-codes`                     | 用户等级、自动升级配置、升级码管理                   |
 
 ### 6.2 布局
 
@@ -406,11 +450,13 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 ### 8.2 关键取舍
 
-| 决策                       | 原因                                 | 代价                         |
-| -------------------------- | ------------------------------------ | ---------------------------- |
-| 不自建 MTA，收信交给服务商 | 省掉 SMTP 服务、队列、反垃圾这一整套 | 退不了信；正文常常要二次拉取 |
-| 地址作为唯一路由键         | 收件 O(1) 定位；地址全局唯一，好审计 | 一封多收件人只投第一个       |
-| 临时邮箱「首封即永久」     | 临时试用，有用就留下，比按天续命简单 | 需要 `retainedAt` 区分状态   |
-| 域名级新建开关而非全局     | 可把长期域与临时域隔离，降低信誉风险 | 管理面板多两个开关           |
-| 配额原子 UPSERT            | 并发下不超发                         | 失败回滚依赖错误分类         |
-| 不删列、只加列             | 避免 SQLite 重建表伤及外键           | 会留下 `purpose` 这类废弃列  |
+| 决策                       | 原因                                   | 代价                                               |
+| -------------------------- | -------------------------------------- | -------------------------------------------------- |
+| 不自建 MTA，收信交给服务商 | 省掉 SMTP 服务、队列、反垃圾这一整套   | 退不了信；正文常常要二次拉取                       |
+| 地址作为唯一路由键         | 收件 O(1) 定位；地址全局唯一，好审计   | 一封多收件人只投第一个                             |
+| 临时邮箱「首封即永久」     | 临时试用，有用就留下，比按天续命简单   | 需要 `retainedAt` 区分状态                         |
+| 域名级新建开关而非全局     | 可把长期域与临时域隔离，降低信誉风险   | 管理面板多两个开关                                 |
+| 配额原子 UPSERT            | 并发下不超发                           | 失败回滚依赖错误分类                               |
+| 配额与能力挂在等级上       | 改额度只改一处；域名与附件也能按人群分 | 存量用户统一挂默认等级，站点自定义配额不再对其生效 |
+| 升级码只升不降             | 兑换不该成为降级通道                   | 需要「强制指定等级」的场景要另做                   |
+| 不删列、只加列             | 避免 SQLite 重建表伤及外键             | 会留下 `purpose` 这类废弃列                        |

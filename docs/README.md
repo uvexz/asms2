@@ -3,6 +3,7 @@
 | 文档                                                 | 内容                                                                             |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
 | [architecture.md](./architecture.md)                 | 定位与边界、模块划分、数据模型、权限模型、关键流程、前端方案、安全与关键决策     |
+| [levels.md](./levels.md)                             | 用户等级与配额能力、自动升级、升级码                                             |
 | [deployment.md](./deployment.md)                     | 环境变量、构建运行、Nginx、定时任务、备份回滚、观测与排障、托管平台入口          |
 | [deploy/vercel.md](./deploy/vercel.md)               | Vercel 部署:Turso、函数请求体上限、外部 cron、Webhook 与验证                     |
 | [deploy/cloudflare.md](./deploy/cloudflare.md)       | Cloudflare Workers 部署:workerd、`nodejs_compat`、Wrangler、外部 cron            |
