@@ -18,7 +18,7 @@ import {
   RiShieldKeyholeLine,
 } from '@remixicon/react'
 
-import { UserAvatar } from '#/components/shell/user-avatar'
+import { Chip } from '#/components/base/badges/chip'
 import {
   Dropdown,
   DropdownDivider,
@@ -26,6 +26,7 @@ import {
   DropdownPopover,
   DropdownTrigger,
 } from '#/components/base/dropdown/dropdown'
+import { UserAvatar } from '#/components/shell/user-avatar'
 import { cx } from '#/utils/cx'
 import { performSignOut } from '#/lib/sign-out'
 import type { FileRoutesByTo } from '#/routeTree.gen'
@@ -121,9 +122,23 @@ export function SidebarAccount() {
           size="sm"
         />
         <div className="min-w-0">
-          <p className="truncate text-body-medium text-text-primary">
-            {session?.name ?? '未登录'}
-          </p>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <p className="truncate text-body-medium text-text-primary">
+              {session?.name ?? '未登录'}
+            </p>
+            {session?.levelName ? (
+              // 等级标签：caption 尺寸 + py-0 让它在昵称行内不撑高行距；
+              // 昵称过长时由昵称截断，标签始终完整可读
+              <Chip
+                variant="caption"
+                color="purple"
+                className="shrink-0 py-0"
+                title={`用户等级：${session.levelName}`}
+              >
+                {session.levelName}
+              </Chip>
+            ) : null}
+          </div>
           <p className="truncate text-caption-1-regular text-text-tertiary">
             {session?.email}
           </p>
