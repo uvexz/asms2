@@ -67,6 +67,33 @@ function authArtDevServer(): Plugin {
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
+  environments: {
+    // 只作用于浏览器构建：Nitro 的 server 产物自己按 node_modules 分块，
+    // 把 vendor 组塞给它只会打乱它自己的 chunk 命名。
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            // 入口 chunk 原来把 React、路由和 Toaster 的动画库都装在一起，超过
+            // 500 kB 触发构建告警。把 React 与 motion 拆成独立 vendor chunk：
+            // 两者版本稳定、体积大，独立 hash 也能让它们跨发布复用缓存。
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'motion',
+                  test: /[\\/]node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/,
+                },
+                {
+                  name: 'react-dom',
+                  test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
   plugins: [
     devtools(),
     authArtDevServer(),
