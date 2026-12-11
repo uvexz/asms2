@@ -10,6 +10,7 @@ import {
   user,
 } from '#/db/schema'
 import { AppError, isUniqueConstraintError, logError } from '#/server/errors'
+import { recordUserActivity } from '#/server/activity'
 import { findLevel, getLevelsCache } from '#/server/levels-cache'
 import type { LevelsCache, UserLevel } from '#/server/levels-cache'
 
@@ -479,6 +480,13 @@ export async function redeemUpgradeCode(params: {
     meta: { codeId: row.id, from: userRow.levelId, to: target.id },
     now,
   })
+
+  await recordUserActivity(
+    params.userId,
+    'upgrade.redeem',
+    { levelId: target.id, levelName: target.name },
+    { createdAt: now },
+  )
 
   return {
     levelId: target.id,

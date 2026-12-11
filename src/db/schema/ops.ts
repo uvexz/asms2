@@ -198,6 +198,34 @@ export const auditLog = sqliteTable(
 )
 
 /**
+ * 用户操作日志：登录、建删邮箱、发信结果、API Key / Telegram 绑定与升级码兑换。
+ *
+ * 与 `audit_log` 分开：后者记录管理员的站点级操作，这里记录用户自己的行为，
+ * 供管理员在用户详情里排查异常登录与滥用。`userId` 故意不设外键：
+ * 账号注销时由 `purgeUserAccount` 显式删除（项目不依赖级联删除）。
+ */
+export const userActivity = sqliteTable(
+  'user_activity',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    /** 点分命名：auth.sign_in / mailbox.create / mail.send_failed … */
+    action: text('action').notNull(),
+    detailJson: text('detail_json'),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .default(sql`(unixepoch())`)
+      .notNull(),
+  },
+  (table) => [
+    // 用户详情按用户分页倒序读；全表索引给 sweep 的保留期清理用
+    index('user_activity_user_created_idx').on(table.userId, table.createdAt),
+    index('user_activity_created_idx').on(table.createdAt),
+  ],
+)
+
+/**
  * 已使用过的工作量证明题目（salt 即题目 ID）。用于防重放：
  * 同一份解答只能用一次；过期后由 sweep 清理。
  */

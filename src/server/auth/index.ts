@@ -22,6 +22,7 @@ import {
   isEmailDomainAllowed,
 } from '#/lib/email-domain'
 import { emailIdentityConflictMessage } from '#/lib/email-identity'
+import { recordUserActivity } from '#/server/activity'
 import { decryptSecret } from '#/server/crypto/secret-box'
 import { logError } from '#/server/errors'
 import { getDefaultLevelId } from '#/server/levels'
@@ -404,6 +405,54 @@ async function buildAuth(): Promise<AuthInstance> {
       cookieCache: { enabled: false },
     },
     databaseHooks: {
+      // 登录历史：session 行会在退出/强制下线时删除，单独留一条活动日志，
+      // 管理员才能在用户详情里回溯「谁在什么时候从哪里登录过」。
+      session: {
+        create: {
+          after: async (session: {
+            userId: string
+            ipAddress?: string | null
+            userAgent?: string | null
+            createdAt?: Date
+          }) => {
+            await recordUserActivity(session.userId, 'auth.sign_in', null, {
+              ip: session.ipAddress ?? undefined,
+              userAgent: session.userAgent ?? undefined,
+              createdAt: session.createdAt,
+            })
+          },
+        },
+      },
+      // API Key 的创建/吊销走 Better Auth 端点，只能从这里抓事件；
+      // 只记名称与 id，绝不落 Key 明文。
+      apikey: {
+        create: {
+          after: async (key: {
+            id?: string
+            referenceId?: string
+            name?: string | null
+          }) => {
+            if (!key.referenceId) return
+            await recordUserActivity(key.referenceId, 'apikey.create', {
+              keyId: key.id ?? null,
+              name: key.name ?? null,
+            })
+          },
+        },
+        delete: {
+          after: async (key: {
+            id?: string
+            referenceId?: string
+            name?: string | null
+          }) => {
+            if (!key.referenceId) return
+            await recordUserActivity(key.referenceId, 'apikey.revoke', {
+              keyId: key.id ?? null,
+              name: key.name ?? null,
+            })
+          },
+        },
+      },
       user: {
         create: {
           before: async (newUser: { email?: string }) => {

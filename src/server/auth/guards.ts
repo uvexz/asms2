@@ -1,14 +1,11 @@
-import {
-  getRequestHeader,
-  getRequestHeaders,
-} from '@tanstack/react-start/server'
-import { getIP } from 'better-auth/api'
+import { getRequestHeaders } from '@tanstack/react-start/server'
 
 import { AppError } from '#/server/errors'
 import { isEmailVerificationSatisfied } from '#/server/settings'
 
-import { ipAddressOptions } from './client-ip'
 import { getAuth } from './index'
+
+export { clientIp, userAgent } from './request-meta'
 
 export interface SessionUser {
   id: string
@@ -79,31 +76,6 @@ export async function requireAdmin(): Promise<SessionUser> {
     throw new AppError('forbidden', '请先完成邮箱验证', 403)
   }
   return user
-}
-
-/**
- * 审计日志里的客户端 IP。与 Better Auth 的限流口径保持一致：
- * 复用同一个 `getIP()` 与同一份可信代理配置，而不是直接取首个 X-Forwarded-For
- * （后者可被客户端伪造，且在多值链下会记成 CDN 边缘 IP）。
- */
-export function clientIp(): string | undefined {
-  try {
-    return (
-      getIP(getRequestHeaders(), {
-        advanced: { ipAddress: ipAddressOptions() },
-      }) ?? undefined
-    )
-  } catch {
-    return undefined
-  }
-}
-
-export function userAgent(): string | undefined {
-  try {
-    return getRequestHeader('user-agent')?.slice(0, 200) ?? undefined
-  } catch {
-    return undefined
-  }
 }
 
 /**

@@ -19,7 +19,8 @@ import {
   outboundRequest,
   user as userTable,
 } from '#/db/schema'
-import { AppError } from '#/server/errors'
+import { AppError, safeErrorLog } from '#/server/errors'
+import { recordUserActivity } from '#/server/activity'
 import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilitiesById } from '#/server/levels'
 import { ProviderError } from '#/server/providers'
@@ -514,7 +515,7 @@ async function replyHeaders(
   }
 }
 
-export async function sendMail(
+async function dispatchSendMail(
   user: SessionUser,
   input: SendMailInput,
 ): Promise<SendMailResult> {
@@ -720,7 +721,7 @@ export async function sendMail(
           const latest = await findRequestById(request.id)
           if (!latest) throw new AppError('internal', '发送请求丢失', 500)
           if (latest.status !== 'processing') {
-            return sendMail(user, {
+            return dispatchSendMail(user, {
               ...input,
               idempotencyKey: rawKey,
             })
@@ -889,6 +890,37 @@ export async function sendMail(
     `今日发件额度已用完（${limit} 封/天）`,
     429,
   )
+}
+
+/**
+ * 用户发信的对外入口：在原有流程外包一层活动日志。
+ *
+ * 日志只记主题、收件人与错误摘要，不落正文；写入失败由 recordUserActivity 兜底，
+ * 不会改变发送结果。幂等重放没有生成新邮件，不重复记录。
+ */
+export async function sendMail(
+  user: SessionUser,
+  input: SendMailInput,
+): Promise<SendMailResult> {
+  try {
+    const result = await dispatchSendMail(user, input)
+    if (!result.replayed) {
+      await recordUserActivity(user.id, 'mail.send', {
+        messageId: result.id,
+        subject: result.subject.slice(0, 200),
+        to: result.to.slice(0, 20),
+      })
+    }
+    return result
+  } catch (error) {
+    const safe = safeErrorLog(error)
+    await recordUserActivity(user.id, 'mail.send_failed', {
+      subject: (input.subject ?? '').trim().slice(0, 200) || null,
+      error: safe.message,
+      code: safe.code ?? null,
+    })
+    throw error
+  }
 }
 
 function randomKey(mailboxId: string): string {

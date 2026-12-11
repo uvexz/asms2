@@ -17,40 +17,13 @@ import {
   adminListWebhookEventsFn,
 } from '#/server/fns/admin'
 import { formatDateTime, unwrap } from '#/lib/api'
+import { auditActionLabel } from '#/lib/audit-labels'
 import { queryKeys } from '#/lib/query-keys'
 
 export const Route = createFileRoute('/admin/logs')({
   head: () => ({ meta: [{ title: '系统日志 · 管理后台' }] }),
   component: AdminLogs,
 })
-
-const AUDIT_ACTION_LABELS: Record<string, string> = {
-  'webhook.create': '创建 Webhook',
-  'webhook.update': '修改 Webhook',
-  'webhook.delete': '删除 Webhook',
-  'level.create': '创建等级',
-  'level.update': '修改等级',
-  'level.set_default': '设为默认等级',
-  'level.delete': '删除等级',
-  'upgrade_code.create': '创建升级码',
-  'upgrade_code.update': '修改升级码',
-  'upgrade_code.delete': '删除升级码',
-  'site.update': '修改站点配置',
-  'provider.create': '创建服务商',
-  'provider.update': '修改服务商',
-  'provider.delete': '删除服务商',
-  'domain.create': '添加域名',
-  'domain.verify': '验证域名',
-  'domain.update': '修改域名',
-  'domain.delete': '删除域名',
-  'mailbox.status': '修改邮箱状态',
-  'mailbox.delete': '删除邮箱',
-  'user.update': '修改用户',
-  'user.revoke_sessions': '强制用户下线',
-  'login_method.create': '添加登录方式',
-  'login_method.update': '修改登录方式',
-  'login_method.delete': '删除登录方式',
-}
 
 const TARGET_TYPE_LABELS: Record<string, string> = {
   auth_provider: '登录方式',
@@ -79,10 +52,6 @@ const UNROUTED_REASON_LABELS: Record<string, string> = {
   account_disabled: '账号不可用',
   provider_mismatch: '服务商不匹配',
   blocked: '发件人已拉黑',
-}
-
-function auditActionLabel(action: string): string {
-  return AUDIT_ACTION_LABELS[action] ?? action
 }
 
 function targetTypeLabel(type: string | null): string {

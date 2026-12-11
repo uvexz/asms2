@@ -14,6 +14,7 @@ import {
   telegramBindCode,
   telegramUpdate,
   unroutedMessage,
+  userActivity,
   verification,
   webhookEvent,
 } from '#/db/schema'
@@ -37,6 +38,7 @@ const TEMP_MAILBOX_BATCH = 100
 const DELETED_MAILBOX_BATCH = 100
 const USAGE_RETENTION_DAYS = 90
 const AUDIT_RETENTION_DAYS = 365
+const USER_ACTIVITY_RETENTION_DAYS = 180
 const UNCERTAIN_REQUEST_RETENTION_DAYS = 90
 const SWEEP_LEASE_KEY = 'sweep:lease'
 const SWEEP_LAST_STARTED_KEY = 'sweep:last_started_at'
@@ -84,6 +86,7 @@ export interface SweepStats {
   purgedPowChallenges: number
   purgedRateLimits: number
   purgedAuditLogs: number
+  purgedUserActivity: number
   purgedStorageObjects: number
   failedStorageObjects: number
   autoUpgraded: number
@@ -382,6 +385,16 @@ export async function sweep(): Promise<SweepStats> {
     chunk: 1_000,
   })
 
+  const activityCutoff = new Date(
+    now - USER_ACTIVITY_RETENTION_DAYS * 24 * 3600 * 1000,
+  )
+  const purgedUserActivity = await deleteInChunks({
+    table: userActivity,
+    key: userActivity.id,
+    where: lt(userActivity.createdAt, activityCutoff),
+    chunk: 1_000,
+  })
+
   await ftsPurgeOrphans().catch(() => undefined)
   await optimizePlanner()
   await sweepMailboxQuota()
@@ -413,6 +426,7 @@ export async function sweep(): Promise<SweepStats> {
     purgedPowChallenges,
     purgedRateLimits,
     purgedAuditLogs,
+    purgedUserActivity,
     purgedStorageObjects: counters.storageObjectsDeleted,
     failedStorageObjects: counters.storageObjectsFailed,
     autoUpgraded,

@@ -15,6 +15,7 @@ import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
 import { domain, mailbox, message } from '#/db/schema'
+import { recordUserActivity } from '#/server/activity'
 import { AppError, logError } from '#/server/errors'
 import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilitiesById } from '#/server/levels'
@@ -373,6 +374,13 @@ export async function createMailbox(
 
     publishUserEvent(userId, { type: 'mailbox.changed', mailboxId })
 
+    await recordUserActivity(userId, 'mailbox.create', {
+      mailboxId,
+      address,
+      kind: input.kind,
+      domain: targetDomain.hostname,
+    })
+
     return toView({
       ...row,
       domain: targetDomain.hostname,
@@ -513,6 +521,12 @@ export async function removeMailbox(userId: string, mailboxId: string) {
     kind: row.kind,
   })
   publishUserEvent(userId, { type: 'mailbox.changed', mailboxId: row.id })
+
+  await recordUserActivity(userId, 'mailbox.delete', {
+    mailboxId: row.id,
+    address: row.address,
+    kind: row.kind,
+  })
 
   return { id: row.id }
 }

@@ -3,6 +3,7 @@ import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
 import { telegramBindCode, telegramLink, user } from '#/db/schema'
+import { recordUserActivity } from '#/server/activity'
 import type { TgUser } from './api'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
@@ -120,6 +121,12 @@ export async function bindChat(params: {
         .values({ id: idPart(), ...values, linkedAt: new Date() })
         .returning()
 
+  await recordUserActivity(userId, 'telegram.bind', {
+    chatId,
+    username: tgUser.username ?? null,
+    relinked: Boolean(existing),
+  })
+
   return { ok: true, link: rows[0], email: owner.email }
 }
 
@@ -179,6 +186,9 @@ export async function unbindChat(
         : eq(telegramLink.chatId, chatId),
     )
     .returning({ id: telegramLink.id })
+  if (rows.length > 0 && userId) {
+    await recordUserActivity(userId, 'telegram.unbind', { chatId })
+  }
   return rows.length > 0
 }
 
@@ -190,6 +200,9 @@ export async function unbindLink(
     .delete(telegramLink)
     .where(and(eq(telegramLink.id, linkId), eq(telegramLink.userId, userId)))
     .returning({ id: telegramLink.id })
+  if (rows.length > 0) {
+    await recordUserActivity(userId, 'telegram.unbind', { linkId })
+  }
   return rows.length > 0
 }
 

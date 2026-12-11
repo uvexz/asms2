@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { RiLogoutCircleRLine, RiSaveLine, RiSearchLine } from '@remixicon/react'
+import {
+  RiArrowDownSLine,
+  RiHistoryLine,
+  RiLogoutCircleRLine,
+  RiSaveLine,
+  RiSearchLine,
+} from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
@@ -14,14 +20,16 @@ import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
 import { Pagination } from '#/components/application/ui/pagination'
 import { PageSection } from '#/components/admin/ui'
+import { UserLogDrawer } from '#/components/admin/user-log-drawer'
 import {
   adminListLevelsFn,
   adminListUsersFn,
   adminRevokeUserSessionsFn,
   adminUpdateUserFn,
 } from '#/server/fns/admin'
-import { unwrap } from '#/lib/api'
+import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
+import { cx } from '#/utils/cx'
 
 export const Route = createFileRoute('/admin/users')({
   head: () => ({ meta: [{ title: '用户管理 · 管理后台' }] }),
@@ -46,6 +54,13 @@ const METHOD_CHIP_COLOR: Record<LoginMethodKind, ChipColor> = {
   oidc: 'purple',
 }
 
+interface LogUser {
+  id: string
+  name: string
+  email: string
+  levelName?: string
+}
+
 interface UserRow {
   id: string
   name: string
@@ -56,6 +71,7 @@ interface UserRow {
   sendLimit: number | null
   levelId: string | null
   createdAt: number
+  lastActiveAt: number | null
   mailboxCount: number
   passkeyCount: number
   loginMethods: LoginMethod[]
@@ -66,6 +82,7 @@ function AdminUsers() {
   const [q, setQ] = useState('')
   const [search, setSearch] = useState('')
   const [offset, setOffset] = useState(0)
+  const [logUser, setLogUser] = useState<LogUser | null>(null)
 
   const query = useQuery({
     queryKey: queryKeys.admin.users.list(search, offset),
@@ -147,6 +164,7 @@ function AdminUsers() {
               row={row}
               levelOptions={levelOptions}
               onSaved={() => void refresh()}
+              onOpenLog={setLogUser}
             />
           ))}
         </div>
@@ -162,6 +180,12 @@ function AdminUsers() {
           />
         ) : null}
       </PageSection>
+
+      <UserLogDrawer
+        user={logUser}
+        isOpen={logUser !== null}
+        onClose={() => setLogUser(null)}
+      />
     </div>
   )
 }
@@ -170,10 +194,12 @@ function UserCard({
   row,
   levelOptions,
   onSaved,
+  onOpenLog,
 }: {
   row: UserRow
   levelOptions: { id: string; name: string; isDefault: boolean }[]
   onSaved: () => void
+  onOpenLog: (user: LogUser) => void
 }) {
   const [role, setRole] = useState(row.role === 'admin' ? 'admin' : 'user')
   const [banned, setBanned] = useState(Boolean(row.banned))
@@ -186,6 +212,7 @@ function UserCard({
   const [levelId, setLevelId] = useState<string>(row.levelId ?? '')
   const [saving, setSaving] = useState(false)
   const [revoking, setRevoking] = useState(false)
+  const [expanded, setExpanded] = useState(false)
 
   // 查询刷新后表单要跟着同步，否则会一直显示挂载时的旧值
   useEffect(() => {
@@ -204,6 +231,11 @@ function UserCard({
   ])
 
   const defaultLevel = levelOptions.find((item) => item.isDefault)
+  const currentLevel = levelOptions.find((item) => item.id === row.levelId)
+  const levelLabel =
+    currentLevel?.name ??
+    (defaultLevel ? `${defaultLevel.name}（默认）` : '无等级')
+  const panelId = `user-panel-${row.id}`
 
   async function save() {
     setSaving(true)
@@ -249,116 +281,179 @@ function UserCard({
 
   return (
     <div className="rounded-2xl border border-border-button-default p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="min-w-0 truncate text-body-medium text-text-primary">
-              {row.name}
-            </p>
-            {role === 'admin' ? <Chip color="blue">管理员</Chip> : null}
-            {banned ? <Chip color="rose">已封禁</Chip> : null}
-            <Chip color="purple">
-              {levelOptions.find((item) => item.id === row.levelId)?.name ??
-                (defaultLevel ? `${defaultLevel.name}（默认）` : '无等级')}
-            </Chip>
-            <Chip color="gray">{row.mailboxCount} 个邮箱</Chip>
-          </div>
-          <p className="truncate text-caption-1-regular text-text-tertiary">
-            {row.email}
-          </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-caption-1-regular text-text-tertiary">
-              登录来源
-            </span>
-            {row.loginMethods.length === 0 ? (
-              <span className="text-caption-1-regular text-text-tertiary">
-                —
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setExpanded((value) => !value)}
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          className="flex min-w-0 flex-1 items-start gap-3 rounded-xl text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-background-secondary-default text-foreground-icon-secondary">
+            <RiArrowDownSLine
+              className={cx(
+                'size-4 transition-transform duration-200',
+                expanded && 'rotate-180',
+              )}
+              aria-hidden
+            />
+          </span>
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 truncate text-body-medium text-text-primary">
+                {row.name}
               </span>
-            ) : (
-              row.loginMethods.map((method) => (
-                <Chip
-                  key={method.providerId}
-                  variant="caption"
-                  color={METHOD_CHIP_COLOR[method.kind]}
-                >
-                  {method.label}
-                </Chip>
-              ))
-            )}
-            {row.passkeyCount > 0 ? (
-              <Chip variant="caption" color="cyan">
-                Passkey{row.passkeyCount > 1 ? ` ×${row.passkeyCount}` : ''}
-              </Chip>
-            ) : null}
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-caption-1-regular text-text-secondary">
-            封禁
-            <Switch isSelected={banned} onChange={setBanned} />
-          </label>
+              {role === 'admin' ? <Chip color="blue">管理员</Chip> : null}
+              {banned ? <Chip color="rose">已封禁</Chip> : null}
+              <Chip color="purple">{levelLabel}</Chip>
+              <Chip color="gray">{row.mailboxCount} 个邮箱</Chip>
+            </span>
+            <span
+              className="block truncate text-caption-1-regular text-text-tertiary"
+              dir="ltr"
+            >
+              {row.email}
+            </span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption-2-regular text-text-tertiary">
+              <span>注册于 {formatDateTime(row.createdAt)}</span>
+              <span>
+                最近活跃{' '}
+                {row.lastActiveAt ? formatDateTime(row.lastActiveAt) : '—'}
+              </span>
+            </span>
+          </span>
+        </button>
+
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             size="small"
             variant="ghost"
-            leadingIcon={RiLogoutCircleRLine}
-            onClick={() => void revokeSessions()}
-            disabled={revoking}
-            title="强制该用户的所有设备下线，不改变角色与封禁状态"
+            leadingIcon={RiHistoryLine}
+            onClick={() =>
+              onOpenLog({
+                id: row.id,
+                name: row.name,
+                email: row.email,
+                levelName: currentLevel?.name,
+              })
+            }
+            title="查看该用户的登录、收发与操作记录"
           >
-            {revoking ? '处理中…' : '强制下线'}
+            日志
           </Button>
           <Button
             size="small"
             variant="secondary"
-            leadingIcon={RiSaveLine}
-            onClick={save}
-            disabled={saving}
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+            aria-controls={panelId}
           >
-            {saving ? '保存中…' : '保存'}
+            {expanded ? '收起' : '展开'}
           </Button>
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Select
-          label="角色"
-          selectedKey={role}
-          onSelectionChange={(key) => setRole(String(key))}
+      {expanded ? (
+        <div
+          id={panelId}
+          className="mt-4 flex flex-col gap-4 border-t border-separator-border pt-4"
         >
-          <SelectItem id="user">普通用户</SelectItem>
-          <SelectItem id="admin">管理员</SelectItem>
-        </Select>
-        <Select
-          label="用户等级"
-          selectedKey={levelId || 'none'}
-          onSelectionChange={(key) =>
-            setLevelId(key === 'none' ? '' : String(key))
-          }
-        >
-          <SelectItem id="none">
-            {defaultLevel ? `跟随默认（${defaultLevel.name}）` : '不分配'}
-          </SelectItem>
-          {levelOptions.map((item) => (
-            <SelectItem key={item.id} id={item.id}>
-              {item.name}
-            </SelectItem>
-          ))}
-        </Select>
-        <Input
-          label="长期邮箱覆盖"
-          type="number"
-          placeholder="跟随等级"
-          value={mailboxLimit}
-          onChange={setMailboxLimit}
-        />
-        <Input
-          label="每日发件覆盖"
-          type="number"
-          placeholder="跟随等级"
-          value={sendLimit}
-          onChange={setSendLimit}
-        />
-      </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-caption-1-regular text-text-tertiary">
+                登录来源
+              </span>
+              {row.loginMethods.length === 0 ? (
+                <span className="text-caption-1-regular text-text-tertiary">
+                  —
+                </span>
+              ) : (
+                row.loginMethods.map((method) => (
+                  <Chip
+                    key={method.providerId}
+                    variant="caption"
+                    color={METHOD_CHIP_COLOR[method.kind]}
+                  >
+                    {method.label}
+                  </Chip>
+                ))
+              )}
+              {row.passkeyCount > 0 ? (
+                <Chip variant="caption" color="cyan">
+                  Passkey{row.passkeyCount > 1 ? ` ×${row.passkeyCount}` : ''}
+                </Chip>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-caption-1-regular text-text-secondary">
+                封禁
+                <Switch isSelected={banned} onChange={setBanned} />
+              </label>
+              <Button
+                size="small"
+                variant="ghost"
+                leadingIcon={RiLogoutCircleRLine}
+                onClick={() => void revokeSessions()}
+                disabled={revoking}
+                title="强制该用户的所有设备下线，不改变角色与封禁状态"
+              >
+                {revoking ? '处理中…' : '强制下线'}
+              </Button>
+              <Button
+                size="small"
+                variant="secondary"
+                leadingIcon={RiSaveLine}
+                onClick={save}
+                disabled={saving}
+              >
+                {saving ? '保存中…' : '保存'}
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Select
+              label="角色"
+              selectedKey={role}
+              onSelectionChange={(key) => setRole(String(key))}
+            >
+              <SelectItem id="user">普通用户</SelectItem>
+              <SelectItem id="admin">管理员</SelectItem>
+            </Select>
+            <Select
+              label="用户等级"
+              selectedKey={levelId || 'none'}
+              onSelectionChange={(key) =>
+                setLevelId(key === 'none' ? '' : String(key))
+              }
+            >
+              <SelectItem id="none">
+                {defaultLevel ? `跟随默认（${defaultLevel.name}）` : '不分配'}
+              </SelectItem>
+              {levelOptions.map((item) => (
+                <SelectItem key={item.id} id={item.id}>
+                  {item.name}
+                </SelectItem>
+              ))}
+            </Select>
+            <Input
+              label="长期邮箱覆盖"
+              type="number"
+              placeholder="跟随等级"
+              value={mailboxLimit}
+              onChange={setMailboxLimit}
+            />
+            <Input
+              label="每日发件覆盖"
+              type="number"
+              placeholder="跟随等级"
+              value={sendLimit}
+              onChange={setSendLimit}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

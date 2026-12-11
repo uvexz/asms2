@@ -58,6 +58,8 @@ export const queryKeys = {
       all: ['admin', 'users'] as const,
       list: (search: string, offset: number) =>
         ['admin', 'users', search, offset] as const,
+      log: (id: string, limit: number) =>
+        ['admin', 'users', 'log', id, limit] as const,
     },
     levels: ['admin', 'levels'] as const,
     upgradeCodes: ['admin', 'upgrade-codes'] as const,

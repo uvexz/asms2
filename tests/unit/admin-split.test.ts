@@ -13,6 +13,7 @@ describe('admin barrel', () => {
       'adminListWebhooksFn',
       'adminListLoginMethodsFn',
       'adminListUsersFn',
+      'adminGetUserLogFn',
       'adminListMailboxesFn',
       'adminListAuditFn',
     ]) {

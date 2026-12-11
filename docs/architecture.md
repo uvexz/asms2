@@ -84,6 +84,7 @@ erDiagram
   user ||--o{ apikey : "签发"
   user ||--o{ daily_usage : "累计"
   user ||--o{ audit_log : "产生"
+  user ||--o{ user_activity : "产生"
   user }o--|| user_level : "属于"
   user ||--o{ level_upgrade_redemption : "兑换"
   user_level ||--o{ level_upgrade_code : "目标"
@@ -198,7 +199,7 @@ erDiagram
 | `domain`           | id, hostname(UK), providerConfigId, providerDomainId, **allowPermanentCreate**, **allowTempCreate**, status, receivingEnabled, sendingEnabled, isDefault*, dnsRecordsJson | 一域一商；两个 `allow*Create` 只管新建；`purpose` 已废弃                                                |
 | `webhook_endpoint` | id(URL 中的 publicId), providerConfigId, label, signingSecretEnc, enabled, eventCount                                                                                     | 一商可多端点                                                                                            |
 
-**运营（4 张）**
+**运营（5 张）**
 
 | 表                 | 关键字段                                                                                                           | 说明                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
@@ -206,6 +207,7 @@ erDiagram
 | `webhook_event`    | endpointId, providerEventId, type, status, payloadJson，UK(endpointId,eventId)                                     | 幂等去重 + 死信               |
 | `unrouted_message` | providerMessageId, from, to, subject, reason(`unknown/expired/domain_disabled/mailbox_disabled/provider_mismatch`) | 无法投递的墓碑，默认保留 7 天 |
 | `audit_log`        | actorUserId, action, targetType, targetId, metaJson, ip, ua                                                        | 管理操作审计                  |
+| `user_activity`    | userId, action, detailJson, ip, ua                                                                                 | 用户操作流水，180 天保留      |
 
 ### 3.3 关键索引与约束
 
@@ -214,6 +216,7 @@ erDiagram
 - `message(provider_config_id, provider_message_id)` UNIQUE：收发幂等。
 - `message(thread_key)`、`(internet_message_id)`：为后续线程聚合预留。
 - `daily_usage(user_id, usage_date)` UNIQUE：配额 UPSERT 的冲突目标。
+- `user_activity(user_id, created_at)`：用户详情按用户分页倒序读；`created_at` 给保留期清理扫描。
 - `webhook_event(endpoint_id, provider_event_id)` UNIQUE：重复投递直接忽略；唯一例外是上次处理失败（`status='failed'`），此时允许服务商重投重跑并递增 `attempts`，其余状态一律按重复丢弃。
 - `user_level(name)` UNIQUE；`user_level(auto_upgrade_level_id)`：删除等级前清理指向它的自动升级配置。
 - `level_upgrade_code(code)` UNIQUE：兑换按码 O(1) 定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。

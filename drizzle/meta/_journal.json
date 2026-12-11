@@ -204,6 +204,13 @@
       "when": 1796917895689,
       "tag": "0028_outstanding_hellfire_club",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796919103139,
+      "tag": "0029_lethal_micromax",
+      "breakpoints": true
     }
   ]
 }

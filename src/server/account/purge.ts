@@ -18,6 +18,7 @@ import {
   telegramLink,
   telegramPush,
   user,
+  userActivity,
 } from '#/db/schema'
 import { AppError } from '#/server/errors'
 import { emptyPurgeCounters, purgeMessages } from '#/server/mail/purge'
@@ -107,6 +108,8 @@ export async function purgeUserAccount(
       .where(eq(levelUpgradeRedemption.userId, userId)),
     db.delete(passkey).where(eq(passkey.userId, userId)),
     db.delete(apikey).where(eq(apikey.referenceId, userId)),
+    // 操作日志随账号一起删除；管理员审计日志仍按自己的保留期留存
+    db.delete(userActivity).where(eq(userActivity.userId, userId)),
     db.delete(session).where(eq(session.userId, userId)),
     db.delete(account).where(eq(account.userId, userId)),
     db.delete(user).where(eq(user.id, userId)),

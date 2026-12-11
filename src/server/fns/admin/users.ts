@@ -1,14 +1,18 @@
 import { createServerFn } from '@tanstack/react-start'
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '#/db/client'
 import {
   account,
+  auditLog,
   authProvider,
+  dailyUsage,
   mailbox,
+  message,
   passkey,
   session,
   user,
+  userActivity,
   userLevel,
 } from '#/db/schema'
 import { requireAdmin } from '#/server/auth/guards'
@@ -61,54 +65,82 @@ export const adminListUsersFn = createServerFn({ method: 'POST' })
 
       // 登录来源按 account 行（credential / 各 OAuth provider）聚合，
       // Passkey 在独立表里，按用户计数单独展示
-      const [links, passkeyCounts, loginProviders, mailboxCounts] =
-        await Promise.all([
-          ids.length > 0
-            ? db
-                .select({
-                  userId: account.userId,
-                  providerId: account.providerId,
-                })
-                .from(account)
-                .where(inArray(account.userId, ids))
-                .orderBy(account.createdAt)
-            : Promise.resolve([] as { userId: string; providerId: string }[]),
-          ids.length > 0
-            ? db
-                .select({
-                  userId: passkey.userId,
-                  count: sql<number>`count(*)`,
-                })
-                .from(passkey)
-                .where(inArray(passkey.userId, ids))
-                .groupBy(passkey.userId)
-            : Promise.resolve([] as { userId: string; count: number }[]),
-          db
-            .select({
-              providerId: authProvider.providerId,
-              displayName: authProvider.displayName,
-              kind: authProvider.kind,
-            })
-            .from(authProvider),
-          // 邮箱数用 GROUP BY 单独聚合。不要写成 select 里的相关子查询：
-          // 单表查询时 drizzle 会把 `${user.id}` 渲染成不带表名的 "id"，
-          // 子查询里的 "id" 因此绑定到 mailbox 自己的主键，计数恒为 0。
-          ids.length > 0
-            ? db
-                .select({
-                  userId: mailbox.userId,
-                  count: sql<number>`count(*)`,
-                })
-                .from(mailbox)
-                .where(
-                  and(
-                    inArray(mailbox.userId, ids),
-                    ne(mailbox.status, 'deleted'),
-                  ),
-                )
-                .groupBy(mailbox.userId)
-            : Promise.resolve([] as { userId: string; count: number }[]),
-        ])
+      const [
+        links,
+        passkeyCounts,
+        loginProviders,
+        mailboxCounts,
+        activityLast,
+        sessionLast,
+      ] = await Promise.all([
+        ids.length > 0
+          ? db
+              .select({
+                userId: account.userId,
+                providerId: account.providerId,
+              })
+              .from(account)
+              .where(inArray(account.userId, ids))
+              .orderBy(account.createdAt)
+          : Promise.resolve([] as { userId: string; providerId: string }[]),
+        ids.length > 0
+          ? db
+              .select({
+                userId: passkey.userId,
+                count: sql<number>`count(*)`,
+              })
+              .from(passkey)
+              .where(inArray(passkey.userId, ids))
+              .groupBy(passkey.userId)
+          : Promise.resolve([] as { userId: string; count: number }[]),
+        db
+          .select({
+            providerId: authProvider.providerId,
+            displayName: authProvider.displayName,
+            kind: authProvider.kind,
+          })
+          .from(authProvider),
+        // 邮箱数用 GROUP BY 单独聚合。不要写成 select 里的相关子查询：
+        // 单表查询时 drizzle 会把 `${user.id}` 渲染成不带表名的 "id"，
+        // 子查询里的 "id" 因此绑定到 mailbox 自己的主键，计数恒为 0。
+        ids.length > 0
+          ? db
+              .select({
+                userId: mailbox.userId,
+                count: sql<number>`count(*)`,
+              })
+              .from(mailbox)
+              .where(
+                and(
+                  inArray(mailbox.userId, ids),
+                  ne(mailbox.status, 'deleted'),
+                ),
+              )
+              .groupBy(mailbox.userId)
+          : Promise.resolve([] as { userId: string; count: number }[]),
+        // 最近活跃：活动日志比 session 保留更久；两者取较大值。
+        // 直接 max() 原始时间戳列，避免在 SQLite 里做时间函数运算。
+        ids.length > 0
+          ? db
+              .select({
+                userId: userActivity.userId,
+                lastAt: sql<number | null>`max(${userActivity.createdAt})`,
+              })
+              .from(userActivity)
+              .where(inArray(userActivity.userId, ids))
+              .groupBy(userActivity.userId)
+          : Promise.resolve([] as { userId: string; lastAt: number | null }[]),
+        ids.length > 0
+          ? db
+              .select({
+                userId: session.userId,
+                lastAt: sql<number | null>`max(${session.updatedAt})`,
+              })
+              .from(session)
+              .where(inArray(session.userId, ids))
+              .groupBy(session.userId)
+          : Promise.resolve([] as { userId: string; lastAt: number | null }[]),
+      ])
 
       const providerById = new Map(
         loginProviders.map((row) => [row.providerId, row]),
@@ -119,6 +151,15 @@ export const adminListUsersFn = createServerFn({ method: 'POST' })
       const mailboxesByUser = new Map(
         mailboxCounts.map((row) => [row.userId, Number(row.count)]),
       )
+      const lastActiveByUser = new Map<string, number>()
+      for (const entry of [...activityLast, ...sessionLast]) {
+        const seconds = Number(entry.lastAt ?? 0)
+        if (!Number.isFinite(seconds) || seconds <= 0) continue
+        lastActiveByUser.set(
+          entry.userId,
+          Math.max(lastActiveByUser.get(entry.userId) ?? 0, seconds * 1000),
+        )
+      }
 
       // 同一 provider 理论上只有一条 account 行；历史脏数据存在重复，这里按 providerId 去重
       const methodsByUser = new Map<
@@ -143,6 +184,7 @@ export const adminListUsersFn = createServerFn({ method: 'POST' })
           createdAt: row.createdAt.getTime(),
           mailboxCount: mailboxesByUser.get(row.id) ?? 0,
           passkeyCount: passkeyByUser.get(row.id) ?? 0,
+          lastActiveAt: lastActiveByUser.get(row.id) ?? null,
           // 顺序即绑定顺序，第一条是注册时的来源
           loginMethods: methodsByUser.get(row.id) ?? [],
         })),
@@ -287,5 +329,250 @@ export const adminRevokeUserSessionsFn = createServerFn({ method: 'POST' })
         revoked: revoked.length,
       })
       return { id: data.id, revoked: revoked.length }
+    }),
+  )
+
+const userLogQuerySchema = z.object({
+  id: z.string().min(1).max(64),
+  limit: z.number().int().min(1).max(100).optional(),
+  offset: z.number().int().min(0).max(100_000).optional(),
+})
+
+/** 经过 server fn 序列化校验的 JSON 值类型；不能直接用 Record<string, unknown> */
+type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+type JsonObject = { [key: string]: JsonValue }
+
+/** 详情/审计里的 JSON 列历史上有脏数据，解析失败一律按空处理 */
+function parseJsonRecord(raw: string | null): JsonObject | null {
+  if (!raw) return null
+  try {
+    const value: unknown = JSON.parse(raw)
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as JsonObject)
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 管理员查看单个用户的日志：账号概况、当前会话、邮箱、近 7 天用量、
+ * 用户活动流水（分页）与管理员对该用户的审计记录。
+ *
+ * 活动流水与审计分开返回，是因为两者生命周期与权限语义不同：
+ * 前者随账号注销删除，后者按审计保留期留存。
+ */
+type UserLogQuery = z.infer<typeof userLogQuerySchema>
+
+async function buildUserLog(data: UserLogQuery) {
+  const limit = data.limit ?? 50
+  const offset = data.offset ?? 0
+
+  const target = (
+    await db
+      .select({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        banned: user.banned,
+        emailVerified: user.emailVerified,
+        createdAt: user.createdAt,
+        levelId: user.levelId,
+        mailboxLimit: user.mailboxLimit,
+        sendLimit: user.sendLimit,
+      })
+      .from(user)
+      .where(eq(user.id, data.id))
+      .limit(1)
+  ).at(0)
+  if (!target) throw new AppError('not_found', '用户不存在', 404)
+
+  const [
+    activityRows,
+    auditRows,
+    sessions,
+    mailboxes,
+    usageRows,
+    directionRows,
+    mailboxCountRows,
+    sessionCountRows,
+    lastActivityRows,
+    lastSessionRows,
+  ] = await Promise.all([
+    db
+      .select({
+        id: userActivity.id,
+        action: userActivity.action,
+        detailJson: userActivity.detailJson,
+        ip: userActivity.ip,
+        userAgent: userActivity.userAgent,
+        createdAt: userActivity.createdAt,
+      })
+      .from(userActivity)
+      .where(eq(userActivity.userId, data.id))
+      .orderBy(desc(userActivity.createdAt), desc(userActivity.id))
+      .limit(limit + 1)
+      .offset(offset),
+    db
+      .select({
+        id: auditLog.id,
+        action: auditLog.action,
+        actorUserId: auditLog.actorUserId,
+        actorRole: auditLog.actorRole,
+        metaJson: auditLog.metaJson,
+        ip: auditLog.ip,
+        userAgent: auditLog.userAgent,
+        createdAt: auditLog.createdAt,
+        actorEmail: user.email,
+      })
+      .from(auditLog)
+      .leftJoin(user, eq(user.id, auditLog.actorUserId))
+      .where(
+        or(
+          eq(auditLog.actorUserId, data.id),
+          and(eq(auditLog.targetType, 'user'), eq(auditLog.targetId, data.id)),
+        ),
+      )
+      .orderBy(desc(auditLog.createdAt))
+      .limit(30),
+    db
+      .select({
+        id: session.id,
+        createdAt: session.createdAt,
+        updatedAt: session.updatedAt,
+        expiresAt: session.expiresAt,
+        ipAddress: session.ipAddress,
+        userAgent: session.userAgent,
+      })
+      .from(session)
+      .where(eq(session.userId, data.id))
+      .orderBy(desc(session.createdAt))
+      .limit(10),
+    db
+      .select({
+        id: mailbox.id,
+        address: mailbox.address,
+        kind: mailbox.kind,
+        status: mailbox.status,
+        createdAt: mailbox.createdAt,
+        lastReceivedAt: mailbox.lastReceivedAt,
+        lastSentAt: mailbox.lastSentAt,
+        deletedAt: mailbox.deletedAt,
+      })
+      .from(mailbox)
+      .where(eq(mailbox.userId, data.id))
+      .orderBy(desc(mailbox.updatedAt))
+      .limit(10),
+    db
+      .select({
+        usageDate: dailyUsage.usageDate,
+        sentCount: dailyUsage.sentCount,
+        receivedCount: dailyUsage.receivedCount,
+      })
+      .from(dailyUsage)
+      .where(eq(dailyUsage.userId, data.id))
+      .orderBy(desc(dailyUsage.usageDate))
+      .limit(7),
+    db
+      .select({
+        direction: message.direction,
+        count: sql<number>`count(*)`,
+      })
+      .from(message)
+      .where(eq(message.userId, data.id))
+      .groupBy(message.direction),
+    db
+      .select({ count: sql<number>`count(*)` })
+      .from(mailbox)
+      .where(and(eq(mailbox.userId, data.id), ne(mailbox.status, 'deleted'))),
+    db
+      .select({ count: sql<number>`count(*)` })
+      .from(session)
+      .where(eq(session.userId, data.id)),
+    db
+      .select({ createdAt: userActivity.createdAt })
+      .from(userActivity)
+      .where(eq(userActivity.userId, data.id))
+      .orderBy(desc(userActivity.createdAt))
+      .limit(1),
+    db
+      .select({ updatedAt: session.updatedAt })
+      .from(session)
+      .where(eq(session.userId, data.id))
+      .orderBy(desc(session.updatedAt))
+      .limit(1),
+  ])
+
+  const hasMore = activityRows.length > limit
+  const activityPage = hasMore ? activityRows.slice(0, limit) : activityRows
+  const directionCount = new Map(
+    directionRows.map((row) => [row.direction, Number(row.count)]),
+  )
+  const lastActiveAt = Math.max(
+    lastActivityRows[0]?.createdAt.getTime() ?? 0,
+    lastSessionRows[0]?.updatedAt.getTime() ?? 0,
+  )
+
+  return {
+    user: {
+      id: target.id,
+      name: target.name,
+      email: target.email,
+      role: target.role,
+      banned: Boolean(target.banned),
+      emailVerified: Boolean(target.emailVerified),
+      createdAt: target.createdAt.getTime(),
+      levelId: target.levelId,
+      mailboxLimit: target.mailboxLimit,
+      sendLimit: target.sendLimit,
+    },
+    stats: {
+      mailboxCount: Number(mailboxCountRows[0]?.count ?? 0),
+      sessionCount: Number(sessionCountRows[0]?.count ?? 0),
+      messageInbound: directionCount.get('inbound') ?? 0,
+      messageOutbound: directionCount.get('outbound') ?? 0,
+      lastActiveAt: lastActiveAt > 0 ? lastActiveAt : null,
+    },
+    sessions: sessions.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.getTime(),
+      updatedAt: row.updatedAt.getTime(),
+      expiresAt: row.expiresAt.getTime(),
+    })),
+    mailboxes: mailboxes.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.getTime(),
+      lastReceivedAt: row.lastReceivedAt?.getTime() ?? null,
+      lastSentAt: row.lastSentAt?.getTime() ?? null,
+      deletedAt: row.deletedAt?.getTime() ?? null,
+    })),
+    dailyUsage: usageRows.map((row) => ({
+      date: row.usageDate,
+      sent: row.sentCount,
+      received: row.receivedCount,
+    })),
+    activity: activityPage.map(({ detailJson, ...row }) => ({
+      ...row,
+      detail: parseJsonRecord(detailJson),
+      createdAt: row.createdAt.getTime(),
+    })),
+    audit: auditRows.map(({ metaJson, ...row }) => ({
+      ...row,
+      direction: row.actorUserId === data.id ? 'self' : 'admin',
+      meta: parseJsonRecord(metaJson),
+      createdAt: row.createdAt.getTime(),
+    })),
+    hasMore,
+  }
+}
+
+export const adminGetUserLogFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => userLogQuerySchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      await requireAdmin()
+      return buildUserLog(data)
     }),
   )
