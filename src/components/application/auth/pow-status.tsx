@@ -5,28 +5,33 @@ import type { PowStatus } from '#/lib/pow-client'
 import { cx } from '#/utils/cx'
 
 /**
- * 认证表单下方的人机校验状态。校验本身在后台自动完成，不需要用户操作；
- * 这一行只是让人知道它在进行、已通过，或失败了可以重试。
+ * 认证页右下角的轻提示：人机校验在后台自动完成，不需要用户操作，
+ * 这里只说明它在进行、已通过，或失败了可以重试。
+ *
+ * 固定在右下角而不是插进表单：它和用户填的内容没有关系，摆在提交按钮
+ * 旁边会让人误以为它挡着提交。整块 `pointer-events-none`，只有失败时的
+ * 「重试」可点，右下角本来没有别的操作，也不会被它挡住。
  */
-export function PowStatusLine({
+export function PowHint({
   status,
   onRetry,
-  className,
 }: {
   status: PowStatus
   onRetry: () => void
-  className?: string
 }) {
   if (status === 'idle' || status === 'disabled') return null
+
+  const failed = status === 'error'
 
   return (
     <div
       role="status"
       aria-live="polite"
       className={cx(
-        'flex items-center gap-1.5 text-caption-1-regular',
-        status === 'error' ? 'text-text-error-primary' : 'text-text-tertiary',
-        className,
+        'pointer-events-none fixed end-4 bottom-4 z-20 flex max-w-[calc(100vw-2rem)] items-center gap-1.5 rounded-full border bg-background-primary-default px-3 py-1.5 text-caption-1-regular shadow-lg',
+        failed
+          ? 'border-border-error-default text-text-error-primary'
+          : 'border-border-button-default text-text-tertiary',
       )}
     >
       {status === 'solving' ? (
@@ -49,7 +54,7 @@ export function PowStatusLine({
           <button
             type="button"
             onClick={onRetry}
-            className="rounded-sm underline underline-offset-2 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            className="pointer-events-auto rounded-sm underline underline-offset-2 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
             重试
           </button>

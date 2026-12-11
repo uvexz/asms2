@@ -19,7 +19,7 @@ import { authClient } from '#/lib/auth-client'
 import { queryKeys } from '#/lib/query-keys'
 import { performSignOut } from '#/lib/sign-out'
 import { usePowHeaders } from '#/lib/pow-client'
-import { PowStatusLine } from '#/components/application/auth/pow-status'
+import { PowHint } from '#/components/application/auth/pow-status'
 
 export const Route = createFileRoute('/verify-email')({
   head: () => ({ meta: [{ title: '验证邮箱' }] }),
@@ -131,11 +131,7 @@ function VerifyEmailPage() {
                 ? `${cooldown}s 后可重新发送`
                 : '重新发送验证邮件'}
           </Button>
-          <PowStatusLine
-            status={pow.status}
-            onRetry={pow.retry}
-            className="justify-center"
-          />
+          <PowHint status={pow.status} onRetry={pow.retry} />
           <Button
             variant="ghost"
             className="w-full justify-center"

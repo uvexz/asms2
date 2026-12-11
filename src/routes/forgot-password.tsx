@@ -9,7 +9,7 @@ import { toast } from '#/components/base/toast/toast'
 import { ThemeCorner } from '#/components/application/theme/theme-corner'
 import { authClient } from '#/lib/auth-client'
 import { usePowHeaders } from '#/lib/pow-client'
-import { PowStatusLine } from '#/components/application/auth/pow-status'
+import { PowHint } from '#/components/application/auth/pow-status'
 import { loginConfigQuery } from '#/lib/api'
 
 export const Route = createFileRoute('/forgot-password')({
@@ -160,11 +160,7 @@ function ForgotPasswordPage() {
               >
                 {loading ? '发送中…' : '发送重置邮件'}
               </Button>
-              <PowStatusLine
-                status={pow.status}
-                onRetry={pow.retry}
-                className="justify-center"
-              />
+              <PowHint status={pow.status} onRetry={pow.retry} />
             </form>
             <Link
               to="/login"

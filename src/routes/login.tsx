@@ -8,6 +8,8 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 
 import { AuthCard } from '#/components/application/auth/auth-card'
+import { AuthMediaCarousel } from '#/components/application/auth/auth-media-carousel'
+import { AUTH_MEDIA_SLIDES } from '#/components/application/auth/auth-art'
 import { LoginMethodButtons } from '#/components/application/auth/method-buttons'
 import type { LoginSocialMethod } from '#/components/application/auth/method-buttons'
 import { toast } from '#/components/base/toast/toast'
@@ -15,7 +17,7 @@ import { TemplateCopyProvider } from '#/components/foundations/template-copy/tem
 import { ThemeCorner } from '#/components/application/theme/theme-corner'
 import { authClient } from '#/lib/auth-client'
 import { usePowHeaders } from '#/lib/pow-client'
-import { PowStatusLine } from '#/components/application/auth/pow-status'
+import { PowHint } from '#/components/application/auth/pow-status'
 import { clearUserCaches, loginConfigQuery } from '#/lib/api'
 
 export const DICT: Record<string, string> = {
@@ -79,7 +81,6 @@ function LoginPage() {
   const emailEnabled = auth.emailPassword.enabled
   const verificationRequired = auth.emailPassword.verificationRequired
   const passkeyEnabled = auth.passkey.enabled
-  const hasAnyMethod = emailEnabled || social.length > 0 || passkeyEnabled
 
   async function goAfterLogin(emailVerified: boolean) {
     // 清掉上一个会话残留的查询缓存，再让路由重新取 session
@@ -185,23 +186,23 @@ function LoginPage() {
         <AuthCard
           mode="signin"
           title={site.siteName ? `登录 ${site.siteName}` : '登录'}
-          description={
-            emailEnabled
-              ? '用邮箱和密码登录，或选择其他登录方式'
-              : '选择一种登录方式继续'
-          }
+          // 标题已经说清楚这是登录页，不再补一行“用邮箱和密码登录…”的自述。
+          description={null}
           providers={[]}
           showEmailForm={emailEnabled}
           passkeyAutofill={passkeyEnabled}
+          media={<AuthMediaCarousel slides={AUTH_MEDIA_SLIDES} />}
           methodsSlot={
-            hasAnyMethod ? (
+            // 有第三方或 Passkey 才摆分隔线；只开邮箱密码时，“或使用以下方式”
+            // 下面会是一条空标题。全关时才换成这句提示。
+            social.length > 0 || passkeyEnabled ? (
               <LoginMethodButtons
                 social={social}
                 passkeyEnabled={passkeyEnabled}
                 onSocial={(provider) => void handleProvider(provider)}
                 onPasskey={() => void handlePasskey()}
               />
-            ) : (
+            ) : emailEnabled ? undefined : (
               <p className="rounded-xl border border-dashed border-border-button-default p-4 text-center text-caption-1-regular text-text-tertiary">
                 当前暂未开放任何登录方式，请联系站点管理员处理。
               </p>
@@ -211,12 +212,11 @@ function LoginPage() {
           switchHref="/register"
           forgotHref="/forgot-password"
           centered
-          className="w-full max-w-[420px]"
-          footnote={site.footerText ?? `${site.siteName} · 轻量网页邮箱服务`}
+          className="w-full max-w-[880px]"
         />
       </TemplateCopyProvider>
       {emailEnabled ? (
-        <PowStatusLine status={pow.status} onRetry={pow.retry} />
+        <PowHint status={pow.status} onRetry={pow.retry} />
       ) : null}
       {loading ? (
         <p className="text-caption-1-regular text-text-tertiary">正在登录…</p>

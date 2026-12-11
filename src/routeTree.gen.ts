@@ -46,6 +46,7 @@ import { Route as SettingsMailboxRouteImport } from './routes/settings.mailbox'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 import { Route as ApiAttachmentsAttachmentIdRouteImport } from './routes/api/attachments/$attachmentId'
+import { Route as ApiAuthArtSlotRouteImport } from './routes/api/auth-art/$slot'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram/webhook'
@@ -243,6 +244,11 @@ const ApiAttachmentsAttachmentIdRoute =
     path: '/api/attachments/$attachmentId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuthArtSlotRoute = ApiAuthArtSlotRouteImport.update({
+  id: '/api/auth-art/$slot',
+  path: '/api/auth-art/$slot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -334,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/mail/': typeof MailIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/api/attachments/$attachmentId': typeof ApiAttachmentsAttachmentIdRoute
+  '/api/auth-art/$slot': typeof ApiAuthArtSlotRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -380,6 +387,7 @@ export interface FileRoutesByTo {
   '/mail': typeof MailIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/api/attachments/$attachmentId': typeof ApiAttachmentsAttachmentIdRoute
+  '/api/auth-art/$slot': typeof ApiAuthArtSlotRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -430,6 +438,7 @@ export interface FileRoutesById {
   '/mail/': typeof MailIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/api/attachments/$attachmentId': typeof ApiAttachmentsAttachmentIdRoute
+  '/api/auth-art/$slot': typeof ApiAuthArtSlotRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -481,6 +490,7 @@ export interface FileRouteTypes {
     | '/mail/'
     | '/settings/'
     | '/api/attachments/$attachmentId'
+    | '/api/auth-art/$slot'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -527,6 +537,7 @@ export interface FileRouteTypes {
     | '/mail'
     | '/settings'
     | '/api/attachments/$attachmentId'
+    | '/api/auth-art/$slot'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -576,6 +587,7 @@ export interface FileRouteTypes {
     | '/mail/'
     | '/settings/'
     | '/api/attachments/$attachmentId'
+    | '/api/auth-art/$slot'
     | '/api/auth/$'
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
@@ -605,6 +617,7 @@ export interface RootRouteChildren {
   ApiEventsRoute: typeof ApiEventsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiAttachmentsAttachmentIdRoute: typeof ApiAttachmentsAttachmentIdRoute
+  ApiAuthArtSlotRoute: typeof ApiAuthArtSlotRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronSweepRoute: typeof ApiCronSweepRoute
   ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
@@ -878,6 +891,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAttachmentsAttachmentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth-art/$slot': {
+      id: '/api/auth-art/$slot'
+      path: '/api/auth-art/$slot'
+      fullPath: '/api/auth-art/$slot'
+      preLoaderRoute: typeof ApiAuthArtSlotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -1036,6 +1056,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEventsRoute: ApiEventsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiAttachmentsAttachmentIdRoute: ApiAttachmentsAttachmentIdRoute,
+  ApiAuthArtSlotRoute: ApiAuthArtSlotRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronSweepRoute: ApiCronSweepRoute,
   ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,

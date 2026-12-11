@@ -9,6 +9,8 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 
 import { AuthCard } from '#/components/application/auth/auth-card'
+import { AuthMediaCarousel } from '#/components/application/auth/auth-media-carousel'
+import { AUTH_MEDIA_SLIDES } from '#/components/application/auth/auth-art'
 import { LoginMethodButtons } from '#/components/application/auth/method-buttons'
 import type { LoginSocialMethod } from '#/components/application/auth/method-buttons'
 import { Input } from '#/components/base/input/input'
@@ -18,7 +20,7 @@ import { TemplateCopyProvider } from '#/components/foundations/template-copy/tem
 import { ThemeCorner } from '#/components/application/theme/theme-corner'
 import { authClient } from '#/lib/auth-client'
 import { usePowHeaders } from '#/lib/pow-client'
-import { PowStatusLine } from '#/components/application/auth/pow-status'
+import { PowHint } from '#/components/application/auth/pow-status'
 import { clearUserCaches, loginConfigQuery } from '#/lib/api'
 import {
   composeEmailAddress,
@@ -64,8 +66,6 @@ function RegisterPage() {
     ? emailDomain
     : (whitelist.domains[0] ?? '')
   const social: LoginSocialMethod[] = auth.social
-  // Passkey 只能绑定已有账号，注册页不算可用方式
-  const hasAnyMethod = emailEnabled || social.length > 0
 
   if (!site.registrationEnabled) {
     return (
@@ -175,17 +175,18 @@ function RegisterPage() {
         <AuthCard
           mode="signup"
           title={`加入 ${site.siteName}`}
+          // 只留会改变操作方式的说明（白名单、注册关闭）；“注册后即可收发邮件”
+          // 这类自述和登录页删掉的那行重复，标题已经说完，不再占一行。
           description={
-            !emailEnabled
-              ? '选择一种登录方式创建账号'
-              : whitelistBlocksAll
-                ? '邮箱注册暂不可用，请联系站点管理员'
-                : whitelistActive
-                  ? '当前仅支持使用指定域名的邮箱注册：请填写邮箱前缀并在右侧选择可用后缀'
-                  : '注册账号后即可使用网页收发邮件，随时生成长期或临时邮箱'
+            whitelistBlocksAll
+              ? '邮箱注册暂不可用，请联系站点管理员'
+              : whitelistActive
+                ? '当前仅支持使用指定域名的邮箱注册：请填写邮箱前缀并在右侧选择可用后缀'
+                : null
           }
           providers={[]}
           showEmailForm={emailEnabled && !whitelistBlocksAll}
+          media={<AuthMediaCarousel slides={AUTH_MEDIA_SLIDES} />}
           emailField={
             whitelistActive ? (
               <EmailPrefixField
@@ -198,7 +199,9 @@ function RegisterPage() {
             ) : undefined
           }
           methodsSlot={
-            hasAnyMethod ? (
+            // 只有存在第三方方式时才摆分隔线；注册页没有 Passkey，社交登录
+            // 又没配置时这里不该留下一条“或使用以下方式”的空标题。
+            social.length > 0 ? (
               <LoginMethodButtons
                 social={social}
                 passkeyEnabled={false}
@@ -206,7 +209,7 @@ function RegisterPage() {
                 onSocial={(provider) => void handleProvider(provider)}
                 onPasskey={handlePasskey}
               />
-            ) : (
+            ) : emailEnabled ? undefined : (
               <p className="rounded-xl border border-dashed border-border-button-default p-4 text-center text-caption-1-regular text-text-tertiary">
                 当前暂未开放可用的注册方式，请联系站点管理员处理。
               </p>
@@ -216,7 +219,7 @@ function RegisterPage() {
           switchHref="/login"
           centered
           confirmPassword
-          className="w-full max-w-[420px]"
+          className="w-full max-w-[880px]"
           footnote={
             <>
               注册即表示同意{' '}
@@ -233,15 +236,12 @@ function RegisterPage() {
               >
                 隐私政策
               </Link>
-              <span className="mt-1 block">
-                {site.footerText ?? `${site.siteName} · 轻量网页邮箱服务`}
-              </span>
             </>
           }
         />
       </TemplateCopyProvider>
       {emailEnabled ? (
-        <PowStatusLine status={pow.status} onRetry={pow.retry} />
+        <PowHint status={pow.status} onRetry={pow.retry} />
       ) : null}
       {socialBusy ? (
         <p className="text-caption-1-regular text-text-tertiary">正在跳转…</p>

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import type { Plugin } from 'vite'
 import { devtools } from '@tanstack/devtools-vite'
 
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
@@ -6,6 +7,8 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { nitro } from 'nitro/vite'
+
+import { artResponse } from './src/server/art.ts'
 
 /**
  * 打包期日志里确认无害、无需人工处理的 code。
@@ -31,10 +34,42 @@ type BundlerWarning = {
 
 type BundlerLogLevel = 'debug' | 'info' | 'warn'
 
+/**
+ * 开发环境给 `/api/auth-art/:slot` 补一条中间件。
+ *
+ * nitro 的 vite 插件会把带 `sec-fetch-dest` 的子资源请求当成静态文件直接放行给
+ * Vite，`<img>` 因此打不到 SSR 路由，只会拿到 404。线上没有这层判断，所以这里
+ * 提前接住同一份 `artResponse`，dev 和生产行为一致，不用维护两套实现。
+ */
+function authArtDevServer(): Plugin {
+  return {
+    name: 'asms2:auth-art-dev',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/api/auth-art', (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+        const slot = (req.url ?? '/')
+          .split(/[?#]/)[0]
+          .split('/')
+          .filter(Boolean)
+          .pop()
+        void artResponse(slot)
+          .then(async (response) => {
+            res.statusCode = response.status
+            response.headers.forEach((value, key) => res.setHeader(key, value))
+            res.end(Buffer.from(await response.arrayBuffer()))
+          })
+          .catch(next)
+      })
+    },
+  }
+}
+
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
     devtools(),
+    authArtDevServer(),
     nitro({
       compressPublicAssets: { gzip: true, brotli: true },
       plugins: ['./src/server/plugins/request-timing.ts'],
@@ -73,6 +108,15 @@ const config = defineConfig({
         '/verify-email': { headers: { 'cache-control': 'private, no-store' } },
         // API 响应一律不进入共享缓存(包括报错与鉴权失败)
         '/api/**': { headers: { 'cache-control': 'private, no-store' } },
+        // 唯一的例外：认证页那张每日一图是公开的装饰图，不带任何用户数据，
+        // 需要浏览器与 CDN 缓存，否则每次打开登录页都要回源一次 Bing。
+        // 写在 `/api/**` 之后，用同名头覆盖它的 no-store。
+        '/api/auth-art/**': {
+          headers: {
+            'cache-control':
+              'public, max-age=3600, stale-while-revalidate=43200',
+          },
+        },
       },
       rollupConfig: {
         external: [/^@sentry\//],

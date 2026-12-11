@@ -85,6 +85,12 @@ export interface AuthCardProps {
   /** Adds `webauthn` to autocomplete so passkey conditional UI can attach. */
   passkeyAutofill?: boolean;
   title?: ReactNode;
+  /**
+   * The line under the title. Pass `null` to drop it entirely — the title then
+   * sits alone above the form, which is what a page with its own heading
+   * already saying the same thing wants; omitting the prop still falls back to
+   * the card's own copy.
+   */
   description?: ReactNode;
   /**
    * Artwork for the right half. Passing it turns the card into the split
@@ -227,6 +233,21 @@ export function AuthCard({
       <RiMailCheckLine className="size-8 text-foreground-icon-primary" aria-hidden />
     ) : null);
 
+  // `description={null}` means "none": the caller has nothing to add under the
+  // title, and the card should not invent a subtitle for it.
+  const descriptionContent =
+    description !== undefined
+      ? description
+      : verify && email
+        ? (
+            <>
+              Enter the code we sent to{" "}
+              <span className="text-body-medium text-text-primary">{email}</span>{" "}
+              to finish signing in.
+            </>
+          )
+        : copy.description;
+
   const body = (
     <>
       {mark ? (
@@ -239,18 +260,9 @@ export function AuthCard({
         <TitleHeading className="text-title-2-medium text-text-primary">
           {title ?? copy.title}
         </TitleHeading>
-        <p className="text-body-regular text-text-secondary">
-          {description ??
-            (verify && email ? (
-              <>
-                Enter the code we sent to{" "}
-                <span className="text-body-medium text-text-primary">{email}</span>{" "}
-                to finish signing in.
-              </>
-            ) : (
-              copy.description
-            ))}
-        </p>
+        {descriptionContent ? (
+          <p className="text-body-regular text-text-secondary">{descriptionContent}</p>
+        ) : null}
       </div>
 
       {verify || showEmailForm ? (

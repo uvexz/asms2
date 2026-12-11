@@ -42,7 +42,7 @@ function statusOf(outcome: Outcome): PowStatus {
  * 用法：
  *   const pow = usePowHeaders()
  *   await authClient.signIn.email({ ..., fetchOptions: { headers: await pow.getHeaders() } })
- *   <PowStatusLine status={pow.status} onRetry={pow.retry} />
+ *   <PowHint status={pow.status} onRetry={pow.retry} />
  */
 export function usePowHeaders(prefetch = true) {
   const [status, setStatus] = useState<PowStatus>(prefetch ? 'solving' : 'idle')
