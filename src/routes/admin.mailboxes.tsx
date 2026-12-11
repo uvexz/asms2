@@ -23,9 +23,10 @@ import {
 import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import type { AdminMailboxFilters } from '#/lib/query-keys'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/mailboxes')({
-  head: () => ({ meta: [{ title: '邮箱管理 · 管理后台' }] }),
+  head: pageHead('邮箱管理 · 管理后台'),
   component: AdminMailboxes,
 })
 

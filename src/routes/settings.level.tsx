@@ -12,9 +12,10 @@ import { KeyValue, PageSection } from '#/components/application/ui/page-section'
 import { formatDateTime, quotaQuery } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { redeemUpgradeCodeFn } from '#/server/fns/upgrade-code'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/settings/level')({
-  head: () => ({ meta: [{ title: '用户等级 · 个人设置' }] }),
+  head: pageHead('用户等级 · 个人设置'),
   component: LevelPage,
 })
 

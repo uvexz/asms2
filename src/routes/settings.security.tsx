@@ -5,6 +5,7 @@ import { PasswordSection } from '#/components/settings/security/password-section
 import { SecuritySection } from '#/components/settings/security/security-section'
 import { SessionsSection } from '#/components/settings/security/sessions-section'
 import { SsoSection } from '#/components/settings/security/sso-section'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/settings/security')({
   // OAuth 绑定回调会带 linked / error，用完即清
@@ -14,7 +15,7 @@ export const Route = createFileRoute('/settings/security')({
     if (typeof search.error === 'string') result.error = search.error
     return result
   },
-  head: () => ({ meta: [{ title: '密码与安全 · 个人设置' }] }),
+  head: pageHead('密码与安全 · 个人设置'),
   component: SecurityPage,
 })
 

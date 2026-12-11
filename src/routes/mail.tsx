@@ -8,6 +8,7 @@ import {
   quotaQuery,
 } from '#/lib/api'
 import type { MailFolder } from '#/lib/query-keys'
+import { pageHead } from '#/lib/page-title'
 
 const FOLDERS = [
   'inbox',
@@ -74,7 +75,7 @@ export const Route = createFileRoute('/mail')({
         : context.queryClient.infiniteQuery(messages),
     ])
   },
-  head: () => ({ meta: [{ title: '邮箱' }] }),
+  head: pageHead('邮箱'),
   errorComponent: RouteErrorState,
   component: MailLayout,
 })

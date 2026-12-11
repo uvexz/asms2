@@ -19,9 +19,10 @@ import {
 import { formatDateTime, unwrap } from '#/lib/api'
 import { auditActionLabel } from '#/lib/audit-labels'
 import { queryKeys } from '#/lib/query-keys'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/logs')({
-  head: () => ({ meta: [{ title: '系统日志 · 管理后台' }] }),
+  head: pageHead('系统日志 · 管理后台'),
   component: AdminLogs,
 })
 

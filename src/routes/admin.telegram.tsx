@@ -26,9 +26,10 @@ import {
   adminSaveTelegramFn,
   adminTestTelegramFn,
 } from '#/server/fns/telegram'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/telegram')({
-  head: () => ({ meta: [{ title: 'Telegram · 管理后台' }] }),
+  head: pageHead('Telegram · 管理后台'),
   component: AdminTelegram,
 })
 

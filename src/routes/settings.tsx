@@ -18,6 +18,7 @@ import { IconButton } from '#/components/base/buttons/icon-button'
 import { NavShell } from '#/components/shell/nav-shell'
 import type { NavShellItem } from '#/components/shell/nav-shell'
 import { SidebarNavButton } from '#/components/shell/sidebar'
+import { pageHead } from '#/lib/page-title'
 
 const NAV: NavShellItem[] = [
   { to: '/settings/profile', label: '个人资料', icon: RiUser3Line },
@@ -40,7 +41,7 @@ export const Route = createFileRoute('/settings')({
       throw redirect({ to: '/verify-email' })
     }
   },
-  head: () => ({ meta: [{ title: '个人设置' }] }),
+  head: pageHead('个人设置'),
   component: SettingsLayout,
 })
 

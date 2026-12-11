@@ -33,9 +33,10 @@ import {
   methodMeta,
 } from '#/components/admin/auth/constants'
 import type { LoginMethodRow } from '#/components/admin/auth/constants'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/auth')({
-  head: () => ({ meta: [{ title: '登录设置 · 管理后台' }] }),
+  head: pageHead('登录设置 · 管理后台'),
   component: AdminAuth,
 })
 

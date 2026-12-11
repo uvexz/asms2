@@ -19,6 +19,7 @@ import { authClient } from '#/lib/auth-client'
 import { usePowHeaders } from '#/lib/pow-client'
 import { PowHint } from '#/components/application/auth/pow-status'
 import { clearUserCaches, loginConfigQuery } from '#/lib/api'
+import { pageHead } from '#/lib/page-title'
 
 export const DICT: Record<string, string> = {
   'Full name': '昵称',
@@ -52,7 +53,7 @@ export const translateAuth = (text: string) => DICT[text] ?? text
 const rootApi = getRouteApi('__root__')
 
 export const Route = createFileRoute('/login')({
-  head: () => ({ meta: [{ title: '登录' }] }),
+  head: pageHead('登录'),
   loader: ({ context }) => context.queryClient.query(loginConfigQuery),
   component: LoginPage,
 })

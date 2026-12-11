@@ -6,9 +6,10 @@ import { ApiKeyPanel } from '#/components/developer/api-key-panel'
 import { AddyIntegrationSection } from '#/components/developer/addy-integration'
 import { ApiDocsSection } from '#/components/developer/api-docs'
 import { cx } from '#/utils/cx'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/settings/api')({
-  head: () => ({ meta: [{ title: 'API 访问 · 个人设置' }] }),
+  head: pageHead('API 访问 · 个人设置'),
   component: ApiPage,
 })
 

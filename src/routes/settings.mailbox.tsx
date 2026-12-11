@@ -38,9 +38,10 @@ import {
 import { queryKeys } from '#/lib/query-keys'
 import { listUncertainSendsFn, removeMailboxFn } from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/settings/mailbox')({
-  head: () => ({ meta: [{ title: '邮箱管理 · 个人设置' }] }),
+  head: pageHead('邮箱管理 · 个人设置'),
   component: MailboxSettingsPage,
 })
 

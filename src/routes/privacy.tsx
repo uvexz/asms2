@@ -7,11 +7,12 @@ import {
   LegalPage,
 } from '#/components/marketing/legal-page'
 import type { LegalSection } from '#/components/marketing/legal-page'
+import { pageHead } from '#/lib/page-title'
 
 const rootApi = getRouteApi('__root__')
 
 export const Route = createFileRoute('/privacy')({
-  head: () => ({ meta: [{ title: '隐私政策' }] }),
+  head: pageHead('隐私政策'),
   component: PrivacyPage,
 })
 

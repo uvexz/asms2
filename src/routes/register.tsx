@@ -31,11 +31,12 @@ import {
 } from '#/lib/email-domain'
 
 import { translateAuth } from './login'
+import { pageHead } from '#/lib/page-title'
 
 const rootApi = getRouteApi('__root__')
 
 export const Route = createFileRoute('/register')({
-  head: () => ({ meta: [{ title: '注册' }] }),
+  head: pageHead('注册'),
   loader: ({ context }) => context.queryClient.query(loginConfigQuery),
   component: RegisterPage,
 })

@@ -39,9 +39,10 @@ import {
 import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { cx } from '#/utils/cx'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/domains')({
-  head: () => ({ meta: [{ title: '域名管理 · 管理后台' }] }),
+  head: pageHead('域名管理 · 管理后台'),
   component: AdminDomains,
 })
 

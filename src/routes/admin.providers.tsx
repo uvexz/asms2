@@ -44,9 +44,10 @@ import type {
   ProviderRow,
   WebhookRow,
 } from '#/components/admin/providers/constants'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/providers')({
-  head: () => ({ meta: [{ title: '发信服务 · 管理后台' }] }),
+  head: pageHead('发信服务 · 管理后台'),
   component: AdminProviders,
 })
 

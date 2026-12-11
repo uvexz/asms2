@@ -20,9 +20,10 @@ import { queryKeys } from '#/lib/query-keys'
 import { performSignOut } from '#/lib/sign-out'
 import { usePowHeaders } from '#/lib/pow-client'
 import { PowHint } from '#/components/application/auth/pow-status'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/verify-email')({
-  head: () => ({ meta: [{ title: '验证邮箱' }] }),
+  head: pageHead('验证邮箱'),
   validateSearch: (search: Record<string, unknown>): { verified?: string } =>
     search.verified === '1' ? { verified: '1' } : {},
   beforeLoad: ({ context }) => {

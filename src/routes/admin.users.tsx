@@ -30,9 +30,10 @@ import {
 import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { cx } from '#/utils/cx'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/users')({
-  head: () => ({ meta: [{ title: '用户管理 · 管理后台' }] }),
+  head: pageHead('用户管理 · 管理后台'),
   component: AdminUsers,
 })
 

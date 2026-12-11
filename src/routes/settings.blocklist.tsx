@@ -31,9 +31,10 @@ import type {
   InboundRuleAction,
   InboundRuleView,
 } from '#/server/mail/blocklist'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/settings/blocklist')({
-  head: () => ({ meta: [{ title: '规则及黑名单 · 个人设置' }] }),
+  head: pageHead('规则及黑名单 · 个人设置'),
   component: BlocklistPage,
 })
 

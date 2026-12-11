@@ -33,9 +33,10 @@ import {
 } from '#/server/fns/admin'
 import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/upgrade-codes')({
-  head: () => ({ meta: [{ title: '升级码 · 管理后台' }] }),
+  head: pageHead('升级码 · 管理后台'),
   component: AdminUpgradeCodes,
 })
 

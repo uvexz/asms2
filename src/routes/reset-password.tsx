@@ -8,9 +8,10 @@ import { Input } from '#/components/base/input/input'
 import { toast } from '#/components/base/toast/toast'
 import { ThemeCorner } from '#/components/application/theme/theme-corner'
 import { authClient } from '#/lib/auth-client'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/reset-password')({
-  head: () => ({ meta: [{ title: '重置密码' }] }),
+  head: pageHead('重置密码'),
   validateSearch: (
     search: Record<string, unknown>,
   ): { token?: string; error?: string } => ({

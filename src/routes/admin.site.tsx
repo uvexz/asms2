@@ -15,9 +15,10 @@ import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { isValidTimeZone } from '#/lib/timezone'
 import type { SiteSettings } from '#/server/settings'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/site')({
-  head: () => ({ meta: [{ title: '站点信息 · 管理后台' }] }),
+  head: pageHead('站点信息 · 管理后台'),
   component: AdminSite,
 })
 

@@ -22,9 +22,10 @@ import { LevelCard } from '#/components/admin/levels/level-card'
 import { LevelEditor } from '#/components/admin/levels/level-editor'
 import { emptyForm, rowToForm } from '#/components/admin/levels/level-form'
 import type { LevelForm, LevelRow } from '#/components/admin/levels/level-form'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/levels')({
-  head: () => ({ meta: [{ title: '用户等级 · 管理后台' }] }),
+  head: pageHead('用户等级 · 管理后台'),
   component: AdminLevels,
 })
 

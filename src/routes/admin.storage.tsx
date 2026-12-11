@@ -17,9 +17,10 @@ import {
   adminSaveStorageFn,
   adminTestStorageFn,
 } from '#/server/fns/storage'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/storage')({
-  head: () => ({ meta: [{ title: '附件存储 · 管理后台' }] }),
+  head: pageHead('附件存储 · 管理后台'),
   component: AdminStorage,
 })
 

@@ -11,9 +11,10 @@ import {
 } from '#/components/admin/charts'
 import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/')({
-  head: () => ({ meta: [{ title: '管理概览 · 管理后台' }] }),
+  head: pageHead('管理概览 · 管理后台'),
   component: AdminOverview,
 })
 

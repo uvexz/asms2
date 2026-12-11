@@ -28,9 +28,10 @@ import {
   unbindTelegramFn,
   updateTelegramNotifyFn,
 } from '#/server/fns/telegram'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/settings/profile')({
-  head: () => ({ meta: [{ title: '个人资料 · 个人设置' }] }),
+  head: pageHead('个人资料 · 个人设置'),
   component: ProfilePage,
 })
 

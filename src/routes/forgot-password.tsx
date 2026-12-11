@@ -11,9 +11,10 @@ import { authClient } from '#/lib/auth-client'
 import { usePowHeaders } from '#/lib/pow-client'
 import { PowHint } from '#/components/application/auth/pow-status'
 import { loginConfigQuery } from '#/lib/api'
+import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/forgot-password')({
-  head: () => ({ meta: [{ title: '找回密码' }] }),
+  head: pageHead('找回密码'),
   loader: ({ context }) => context.queryClient.query(loginConfigQuery),
   component: ForgotPasswordPage,
 })
