@@ -200,7 +200,9 @@ export async function listMessages(
     ...new Set(
       sliced
         .map((row) => row.threadKey)
-        .filter((key): key is string => typeof key === 'string' && key.length > 0),
+        .filter(
+          (key): key is string => typeof key === 'string' && key.length > 0,
+        ),
     ),
   ]
   const countByThreadKey = new Map<string, number>()
