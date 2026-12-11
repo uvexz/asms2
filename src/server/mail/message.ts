@@ -182,17 +182,6 @@ export async function listMessages(
       hasAttachments: ranked.hasAttachments,
       threadKey: ranked.threadKey,
       threadUnread: ranked.threadUnread,
-      threadCount: sql<number>`case when ${ranked.threadKey} is null then 1 else (
-        select count(*) from message m2
-        where m2.user_id = ${userId} and m2.thread_key = ${ranked.threadKey}
-          and m2.folder <> 'trash'
-          and exists (
-            select 1 from mailbox mb where mb.id = m2.mailbox_id
-              and mb.status <> 'deleted'
-              and (mb.kind <> 'temp' or mb.retained_at is not null
-                or mb.expires_at is null or mb.expires_at > unixepoch())
-          )
-      ) end`,
       receivedAt: ranked.receivedAt,
       createdAt: ranked.createdAt,
     })
@@ -203,6 +192,41 @@ export async function listMessages(
 
   const hasMore = rows.length > limit
   const sliced = hasMore ? rows.slice(0, limit) : rows
+
+  // 会话总量单独聚合，别在 select 里写引用派生表的关联子查询：
+  // drizzle 对子查询别名列只渲染裸列名，`m2.thread_key = "thread_key"` 会被 SQLite
+  // 解析成恒等条件，结果每一行都显示同一个「全站非回收站邮件数」（徽标数字全一样）。
+  const threadKeys = [
+    ...new Set(
+      sliced
+        .map((row) => row.threadKey)
+        .filter((key): key is string => typeof key === 'string' && key.length > 0),
+    ),
+  ]
+  const countByThreadKey = new Map<string, number>()
+  if (threadKeys.length > 0) {
+    const countRows = await db
+      .select({
+        threadKey: message.threadKey,
+        count: sql<number>`count(*)`,
+      })
+      .from(message)
+      .where(
+        and(
+          eq(message.userId, userId),
+          inArray(message.threadKey, threadKeys),
+          // 跨文件夹计数，回收站与不可见邮箱不计入，与详情页的会话面板保持一致
+          ne(message.folder, 'trash'),
+          visibleMailboxCondition(),
+        ),
+      )
+      .groupBy(message.threadKey)
+    for (const row of countRows) {
+      if (row.threadKey) {
+        countByThreadKey.set(row.threadKey, Number(row.count))
+      }
+    }
+  }
 
   const items: MessageListItem[] = sliced.map((row) => {
     let to: string[] = []
@@ -229,7 +253,9 @@ export async function listMessages(
       isStarred: row.isStarred,
       hasAttachments: row.hasAttachments,
       threadKey: row.threadKey,
-      threadCount: Math.max(Number(row.threadCount) || 1, 1),
+      threadCount: row.threadKey
+        ? Math.max(countByThreadKey.get(row.threadKey) ?? 1, 1)
+        : 1,
       threadUnread: Number(row.threadUnread) === 1,
       receivedAt,
       createdAt: row.createdAt.getTime(),

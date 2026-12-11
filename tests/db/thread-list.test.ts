@@ -84,10 +84,11 @@ describe('按会话分页', () => {
     await add('x3', { thread: '<x>', at: BASE + 2 })
     await add('x4', { thread: '<x>', at: BASE + 9, folder: 'trash' })
     await add('solo', { at: BASE + 5 })
+    // 另一个只有 1 封的独立会话：会话数必须各算各的，不能都等于账号里的邮件总数
+    await add('y1', { thread: '<y>', at: BASE + 6 })
     const { items } = await listMessages(TEST_USER, { folder: 'inbox' })
-    expect(items.map((i) => i.id)).toEqual(['solo', 'x2'])
-    expect(items[1].threadCount).toBe(3)
-    expect(items[0].threadCount).toBe(1)
+    expect(items.map((i) => i.id)).toEqual(['y1', 'solo', 'x2'])
+    expect(items.map((i) => i.threadCount)).toEqual([1, 1, 3])
   })
 
   it('会话内任一未读 -> threadUnread', async () => {
