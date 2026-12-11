@@ -30,7 +30,7 @@ const settingsPatchSchema = z.object({
   footerText: z.string().max(200).nullable().optional(),
   registrationEnabled: z.boolean().optional(),
   captchaEnabled: z.boolean().optional(),
-  // 配额、前缀长度、新账号发信冷却统一由用户等级管理，不再接受站点侧写入。
+  // 配额、前缀最短长度、发件与附件权限统一由用户等级管理，不再接受站点侧写入。
   tempTtlMinutes: z.number().int().min(5).max(10080).optional(),
   tempGraceMinutes: z.number().int().min(0).max(10080).optional(),
   tempCooldownHours: z.number().int().min(0).max(720).optional(),

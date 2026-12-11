@@ -11,11 +11,12 @@
 | 长期邮箱数     | `user.mailbox_limit` > `level.permanent_mailbox_limit` > 代码内默认值 5 | ✅       |
 | 每日发件       | `user.send_limit` > `level.daily_send_limit` > 代码内默认值 5           | ✅       |
 | 临时邮箱每小时 | `level.temp_create_per_hour` > 代码内默认值 20                          | ❌       |
-| 长期前缀最短   | `level.permanent_prefix_min`（默认 3，不能超过 `prefix_max`）           | ❌       |
-| 临时前缀最短   | `level.temp_prefix_min`（默认 8，不能超过 `prefix_max`）                | ❌       |
-| 前缀最长       | `level.prefix_max`（默认 32，长期与临时共用）                           | ❌       |
-| 新账号发信冷却 | `level.new_account_send_cooldown_hours`（默认 24 小时，0 = 不限制）     | ❌       |
-| 接收附件       | `level.allow_attachments`（缺省允许）                                   | ❌       |
+| 长期前缀最短   | `level.permanent_prefix_min`（管理员自由设置，默认 3）                  | ❌       |
+| 临时前缀最短   | `level.temp_prefix_min`（管理员自由设置，默认 8）                       | ❌       |
+| 前缀最长       | 全站固定 32 位（`PREFIX_MAX_LENGTH`），不提供配置入口                   | ❌       |
+| 发件权限       | `level.allow_send`（默认允许）                                          | ❌       |
+| 发送附件       | `level.allow_send_attachments`（默认允许）                              | ❌       |
+| 接收附件       | `level.allow_attachments`（默认允许）                                   | ❌       |
 | 可用域名       | `level.permanent_domain_ids_json` / `temp_domain_ids_json`              | ❌       |
 
 两个入口，语义不同，别混用：
@@ -47,25 +48,25 @@
 
 ## 2. 等级字段（`user_level`）
 
-| 字段                              | 说明                                                                 |
-| --------------------------------- | -------------------------------------------------------------------- |
-| `name`                            | 唯一，≤40 字                                                         |
-| `description`                     | 展示文案，≤200 字                                                    |
-| `permanent_mailbox_limit`         | 长期邮箱数上限，0–100                                                |
-| `temp_create_per_hour`            | 临时邮箱每小时创建数，0–1000                                         |
-| `daily_send_limit`                | 每日发件上限，0–10000                                                |
-| `permanent_prefix_min`            | 长期邮箱前缀最短长度，3–32，不得超过 `prefix_max`                    |
-| `temp_prefix_min`                 | 临时邮箱前缀最短长度，8–32，不得超过 `prefix_max`                    |
-| `prefix_max`                      | 邮箱前缀最长长度（长期与临时共用），8–32                             |
-| `new_account_send_cooldown_hours` | 新账号发信冷却小时数，0–720；0 = 不限制；管理员不受限                |
-| `permanent_domain_ids_json`       | 长期邮箱可用域名 id；`null` / `[]` = 不限，最多 200 项               |
-| `temp_domain_ids_json`            | 临时邮箱可用域名 id；同上                                            |
-| `allow_attachments`               | 关闭后收件正文照常入库，附件元数据不落库、不转存                     |
-| `is_default`                      | 注册默认等级；服务端保证全表唯一                                     |
-| `sort_order`                      | 数值越大等级越高，-1000–1000；升级路径、自动升级、升级码都靠它判高低 |
-| `upgrade_hint`                    | 额度用尽时展示给用户的引导文案                                       |
-| `auto_upgrade_level_id`           | 自动升级目标等级；`null` = 不自动升级                                |
-| `auto_upgrade_after_days`         | 在本等级停留多少天后自动升级；`null` / 0 = 关闭，启用时 1–3650       |
+| 字段                        | 说明                                                                 |
+| --------------------------- | -------------------------------------------------------------------- |
+| `name`                      | 唯一，≤40 字                                                         |
+| `description`               | 展示文案，≤200 字                                                    |
+| `permanent_mailbox_limit`   | 长期邮箱数上限，0–100                                                |
+| `temp_create_per_hour`      | 临时邮箱每小时创建数，0–1000                                         |
+| `daily_send_limit`          | 每日发件上限，0–10000                                                |
+| `permanent_prefix_min`      | 长期邮箱前缀最短长度，1–32，管理员自由设置                           |
+| `temp_prefix_min`           | 临时邮箱前缀最短长度，1–32，管理员自由设置                           |
+| `allow_send`                | 是否允许该等级发信；关闭后 `sendMail` 一律 403                       |
+| `allow_send_attachments`    | 是否允许发送附件；关闭后带附件的发信一律 403                         |
+| `permanent_domain_ids_json` | 长期邮箱可用域名 id；`null` / `[]` = 不限，最多 200 项               |
+| `temp_domain_ids_json`      | 临时邮箱可用域名 id；同上                                            |
+| `allow_attachments`         | 关闭后收件正文照常入库，附件元数据不落库、不转存                     |
+| `is_default`                | 注册默认等级；服务端保证全表唯一                                     |
+| `sort_order`                | 数值越大等级越高，-1000–1000；升级路径、自动升级、升级码都靠它判高低 |
+| `upgrade_hint`              | 额度用尽时展示给用户的引导文案                                       |
+| `auto_upgrade_level_id`     | 自动升级目标等级；`null` = 不自动升级                                |
+| `auto_upgrade_after_days`   | 在本等级停留多少天后自动升级；`null` / 0 = 关闭，启用时 1–3650       |
 
 删除等级的四道保护：默认等级不能删；仍有用户挂在该等级 → 拒绝；仍有升级码指向该等级 → 拒绝；删之前先把其它等级的 `auto_upgrade_level_id` 显式置空（不依赖外键的 `ON DELETE SET NULL`，libSQL 连接池只有首个连接开了 `foreign_keys`）。
 
@@ -142,17 +143,17 @@
 
 ## 5. 界面
 
-| 位置                   | 内容                                                                                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/admin/levels`        | 等级列表与编辑：配额、前缀长度、新账号发信冷却、域名白名单、附件开关、排序、升级文案、自动升级目标与天数；卡片展示规则与「目标等级已失效」告警 |
-| `/admin/upgrade-codes` | 升级码列表、复制、启停、删除；新建时选目标等级、次数、生效/失效时间、自定义码、备注                                                            |
-| `/settings/level`      | 配额卡片展示当前等级、前缀长度、新账号发信冷却、附件权限、自动升级到期时刻；升级码兑换区（兑换成功后失效配额缓存）                             |
-| `/mail` 侧栏           | 今日额度用尽时提示可升级到的等级与引导文案                                                                                                     |
-| 侧栏账户卡             | 昵称右侧的等级标签：等级名随 `getSessionFn` 下发（`levelId` / `levelName`），取自等级缓存，不额外查库                                          |
+| 位置                   | 内容                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/admin/levels`        | 等级列表与编辑：配额、前缀最短长度、发件权限、收发附件开关、域名白名单、排序、升级文案、自动升级目标与天数；卡片展示规则与「目标等级已失效」告警 |
+| `/admin/upgrade-codes` | 升级码列表、复制、启停、删除；新建时选目标等级、次数、生效/失效时间、自定义码、备注                                                              |
+| `/settings/level`      | 配额卡片展示当前等级、前缀最短长度、发件权限、收发附件权限、自动升级到期时刻；升级码兑换区（兑换成功后失效配额缓存）                             |
+| `/mail` 侧栏           | 今日额度用尽时提示可升级到的等级与引导文案                                                                                                       |
+| 侧栏账户卡             | 昵称右侧的等级标签：等级名随 `getSessionFn` 下发（`levelId` / `levelName`），取自等级缓存，不额外查库                                            |
 
 侧栏标签与能力解析同一口径：会话里没有显式 `levelId`（未分配 / 等级已删）时回落默认等级，与 `findLevel` 一致；等级缓存故障只让标签消失，不影响会话本身。标签读的是库里的等级，自动升级到点但 cron 尚未执行时可能短暂落后一档，下次会话刷新即纠正。
 
-`getQuotaFn` 返回 `level`、`allowAttachments`、`permanentPrefixMin` / `tempPrefixMin` / `prefixMax` / `newAccountSendCooldownHours`（创建弹窗与个人设置展示用）、`upgradePaths`（排序更高的等级）、`autoUpgrade`（目标与到期毫秒时间戳）。
+`getQuotaFn` 返回 `level`、`allowSend` / `allowSendAttachments` / `allowAttachments`、`permanentPrefixMin` / `tempPrefixMin`（创建弹窗与个人设置展示用；最长固定 32 位）、`upgradePaths`（排序更高的等级）、`autoUpgrade`（目标与到期毫秒时间戳）。
 
 ## 6. 代码位置
 
@@ -172,9 +173,10 @@
 
 ## 7. 上线注意
 
-- **必须先 `bun run db:migrate`**：0024 建等级体系并把存量用户统一挂到默认等级，0025 加自动升级、升级码与 `level_since`，0027 / 0028 把前缀长度与新账号发信冷却迁到等级。
-- **站点配额设置已下线**：`site_settings` 的 `default_mailbox_limit` / `default_daily_send_limit` / `default_temp_create_per_hour` / `new_account_send_cooldown_hours` / `permanent_prefix_min` / `temp_prefix_min` / `prefix_max` 全部标为废弃，只保留列避免 SQLite 破坏性迁移，能力解析不再读取。0027 回填配额相关的前缀最短长度与发信冷却，0028 回填 `prefix_max`，保持升级前行为；要改额度、前缀长度或发信冷却，只改等级。
-- **前缀长度全部在等级中配置**：`permanent_prefix_min` / `temp_prefix_min` / `prefix_max` 都挂在等级上，保存时保证最短不超过最长；站点配置不再有前缀长度项。
+- **必须先 `bun run db:migrate`**：0024 建等级体系并把存量用户统一挂到默认等级，0025 加自动升级、升级码与 `level_since`，0027 / 0028 把配额相关设置迁到等级，0030 增加等级的 `allow_send` / `allow_send_attachments` 开关。
+- **站点配额设置已下线**：`site_settings` 的 `default_mailbox_limit` / `default_daily_send_limit` / `default_temp_create_per_hour` / `new_account_send_cooldown_hours` / `permanent_prefix_min` / `temp_prefix_min` / `prefix_max` 全部标为废弃，只保留列避免 SQLite 破坏性迁移，能力解析不再读取。前缀最短长度只认等级；`prefix_max` 固定 32 位；发件改由等级 `allow_send` 控制，不再有注册时长冷却。
+- **前缀最长固定 32 位**：不提供配置入口；只有最短长度 `permanent_prefix_min` / `temp_prefix_min` 按等级配置，管理员可自由设置 1–32。
+- **发件权限与附件开关**：`allow_send` / `allow_send_attachments` 在等级中配置；`new_account_send_cooldown_hours` 与 `prefix_max` 列已废弃保留，不再参与执行。
 - **配自动升级前先算一遍存量**：0025 把 `level_since` 回填为 `created_at`。规则本身默认关闭，但一旦给默认等级配了「N 天后升级」，按注册时间起算意味着迁移后可能立刻有一批存量用户满足条件并被批量升级。
 - **扫一遍 `user_level` 的两个 JSON 列**：损坏值按 fail-closed 处理，对应等级会立即变成不可用任何域名。
 - **升级码是明文**：后台列表与审计日志里都能看到完整码，别把后台导出当公开数据分发。

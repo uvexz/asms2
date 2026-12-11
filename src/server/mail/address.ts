@@ -1,3 +1,4 @@
+import { PREFIX_MAX_LENGTH } from '#/lib/limits'
 import { AppError } from '#/server/errors'
 import type { SiteSettings } from '#/server/settings'
 
@@ -91,12 +92,12 @@ export function validateLocalPart(
   input: string,
   kind: 'permanent' | 'temp',
   settings: SiteSettings,
-  options: { minLength: number; maxLength: number; allowReserved?: boolean },
+  options: { minLength: number; allowReserved?: boolean },
 ): string {
   const localPart = input.trim().toLowerCase()
-  // 长度由账号等级决定，调用方从能力层传入
+  // 最短长度由账号等级决定；最长长度全站固定 32 位
   const min = options.minLength
-  const max = options.maxLength
+  const max = PREFIX_MAX_LENGTH
 
   if (localPart.length < min) {
     throw new AppError(

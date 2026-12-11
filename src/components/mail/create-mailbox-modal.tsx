@@ -20,7 +20,7 @@ import { toast } from '#/components/base/toast/toast'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { createMailboxFn } from '#/server/fns/mail'
 import { domainsQuery, prependMailboxToCaches, quotaQuery } from '#/lib/api'
-import { LEVEL_DEFAULTS } from '#/lib/limits'
+import { LEVEL_DEFAULTS, PREFIX_MAX_LENGTH } from '#/lib/limits'
 import { queryKeys } from '#/lib/query-keys'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 
@@ -50,13 +50,10 @@ export function CreateMailboxModal({
   const allowDomainChoice = site.allowUserDomainChoice
   // 前缀最短长度按账号等级解析；加载完成前用等级默认值占位
   const quota = useQuery({ ...quotaQuery, enabled: isOpen })
-  const tempPrefixMin = Math.max(
-    quota.data?.tempPrefixMin ?? LEVEL_DEFAULTS.tempPrefixMin,
-    8,
-  )
+  const tempPrefixMin =
+    quota.data?.tempPrefixMin ?? LEVEL_DEFAULTS.tempPrefixMin
   const permanentPrefixMin =
     quota.data?.permanentPrefixMin ?? LEVEL_DEFAULTS.permanentPrefixMin
-  const prefixMax = quota.data?.prefixMax ?? LEVEL_DEFAULTS.prefixMax
 
   const domains = useQuery({ ...domainsQuery(kind), enabled: isOpen })
 
@@ -71,15 +68,14 @@ export function CreateMailboxModal({
       setPrefix(
         randomNameLocalPart({
           minLength: tempPrefixMin,
-          maxLength: prefixMax,
+          maxLength: PREFIX_MAX_LENGTH,
         }),
       )
     } catch {
-      // 等级数据异常（prefixMax < 8）时不要让随机生成把弹窗打崩
       setPrefix('')
     }
     setDomainId(null)
-  }, [kind, isOpen, tempPrefixMin, prefixMax])
+  }, [kind, isOpen, tempPrefixMin])
 
   const selectedDomain = useMemo(() => {
     const list = domains.data ?? []
@@ -178,7 +174,7 @@ export function CreateMailboxModal({
                     setPrefix(
                       randomNameLocalPart({
                         minLength: tempPrefixMin,
-                        maxLength: prefixMax,
+                        maxLength: PREFIX_MAX_LENGTH,
                       }),
                     )
                   }

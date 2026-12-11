@@ -26,13 +26,13 @@ const levelInputSchema = z.object({
   permanentMailboxLimit: z.number().int().min(0).max(100),
   tempCreatePerHour: z.number().int().min(0).max(1000),
   dailySendLimit: z.number().int().min(0).max(10000),
-  // 与文档一致：长期至少 3 位、临时至少 8 位；二者都不能超过 prefixMax
-  permanentPrefixMin: z.number().int().min(3).max(32),
-  tempPrefixMin: z.number().int().min(8).max(32),
-  /** 长期与临时邮箱共用的前缀最长长度 */
-  prefixMax: z.number().int().min(8).max(32),
-  /** 新账号发信冷却；0 = 不限制 */
-  newAccountSendCooldownHours: z.number().int().min(0).max(720),
+  /** 前缀最短长度由管理员自由设置，上限 32 位为站点硬性规定 */
+  permanentPrefixMin: z.number().int().min(1).max(32),
+  tempPrefixMin: z.number().int().min(1).max(32),
+  /** 是否允许发信（临时邮箱还受站点 allowTempSend 限制） */
+  allowSend: z.boolean(),
+  /** 是否允许发送附件 */
+  allowSendAttachments: z.boolean(),
   /** null / 空数组 = 不限制域名 */
   permanentDomainIds: domainIdsSchema,
   tempDomainIds: domainIdsSchema,
@@ -88,23 +88,6 @@ function serializeDomainIds(ids: string[] | null | undefined): string | null {
   return JSON.stringify(Array.from(new Set(ids)))
 }
 
-/**
- * 最短长度大于最长长度时任何前缀都建不出来，必须在保存时拦住。
- * 两个最短长度共用同一个 `prefixMax`。
- */
-function assertPrefixRange(
-  permanentPrefixMin: number,
-  tempPrefixMin: number,
-  prefixMax: number,
-): void {
-  if (Math.max(permanentPrefixMin, tempPrefixMin) > prefixMax) {
-    throw new AppError(
-      'validation_failed',
-      `前缀最短长度不能大于最长长度（当前 ${prefixMax} 位）`,
-    )
-  }
-}
-
 export const adminListLevelsFn = createServerFn({ method: 'GET' }).handler(
   async () =>
     attempt(async () => {
@@ -147,8 +130,8 @@ export const adminListLevelsFn = createServerFn({ method: 'GET' }).handler(
           dailySendLimit: row.dailySendLimit,
           permanentPrefixMin: row.permanentPrefixMin,
           tempPrefixMin: row.tempPrefixMin,
-          prefixMax: row.prefixMax,
-          newAccountSendCooldownHours: row.newAccountSendCooldownHours,
+          allowSend: row.allowSend,
+          allowSendAttachments: row.allowSendAttachments,
           // 损坏的白名单按空数组返回：与执行侧「拒绝全部域名」一致，编辑保存即修复
           permanentDomainIds: permanent.ok ? permanent.ids : [],
           tempDomainIds: temp.ok ? temp.ids : [],
@@ -190,11 +173,6 @@ export const adminCreateLevelFn = createServerFn({ method: 'POST' })
         levelId: data.autoUpgradeLevelId,
         days: data.autoUpgradeAfterDays,
       })
-      assertPrefixRange(
-        data.permanentPrefixMin,
-        data.tempPrefixMin,
-        data.prefixMax,
-      )
       await db.insert(userLevel).values({
         id,
         name: data.name,
@@ -204,8 +182,8 @@ export const adminCreateLevelFn = createServerFn({ method: 'POST' })
         dailySendLimit: data.dailySendLimit,
         permanentPrefixMin: data.permanentPrefixMin,
         tempPrefixMin: data.tempPrefixMin,
-        prefixMax: data.prefixMax,
-        newAccountSendCooldownHours: data.newAccountSendCooldownHours,
+        allowSend: data.allowSend,
+        allowSendAttachments: data.allowSendAttachments,
         permanentDomainIdsJson: serializeDomainIds(data.permanentDomainIds),
         tempDomainIdsJson: serializeDomainIds(data.tempDomainIds),
         allowAttachments: data.allowAttachments,
@@ -253,12 +231,6 @@ export const adminUpdateLevelFn = createServerFn({ method: 'POST' })
         levelId: patch.autoUpgradeLevelId,
         days: patch.autoUpgradeAfterDays,
       })
-      assertPrefixRange(
-        patch.permanentPrefixMin,
-        patch.tempPrefixMin,
-        patch.prefixMax,
-      )
-
       await db
         .update(userLevel)
         .set({
@@ -269,8 +241,8 @@ export const adminUpdateLevelFn = createServerFn({ method: 'POST' })
           dailySendLimit: patch.dailySendLimit,
           permanentPrefixMin: patch.permanentPrefixMin,
           tempPrefixMin: patch.tempPrefixMin,
-          prefixMax: patch.prefixMax,
-          newAccountSendCooldownHours: patch.newAccountSendCooldownHours,
+          allowSend: patch.allowSend,
+          allowSendAttachments: patch.allowSendAttachments,
           permanentDomainIdsJson: serializeDomainIds(patch.permanentDomainIds),
           tempDomainIdsJson: serializeDomainIds(patch.tempDomainIds),
           allowAttachments: patch.allowAttachments,

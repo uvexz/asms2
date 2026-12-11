@@ -99,7 +99,7 @@ export async function readLimitedText(
 
 export const createMailboxSchema = z.object({
   kind: z.enum(['permanent', 'temp']),
-  // 等级前缀上限由 validateLocalPart 按能力再校验,这里只挡超长载荷
+  // 前缀长度由 validateLocalPart 按等级最短长度与全站 32 位上限再校验,这里只挡超长载荷
   localPart: z.string().min(1).max(64),
   domainId: z.string().optional(),
   displayName: z.string().max(60).optional(),

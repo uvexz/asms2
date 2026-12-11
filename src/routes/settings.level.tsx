@@ -84,17 +84,23 @@ function LevelPage() {
               label="前缀长度"
               value={
                 quota.data
-                  ? `长期 ${quota.data.permanentPrefixMin}–${quota.data.prefixMax} 位 / 临时 ${quota.data.tempPrefixMin}–${quota.data.prefixMax} 位`
+                  ? `长期至少 ${quota.data.permanentPrefixMin} 位 / 临时至少 ${quota.data.tempPrefixMin} 位（最长 32 位）`
                   : '—'
               }
             />
             <KeyValue
-              label="新账号发信冷却"
+              label="发件权限"
+              value={
+                quota.data ? (quota.data.allowSend ? '允许' : '禁止') : '—'
+              }
+            />
+            <KeyValue
+              label="发送附件"
               value={
                 quota.data
-                  ? quota.data.newAccountSendCooldownHours > 0
-                    ? `注册后 ${quota.data.newAccountSendCooldownHours} 小时`
-                    : '不限制'
+                  ? quota.data.allowSendAttachments
+                    ? '支持'
+                    : '不支持'
                   : '—'
               }
             />

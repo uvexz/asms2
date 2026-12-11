@@ -25,6 +25,7 @@ vi.mock('#/server/providers', async (importOriginal) => {
 const { sendMail, getOutboundRequestStatus, listUncertainSends } =
   await import('#/server/mail/send')
 const { listThread } = await import('#/server/mail/message')
+const { getLevelsCache } = await import('#/server/levels')
 const { ProviderError } = await import('#/server/providers')
 const { encryptSecret } = await import('#/server/crypto/secret-box')
 
@@ -64,6 +65,11 @@ beforeEach(async () => {
     sql: 'UPDATE user SET send_limit = 3, level_id = NULL WHERE id = ?',
     args: [TEST_USER],
   })
+  // 默认等级的权限每例复位，避免上一个用例的开关泄漏；改库后强刷等级缓存
+  await client.execute(
+    "UPDATE user_level SET allow_send = 1, allow_send_attachments = 1 WHERE id = 'default'",
+  )
+  await getLevelsCache(true)
   await truncate(
     'outbound_request',
     'daily_usage',
@@ -193,6 +199,44 @@ describe('幂等发送', () => {
       code: 'quota_exceeded',
     })
     expect(fake.current!.send).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('等级发件权限', () => {
+  it('等级关闭发信 → 403 且不调服务商', async () => {
+    await client.execute(
+      "UPDATE user_level SET allow_send = 0 WHERE id = 'default'",
+    )
+    await getLevelsCache(true)
+    await expect(sendMail(user, input('nosend'))).rejects.toMatchObject({
+      code: 'forbidden',
+      status: 403,
+    })
+    expect(fake.current!.send).not.toHaveBeenCalled()
+    expect(await sentCount()).toBe(0)
+  })
+
+  it('等级关闭发送附件 → 带附件 403，纯文本仍可发', async () => {
+    await client.execute(
+      "UPDATE user_level SET allow_send_attachments = 0 WHERE id = 'default'",
+    )
+    await getLevelsCache(true)
+    await expect(
+      sendMail(user, {
+        ...input('noattach'),
+        attachments: [
+          {
+            filename: 'a.txt',
+            contentType: 'text/plain',
+            content: Buffer.from('hi').toString('base64'),
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'forbidden', status: 403 })
+    expect(fake.current!.send).not.toHaveBeenCalled()
+
+    const ok = await sendMail(user, input('plain'))
+    expect(ok.id).toBeTruthy()
   })
 })
 

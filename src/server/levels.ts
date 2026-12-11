@@ -76,10 +76,11 @@ export interface UserCapabilities {
   permanentPrefixMin: number
   /** 临时邮箱前缀最短长度 */
   tempPrefixMin: number
-  /** 邮箱前缀最长长度（长期与临时共用） */
-  prefixMax: number
-  /** 新账号发信冷却小时数；0 表示不限制 */
-  newAccountSendCooldownHours: number
+  /** 是否允许发信（临时邮箱还受站点 allowTempSend 限制） */
+  allowSend: boolean
+  /** 是否允许发送附件 */
+  allowSendAttachments: boolean
+  /** 是否允许接收附件 */
   allowAttachments: boolean
   /** null 表示不限制；否则仅可用列表内的域名 id 建邮箱 */
   permanentDomainIds: string[] | null
@@ -92,9 +93,9 @@ export interface UserCapabilities {
  * - 长期邮箱数：user.mailboxLimit > level.permanentMailboxLimit（无等级时 5）
  * - 每日发件：user.sendLimit > level.dailySendLimit（无等级时 5）
  * - 临时每小时数：level.tempCreatePerHour（无个人覆盖字段，无等级时 20）
- * - 前缀长度：level.permanentPrefixMin / tempPrefixMin / prefixMax（无等级时 3 / 8 / 32）
- * - 新账号发信冷却：只看等级（无等级时 24）
- * - 附件与域名白名单只看等级，无个人覆盖。
+ * - 前缀最短长度：level.permanentPrefixMin / tempPrefixMin（无等级时 3 / 8）；
+ *   最长长度固定 32 位，不随等级变化
+ * - 发件与收发附件权限只看等级，无个人覆盖。
  *
  * 站点配置不再参与兜底：`site_settings` 里的同名配额列已废弃，
  * 管理员只通过等级调整这些能力。
@@ -121,10 +122,9 @@ export async function resolveUserCapabilities(input: {
     permanentPrefixMin:
       level?.permanentPrefixMin ?? LEVEL_DEFAULTS.permanentPrefixMin,
     tempPrefixMin: level?.tempPrefixMin ?? LEVEL_DEFAULTS.tempPrefixMin,
-    prefixMax: level?.prefixMax ?? LEVEL_DEFAULTS.prefixMax,
-    newAccountSendCooldownHours:
-      level?.newAccountSendCooldownHours ??
-      LEVEL_DEFAULTS.newAccountSendCooldownHours,
+    allowSend: level?.allowSend ?? LEVEL_DEFAULTS.allowSend,
+    allowSendAttachments:
+      level?.allowSendAttachments ?? LEVEL_DEFAULTS.allowSendAttachments,
     allowAttachments: level?.allowAttachments ?? true,
     permanentDomainIds: resolveDomainIds(
       level?.permanentDomainIdsJson ?? null,
@@ -206,7 +206,7 @@ function pushNumericChange(
   else out.caveats.push(line)
 }
 
-/** 限制型能力（前缀最短长度、发信冷却）：变小才更宽松，算提升 */
+/** 限制型能力（前缀最短长度）：变小才更宽松，算提升 */
 function pushLowerIsBetter(
   out: LevelChanges,
   label: string,
@@ -291,15 +291,15 @@ function describeLevelChanges(
     to.tempPrefixMin,
     '位',
   )
-  pushNumericChange(out, '邮箱前缀最长', from.prefixMax, to.prefixMax, '位')
-  pushLowerIsBetter(
-    out,
-    '新账号发信冷却',
-    from.newAccountSendCooldownHours,
-    to.newAccountSendCooldownHours,
-    '小时',
-  )
 
+  if (!from.allowSend && to.allowSend) out.benefits.push('新增发信权限')
+  if (from.allowSend && !to.allowSend) out.caveats.push('不再允许发信')
+  if (!from.allowSendAttachments && to.allowSendAttachments) {
+    out.benefits.push('新增附件发送')
+  }
+  if (from.allowSendAttachments && !to.allowSendAttachments) {
+    out.caveats.push('不再支持发送附件')
+  }
   if (!from.allowAttachments && to.allowAttachments) {
     out.benefits.push('新增附件接收')
   }

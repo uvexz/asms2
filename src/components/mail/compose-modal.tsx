@@ -79,6 +79,9 @@ export function ComposeModal({
 }) {
   const queryClient = useQueryClient()
   const quota = useQuery({ ...quotaQuery, enabled: isOpen })
+  // 发件与发送附件权限按等级解析；加载完成前不禁用，最终以服务端校验为准
+  const allowSend = quota.data?.allowSend ?? true
+  const allowSendAttachments = quota.data?.allowSendAttachments ?? true
 
   const sendable = useMemo(
     () =>
@@ -230,6 +233,14 @@ export function ComposeModal({
 
   async function submit() {
     if (sending) return
+    if (!allowSend) {
+      toast.error('当前等级不允许发信')
+      return
+    }
+    if (attachments.length > 0 && !allowSendAttachments) {
+      toast.error('当前等级不支持发送附件')
+      return
+    }
     if (!fromId) {
       toast.error('请选择发件邮箱')
       return
@@ -401,6 +412,11 @@ export function ComposeModal({
             icon={RiSendPlaneLine}
           />
           <ModalBody className="flex flex-col gap-3">
+            {!allowSend ? (
+              <p className="rounded-lg border border-border-error-default bg-background-tertiary-default p-3 text-caption-1-regular text-text-error-primary">
+                当前等级不允许发信，请联系管理员调整等级。
+              </p>
+            ) : null}
             <Select
               label="发件邮箱"
               placeholder="选择发件邮箱"
@@ -510,12 +526,17 @@ export function ComposeModal({
                   variant="secondary"
                   leadingIcon={RiAttachment2}
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={attachments.length >= MAX_ATTACHMENTS}
+                  disabled={
+                    attachments.length >= MAX_ATTACHMENTS ||
+                    !allowSendAttachments
+                  }
                 >
                   添加附件
                 </Button>
                 <span className="text-caption-1-regular text-text-tertiary">
-                  最多 {MAX_ATTACHMENTS} 个，合计不超过 10MB
+                  {allowSendAttachments
+                    ? `最多 ${MAX_ATTACHMENTS} 个，合计不超过 10MB`
+                    : '当前等级不支持发送附件'}
                 </span>
               </div>
               <input
@@ -605,7 +626,7 @@ export function ComposeModal({
             <Button
               leadingIcon={RiSendPlaneLine}
               onClick={submit}
-              disabled={sending || sendable.length === 0}
+              disabled={sending || sendable.length === 0 || !allowSend}
             >
               {sending ? '发送中…' : '发送'}
             </Button>

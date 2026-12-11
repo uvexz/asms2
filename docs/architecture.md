@@ -174,11 +174,11 @@ erDiagram
 
 **等级与升级（3 张）**
 
-| 表                         | 关键字段                                                                                                                                                                                                                                                                                        | 说明                                                                 |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `user_level`               | id, name(UK), 配额三项、`permanent_prefix_min` / `temp_prefix_min` / `prefix_max`、`new_account_send_cooldown_hours`、`permanent_domain_ids_json` / `temp_domain_ids_json`、`allow_attachments`, `is_default`, `sort_order`, `upgrade_hint`, `auto_upgrade_level_id`, `auto_upgrade_after_days` | 配额与能力的唯一载体；能力解析优先级：个人覆盖 > 等级 > 代码内默认值 |
-| `level_upgrade_code`       | id, code(UK), levelId, note, `max_uses`, `used_count`, `starts_at`, `ends_at`, `enabled`                                                                                                                                                                                                        | 升级码；`max_uses` NULL = 不限，时间窗两侧都可留空，码明文存储       |
-| `level_upgrade_redemption` | id, codeId, userId, fromLevelId, toLevelId，UK(codeId,userId)                                                                                                                                                                                                                                   | 每人每码一次的判定依据 + 升级来源台账                                |
+| 表                         | 关键字段                                                                                                                                                                                                                                                                                | 说明                                                                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `user_level`               | id, name(UK), 配额三项、`permanent_prefix_min` / `temp_prefix_min`、`allow_send` / `allow_send_attachments` / `allow_attachments`、`permanent_domain_ids_json` / `temp_domain_ids_json`, `is_default`, `sort_order`, `upgrade_hint`, `auto_upgrade_level_id`, `auto_upgrade_after_days` | 配额与能力的唯一载体；能力解析优先级：个人覆盖 > 等级 > 代码内默认值。`prefix_max` / `new_account_send_cooldown_hours` 已废弃保留 |
+| `level_upgrade_code`       | id, code(UK), levelId, note, `max_uses`, `used_count`, `starts_at`, `ends_at`, `enabled`                                                                                                                                                                                                | 升级码；`max_uses` NULL = 不限，时间窗两侧都可留空，码明文存储                                                                    |
+| `level_upgrade_redemption` | id, codeId, userId, fromLevelId, toLevelId，UK(codeId,userId)                                                                                                                                                                                                                           | 每人每码一次的判定依据 + 升级来源台账                                                                                             |
 
 细节（能力解析、自动升级、升级码兑换）见 [levels.md](./levels.md)。
 
@@ -328,8 +328,10 @@ erDiagram
 - 长期邮箱：`user.mailbox_limit` → `level.permanent_mailbox_limit` → 默认 5。停用的邮箱仍占额度。
 - 日发件：`user.send_limit` → `level.daily_send_limit` → 默认 5，按站点时区切日。
 - 临时邮箱每小时：`level.temp_create_per_hour` → 默认 20。
-- 前缀长度：`level.permanent_prefix_min` / `temp_prefix_min` / `prefix_max`（默认 3 / 8 / 32），最短不得超过最长。
-- 新账号发信冷却：`level.new_account_send_cooldown_hours`（默认 24 小时，0 = 不限制），管理员不受限；配额、前缀长度与冷却的站点同名字段已废弃，不再参与解析。
+- 前缀长度：最长固定 32 位（`PREFIX_MAX_LENGTH`）；最短 `level.permanent_prefix_min` / `temp_prefix_min` 由管理员自由设置（默认 3 / 8），不再写死。
+- 发件权限：`level.allow_send`（默认允许）；为 false 时 `sendMail` 直接 403。
+- 附件权限：`allow_attachments` 控制接收，`allow_send_attachments` 控制发送，均只看等级。
+- 站点配额、前缀长度与发信冷却的同名字段已废弃，不再参与解析；`prefix_max` 与 `new_account_send_cooldown_hours` 列仅为避免删列保留。
 - 域名白名单与附件权限只看等级，没有个人覆盖；白名单数据损坏按「拒绝全部域名」处理（fail closed）。
 - 预留用单条 `INSERT … ON CONFLICT … DO UPDATE … WHERE sent_count < limit`，受影响行数为 0 即超额。
 - 失败回滚 `refundSendQuota`；超时等未知结果不回滚（宁可少发不可超发）。

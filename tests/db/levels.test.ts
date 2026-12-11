@@ -22,7 +22,7 @@ beforeEach(async () => {
   // 迁移会写入 'default' 默认等级；每个用例前清掉自定义等级，并强制刷缓存
   await client.execute("DELETE FROM user_level WHERE id <> 'default'")
   await client.execute(
-    "UPDATE user_level SET permanent_mailbox_limit = 5, temp_create_per_hour = 20, daily_send_limit = 5, permanent_prefix_min = 3, temp_prefix_min = 8, prefix_max = 32, new_account_send_cooldown_hours = 24, allow_attachments = 1, permanent_domain_ids_json = NULL, temp_domain_ids_json = NULL, is_default = 1, sort_order = 0 WHERE id = 'default'",
+    "UPDATE user_level SET permanent_mailbox_limit = 5, temp_create_per_hour = 20, daily_send_limit = 5, permanent_prefix_min = 3, temp_prefix_min = 8, allow_send = 1, allow_send_attachments = 1, allow_attachments = 1, permanent_domain_ids_json = NULL, temp_domain_ids_json = NULL, is_default = 1, sort_order = 0 WHERE id = 'default'",
   )
   await getLevelsCache(true)
 })
@@ -43,8 +43,8 @@ describe('等级能力解析', () => {
     expect(caps.dailySendLimit).toBe(5)
     expect(caps.permanentPrefixMin).toBe(3)
     expect(caps.tempPrefixMin).toBe(8)
-    expect(caps.prefixMax).toBe(32)
-    expect(caps.newAccountSendCooldownHours).toBe(24)
+    expect(caps.allowSend).toBe(true)
+    expect(caps.allowSendAttachments).toBe(true)
     expect(caps.allowAttachments).toBe(true)
     expect(caps.permanentDomainIds).toBeNull()
     expect(caps.tempDomainIds).toBeNull()
@@ -55,10 +55,11 @@ describe('等级能力解析', () => {
       permanent_mailbox_limit: 50,
       temp_create_per_hour: 100,
       daily_send_limit: 200,
-      permanent_prefix_min: 6,
-      temp_prefix_min: 12,
-      prefix_max: 24,
-      new_account_send_cooldown_hours: 0,
+      // 最短长度不再写死 3 / 8，管理员可以设成更小的值
+      permanent_prefix_min: 1,
+      temp_prefix_min: 2,
+      allow_send: 0,
+      allow_send_attachments: 0,
       allow_attachments: 0,
     })
     await getLevelsCache(true)
@@ -67,10 +68,10 @@ describe('等级能力解析', () => {
     expect(caps.permanentMailboxLimit).toBe(50)
     expect(caps.tempCreatePerHour).toBe(100)
     expect(caps.dailySendLimit).toBe(200)
-    expect(caps.permanentPrefixMin).toBe(6)
-    expect(caps.tempPrefixMin).toBe(12)
-    expect(caps.prefixMax).toBe(24)
-    expect(caps.newAccountSendCooldownHours).toBe(0)
+    expect(caps.permanentPrefixMin).toBe(1)
+    expect(caps.tempPrefixMin).toBe(2)
+    expect(caps.allowSend).toBe(false)
+    expect(caps.allowSendAttachments).toBe(false)
     expect(caps.allowAttachments).toBe(false)
   })
 
@@ -97,17 +98,15 @@ describe('等级能力解析', () => {
     expect(caps.permanentMailboxLimit).toBe(5)
   })
 
-  it('配额、前缀最短长度与发信冷却不再读站点配置', async () => {
+  it('配额与前缀最短长度不再读站点配置', async () => {
     await insertFixture('site_settings', { id: 'default' })
     await client.execute(
-      "UPDATE site_settings SET permanent_prefix_min = 20, temp_prefix_min = 24, prefix_max = 12, new_account_send_cooldown_hours = 0, default_mailbox_limit = 99 WHERE id = 'default'",
+      "UPDATE site_settings SET permanent_prefix_min = 20, temp_prefix_min = 24, default_mailbox_limit = 99 WHERE id = 'default'",
     )
     const caps = await resolveUserCapabilities({})
     expect(caps.permanentMailboxLimit).toBe(5)
     expect(caps.permanentPrefixMin).toBe(3)
     expect(caps.tempPrefixMin).toBe(8)
-    expect(caps.prefixMax).toBe(32)
-    expect(caps.newAccountSendCooldownHours).toBe(24)
   })
 
   it('域名白名单：具体 id 解析为数组，空数组视为不限制', async () => {

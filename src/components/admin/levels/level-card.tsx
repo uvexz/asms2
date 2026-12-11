@@ -75,16 +75,12 @@ export function LevelCard({
         <span>长期邮箱：{row.permanentMailboxLimit} 个</span>
         <span>临时邮箱：{row.tempCreatePerHour} 个/小时</span>
         <span>每日发件：{row.dailySendLimit} 封</span>
+        <span>发件权限：{row.allowSend ? '允许' : '禁止'}</span>
+        <span>发送附件：{row.allowSendAttachments ? '支持' : '不支持'}</span>
         <span>接收附件：{row.allowAttachments ? '支持' : '不支持'}</span>
         <span>
-          前缀长度：长期 {row.permanentPrefixMin}–{row.prefixMax} 位 / 临时{' '}
-          {row.tempPrefixMin}–{row.prefixMax} 位
-        </span>
-        <span>
-          新账号发信冷却：
-          {row.newAccountSendCooldownHours > 0
-            ? `${row.newAccountSendCooldownHours} 小时`
-            : '不限'}
+          前缀最短：长期 {row.permanentPrefixMin} 位 / 临时{' '}
+          {row.tempPrefixMin} 位（最长 32 位）
         </span>
         <span className="sm:col-span-2 lg:col-span-4">
           长期域名：

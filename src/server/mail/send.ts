@@ -17,7 +17,6 @@ import {
   message,
   messageBody,
   outboundRequest,
-  user as userTable,
 } from '#/db/schema'
 import { AppError, safeErrorLog } from '#/server/errors'
 import { recordUserActivity } from '#/server/activity'
@@ -145,37 +144,6 @@ function normalizeContentType(value: string | undefined): string | undefined {
     throw new AppError('validation_failed', `附件类型不合法：${trimmed}`)
   }
   return trimmed.toLowerCase()
-}
-
-/**
- * 新账号发信冷却：批量注册的小号拿到账号后不能立刻群发，
- * 给管理员留出发现和封禁的时间。管理员不受限制；冷却设为 0 即关闭。
- */
-async function assertSendCooldownPassed(
-  user: SessionUser,
-  cooldownHours: number,
-) {
-  if (cooldownHours <= 0 || user.role === 'admin') return
-
-  const row = (
-    await db
-      .select({ createdAt: userTable.createdAt })
-      .from(userTable)
-      .where(eq(userTable.id, user.id))
-      .limit(1)
-  ).at(0)
-  if (!row) throw new AppError('unauthorized', '账号不存在', 401)
-
-  const readyAt = row.createdAt.getTime() + cooldownHours * 3600 * 1000
-  const remainingMs = readyAt - Date.now()
-  if (remainingMs <= 0) return
-
-  const remainingHours = Math.ceil(remainingMs / 3600_000)
-  throw new AppError(
-    'forbidden',
-    `新注册账号需等待 ${cooldownHours} 小时后才能发信，还需约 ${remainingHours} 小时`,
-    403,
-  )
 }
 
 /**
@@ -522,13 +490,14 @@ async function dispatchSendMail(
   const [settings, box, caps] = await Promise.all([
     getSiteSettings(),
     getMailboxOrThrow(user.id, input.fromMailboxId),
-    // 额度与新账号冷却一律按 user.id 从数据库解析：不依赖调用方是否把
-    // levelId / 个人覆盖值带全
+    // 额度、发件与附件权限一律按 user.id 从数据库解析：不依赖调用方
+    // 是否把 levelId / 个人覆盖值带全
     resolveUserCapabilitiesById(user.id),
   ])
 
-  await assertSendCooldownPassed(user, caps.newAccountSendCooldownHours)
-
+  if (!caps.allowSend) {
+    throw new AppError('forbidden', '当前等级不允许发信', 403)
+  }
   if (box.kind === 'temp' && !settings.allowTempSend) {
     throw new AppError('forbidden', '临时邮箱不支持发信', 403)
   }
@@ -545,6 +514,9 @@ async function dispatchSendMail(
   }
 
   const rawAttachments = input.attachments ?? []
+  if (rawAttachments.length > 0 && !caps.allowSendAttachments) {
+    throw new AppError('forbidden', '当前等级不支持发送附件', 403)
+  }
   if (rawAttachments.length > MAX_ATTACHMENTS) {
     throw new AppError('validation_failed', `附件最多 ${MAX_ATTACHMENTS} 个`)
   }

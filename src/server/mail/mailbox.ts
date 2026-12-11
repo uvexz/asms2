@@ -21,7 +21,7 @@ import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilitiesById } from '#/server/levels'
 import type { UserCapabilities } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
-import { MAILBOX_LIST_LIMIT } from '#/lib/limits'
+import { MAILBOX_LIST_LIMIT, PREFIX_MAX_LENGTH } from '#/lib/limits'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 
 import { validateLocalPart } from './address'
@@ -279,7 +279,6 @@ export async function createMailbox(
   const localPart = validateLocalPart(input.localPart, input.kind, settings, {
     minLength:
       input.kind === 'temp' ? caps.tempPrefixMin : caps.permanentPrefixMin,
-    maxLength: caps.prefixMax,
     allowReserved: input.allowReserved,
   })
   const allowedDomainIds =
@@ -444,10 +443,6 @@ export async function createTempAlias(
     capabilitiesForUser(userId),
   ])
   const tempDomainIds = caps.tempDomainIds
-  // randomNameLocalPart 至少需要 8 位;等级数据异常(脏数据)时明确报配置错误。
-  if (caps.prefixMax < 8) {
-    throw new AppError('internal', '账号等级的前缀配置异常,请联系管理员', 500)
-  }
 
   const requested = input.domain ? normalizeHostname(input.domain) : ''
   if (input.domain && !requested) {
@@ -480,8 +475,8 @@ export async function createTempAlias(
   }
 
   const displayName = input.description?.trim().slice(0, 60) || undefined
-  // 长度区间取等级能力；脏数据导致最短大于最长时也不能让生成器抛错
-  const tempPrefixMin = Math.min(caps.tempPrefixMin, caps.prefixMax)
+  // 最短长度取等级能力；脏数据超过 32 位时也不能让生成器抛错
+  const tempPrefixMin = Math.min(caps.tempPrefixMin, PREFIX_MAX_LENGTH)
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -489,7 +484,7 @@ export async function createTempAlias(
         kind: 'temp',
         localPart: randomNameLocalPart({
           minLength: tempPrefixMin,
-          maxLength: caps.prefixMax,
+          maxLength: PREFIX_MAX_LENGTH,
         }),
         domainId: targetDomainId,
         displayName,

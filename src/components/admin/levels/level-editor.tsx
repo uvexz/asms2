@@ -13,6 +13,28 @@ import { adminCreateLevelFn, adminUpdateLevelFn } from '#/server/fns/admin'
 import { DomainPicker } from './domain-picker'
 import type { LevelForm } from './level-form'
 
+function ToggleRow({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string
+  hint: string
+  value: boolean
+  onChange: (value: boolean) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3">
+      <div>
+        <p className="text-body-regular text-text-primary">{label}</p>
+        <p className="text-caption-1-regular text-text-tertiary">{hint}</p>
+      </div>
+      <Switch isSelected={value} onChange={onChange} />
+    </div>
+  )
+}
+
 export function LevelEditor({
   form: initial,
   domainOptions,
@@ -98,45 +120,20 @@ export function LevelEditor({
 
     const permanentPrefixMin = toNumber(form.permanentPrefixMin, 3)
     const tempPrefixMin = toNumber(form.tempPrefixMin, 8)
-    const prefixMax = toNumber(form.prefixMax, 32)
-    const newAccountSendCooldownHours = toNumber(
-      form.newAccountSendCooldownHours,
-      0,
-    )
     if (
       !Number.isInteger(permanentPrefixMin) ||
-      permanentPrefixMin < 3 ||
+      permanentPrefixMin < 1 ||
       permanentPrefixMin > 32
     ) {
-      toast.error('长期邮箱前缀最短长度必须是 3–32 的整数')
+      toast.error('长期邮箱前缀最短长度必须是 1–32 的整数')
       return
     }
     if (
       !Number.isInteger(tempPrefixMin) ||
-      tempPrefixMin < 8 ||
+      tempPrefixMin < 1 ||
       tempPrefixMin > 32
     ) {
-      toast.error('临时邮箱前缀最短长度必须是 8–32 的整数')
-      return
-    }
-    if (
-      !Number.isInteger(prefixMax) ||
-      prefixMax < 8 ||
-      prefixMax > 32
-    ) {
-      toast.error('邮箱前缀最长长度必须是 8–32 的整数')
-      return
-    }
-    if (permanentPrefixMin > prefixMax || tempPrefixMin > prefixMax) {
-      toast.error('前缀最短长度不能大于最长长度')
-      return
-    }
-    if (
-      !Number.isInteger(newAccountSendCooldownHours) ||
-      newAccountSendCooldownHours < 0 ||
-      newAccountSendCooldownHours > 720
-    ) {
-      toast.error('新账号发信冷却必须是 0–720 的整数小时')
+      toast.error('临时邮箱前缀最短长度必须是 1–32 的整数')
       return
     }
 
@@ -149,8 +146,8 @@ export function LevelEditor({
       dailySendLimit: toNumber(form.dailySendLimit, 0),
       permanentPrefixMin,
       tempPrefixMin,
-      prefixMax,
-      newAccountSendCooldownHours,
+      allowSend: form.allowSend,
+      allowSendAttachments: form.allowSendAttachments,
       permanentDomainIds:
         form.permanentDomainIds.length > 0 ? form.permanentDomainIds : null,
       tempDomainIds: form.tempDomainIds.length > 0 ? form.tempDomainIds : null,
@@ -237,36 +234,20 @@ export function LevelEditor({
               <span className="text-caption-1-semibold text-text-secondary">
                 前缀与发信限制
               </span>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Input
                   label="长期邮箱前缀最短"
                   type="number"
-                  hint="3–32 位，不能超过最长长度"
+                  hint="1–32 位；最长长度固定 32 位"
                   value={form.permanentPrefixMin}
                   onChange={(value) => patch({ permanentPrefixMin: value })}
                 />
                 <Input
                   label="临时邮箱前缀最短"
                   type="number"
-                  hint="8–32 位，不能超过最长长度"
+                  hint="1–32 位；最长长度固定 32 位"
                   value={form.tempPrefixMin}
                   onChange={(value) => patch({ tempPrefixMin: value })}
-                />
-                <Input
-                  label="邮箱前缀最长"
-                  type="number"
-                  hint="8–32 位，长期与临时共用"
-                  value={form.prefixMax}
-                  onChange={(value) => patch({ prefixMax: value })}
-                />
-                <Input
-                  label="新账号发信冷却（小时）"
-                  type="number"
-                  hint="注册后这段时间内不能发信，管理员除外；0 = 不限制"
-                  value={form.newAccountSendCooldownHours}
-                  onChange={(value) =>
-                    patch({ newAccountSendCooldownHours: value })
-                  }
                 />
               </div>
             </div>
@@ -303,12 +284,23 @@ export function LevelEditor({
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-button-default px-3 py-2">
-              <span className="text-body-regular text-text-primary">
-                支持接收附件
-              </span>
-              <Switch
-                isSelected={form.allowAttachments}
+            <div className="flex flex-col divide-y divide-separator-border rounded-xl border border-border-button-default px-3">
+              <ToggleRow
+                label="允许发信"
+                hint="关闭后该等级不能发送邮件；临时邮箱仍受站点开关限制"
+                value={form.allowSend}
+                onChange={(value) => patch({ allowSend: value })}
+              />
+              <ToggleRow
+                label="支持发送附件"
+                hint="关闭后写信不能携带附件"
+                value={form.allowSendAttachments}
+                onChange={(value) => patch({ allowSendAttachments: value })}
+              />
+              <ToggleRow
+                label="支持接收附件"
+                hint="关闭后收件不落库附件元数据"
+                value={form.allowAttachments}
                 onChange={(value) => patch({ allowAttachments: value })}
               />
             </div>

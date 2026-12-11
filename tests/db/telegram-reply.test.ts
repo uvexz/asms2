@@ -32,7 +32,6 @@ vi.mock('#/server/settings', async (importOriginal) => {
     getSiteSettings: async () => ({
       ...(await actual.getSiteSettings()),
       allowTempSend: state.allowTempSend,
-      newAccountSendCooldownHours: 0,
     }),
     isEmailVerificationSatisfied: async () => true,
   }

@@ -14,6 +14,7 @@ import type { SessionUser } from '#/server/auth/guards'
 import { resolveUserCapabilitiesById } from '#/server/levels'
 import { sendMail } from '#/server/mail/send'
 import { AppError } from '#/server/errors'
+import { PREFIX_MAX_LENGTH } from '#/lib/limits'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 import { escapeHtml, sanitizedHtmlToText } from '#/server/mail/content'
 import {
@@ -557,18 +558,14 @@ async function handleNew(
     return
   }
 
-  // 前缀长度区间按用户等级取：生成 8 位会被高等级的最短长度校验拒绝
+  // 最短长度按用户等级取；最长固定 32 位
   const caps = await resolveUserCapabilitiesById(link.userId)
-  if (caps.prefixMax < 8) {
-    await reply(runtime, chatId, '账号等级的前缀配置异常,请联系管理员。')
-    return
-  }
-  const tempPrefixMin = Math.min(caps.tempPrefixMin, caps.prefixMax)
+  const tempPrefixMin = Math.min(caps.tempPrefixMin, PREFIX_MAX_LENGTH)
   const localPart =
     prefix?.trim().toLowerCase() ||
     randomNameLocalPart({
       minLength: tempPrefixMin,
-      maxLength: caps.prefixMax,
+      maxLength: PREFIX_MAX_LENGTH,
     })
 
   try {

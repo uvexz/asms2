@@ -230,7 +230,7 @@ function AdminSite() {
 
       <PageSection
         title="有效期与清理"
-        description="配额、前缀长度与新账号发信冷却已全部改为按用户等级配置；这里只保留站点级有效期与清理策略"
+        description="配额、前缀最短长度、发件与附件权限已全部改为按用户等级配置；这里只保留站点级有效期与清理策略"
       >
         <div className="grid gap-4 md:grid-cols-3">
           {NUMBER_FIELDS.map((field) => (

@@ -87,7 +87,7 @@ function AdminLevels() {
     <div className="flex flex-col gap-5">
       <PageSection
         title="用户等级"
-        description="等级决定用户的邮箱数量、发件额度、前缀最短长度、新账号发信冷却、可用域名与附件接收权限；站点配额设置已全部由等级取代"
+        description="等级决定用户的邮箱数量、发件额度、是否允许发件、收发附件权限、前缀最短长度与可用域名；前缀最长固定 32 位"
         actions={
           <Button
             leadingIcon={RiAddLine}
