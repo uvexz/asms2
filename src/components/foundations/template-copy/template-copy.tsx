@@ -28,7 +28,13 @@ export function translateTemplateCopy<T>(value: T, translate: TemplateCopyTransl
   function visit(input: unknown, data = false): unknown {
     if (typeof input === "string") return data ? input : translate(input);
     if (Array.isArray(input)) {
-      const result = input.map(item => visit(item, data));
+      const result = input.map((item, index) => {
+        const next = visit(item, data);
+        // JSX 子节点数组（`{a} <b/>`）本来就按位置取键，React 不会报错；这里只要
+        // 生成了新数组，同一个无键元素就会被当成列表子节点。补上与 React 自己会
+        // 用的位置键，渲染结果不变，控制台也不再刷 "unique key" 警告。
+        return isValidElement(next) && next.key === null ? cloneElement(next, { key: index }) : next;
+      });
       return result.every((item, index) => item === input[index]) ? input : result;
     }
     if (isValidElement<Record<string, unknown>>(input)) {
