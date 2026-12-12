@@ -30,20 +30,20 @@ export function buildWelcomeMessage(input: {
 
   const features = [
     {
-      title: '长期邮箱',
+      title: '主邮箱',
       text: '固定地址用来日常收信、发信,一个账号可以建多个,数量由配额决定。',
     },
     {
-      title: '临时邮箱',
-      text: '创建后有一段考察期,期间收到任意一封邮件就永久保留;超时没收到则自动失效,不占长期邮箱名额。',
+      title: '别名邮箱',
+      text: '创建后有一段考察期,期间收到任意一封邮件就永久保留;超时没收到则自动失效,不占主邮箱名额。',
     },
     {
       title: 'API 与 Bitwarden',
-      text: '用 API Key 调用发信、读信、建邮箱;兼容 addy.io 协议,在 Bitwarden 的「生成器 → 用户名 → 转发邮箱别名」里填本站地址和 API Key,就能直接创建临时邮箱。',
+      text: '用 API Key 调用发信、读信、建邮箱;兼容 addy.io 协议,在 Bitwarden 的「生成器 → 用户名 → 转发邮箱别名」里填本站地址和 API Key,就能直接创建别名邮箱。',
     },
     {
       title: 'Telegram 通知',
-      text: '在个人设置里绑定 Bot 后,新邮件实时推送,验证码会自动识别并直接显示;也能用 /new 建临时邮箱、查看正文、标记已读。',
+      text: '在个人设置里绑定 Bot 后,新邮件实时推送,验证码会自动识别并直接显示;也能用 /new 建别名邮箱、查看正文、标记已读。',
     },
     {
       title: '其他',
@@ -81,7 +81,7 @@ ${features
 }
 
 /**
- * 是否还从未拥有过长期邮箱。软删的历史记录也算,
+ * 是否还从未拥有过主邮箱。软删的历史记录也算,
  * 避免用户删掉第一个邮箱后再建一个时又收到一次欢迎邮件。
  */
 export async function isFirstPermanentMailbox(

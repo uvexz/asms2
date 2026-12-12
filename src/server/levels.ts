@@ -72,11 +72,11 @@ export interface UserCapabilities {
   permanentMailboxLimit: number
   tempCreatePerHour: number
   dailySendLimit: number
-  /** 长期邮箱前缀最短长度 */
+  /** 主邮箱前缀最短长度 */
   permanentPrefixMin: number
-  /** 临时邮箱前缀最短长度 */
+  /** 别名邮箱前缀最短长度 */
   tempPrefixMin: number
-  /** 是否允许发信（临时邮箱还受站点 allowTempSend 限制） */
+  /** 是否允许发信（别名邮箱还受站点 allowTempSend 限制） */
   allowSend: boolean
   /** 是否允许发送附件 */
   allowSendAttachments: boolean
@@ -90,9 +90,9 @@ export interface UserCapabilities {
 /**
  * 用户能力解析：个人覆盖值 > 等级值 > 代码内默认值。
  *
- * - 长期邮箱数：user.mailboxLimit > level.permanentMailboxLimit（无等级时 5）
+ * - 主邮箱数：user.mailboxLimit > level.permanentMailboxLimit（无等级时 5）
  * - 每日发件：user.sendLimit > level.dailySendLimit（无等级时 5）
- * - 临时每小时数：level.tempCreatePerHour（无个人覆盖字段，无等级时 20）
+ * - 别名邮箱每小时数：level.tempCreatePerHour（无个人覆盖字段，无等级时 20）
  * - 前缀最短长度：level.permanentPrefixMin / tempPrefixMin（无等级时 3 / 8）；
  *   最长长度固定 32 位，不随等级变化
  * - 发件与收发附件权限只看等级，无个人覆盖。
@@ -258,14 +258,14 @@ function describeLevelChanges(
 
   pushNumericChange(
     out,
-    '长期邮箱',
+    '主邮箱',
     from.permanentMailboxLimit,
     to.permanentMailboxLimit,
     '个',
   )
   pushNumericChange(
     out,
-    '临时邮箱',
+    '别名邮箱',
     from.tempCreatePerHour,
     to.tempCreatePerHour,
     '个/小时',
@@ -279,14 +279,14 @@ function describeLevelChanges(
   )
   pushLowerIsBetter(
     out,
-    '长期邮箱前缀最短',
+    '主邮箱前缀最短',
     from.permanentPrefixMin,
     to.permanentPrefixMin,
     '位',
   )
   pushLowerIsBetter(
     out,
-    '临时邮箱前缀最短',
+    '别名邮箱前缀最短',
     from.tempPrefixMin,
     to.tempPrefixMin,
     '位',
@@ -312,11 +312,11 @@ function describeLevelChanges(
   // 白名单损坏按「不可用任何域名」处理，与执行侧口径一致
   pushDomainChange(
     out,
-    '长期域名',
+    '主域名',
     from.permanentDomainIds,
     permanent.ok ? permanent.ids : [],
   )
-  pushDomainChange(out, '临时域名', from.tempDomainIds, temp.ok ? temp.ids : [])
+  pushDomainChange(out, '别名域名', from.tempDomainIds, temp.ok ? temp.ids : [])
 
   return out
 }

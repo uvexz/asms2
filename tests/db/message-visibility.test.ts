@@ -2,7 +2,7 @@
  * 邮件可见性与归属的回归测试。
  *
  * 覆盖两条红线：
- *   - 可见性口径统一：侧栏看不到的邮箱（软删 / 未保留且已过期的临时邮箱），
+ *   - 可见性口径统一：侧栏看不到的邮箱（软删 / 未保留且已过期的别名邮箱），
  *     它的邮件同样不能被列出、读取、标记已读、移动或在会话里读到；
  *   - 越权：任何查询都必须带 userId，别人的邮件一律 404。
  */
@@ -134,7 +134,7 @@ describe('可见性口径', () => {
     })
   })
 
-  it('未保留且已过期的临时邮箱：列表、详情与写操作一起隐藏', async () => {
+  it('未保留且已过期的别名邮箱：列表、详情与写操作一起隐藏', async () => {
     await addMailbox('mb_exp', {
       kind: 'temp',
       expiresAt: BASE - 3600,
@@ -149,7 +149,7 @@ describe('可见性口径', () => {
     })
   })
 
-  it('未保留但未过期的临时邮箱仍可见', async () => {
+  it('未保留但未过期的别名邮箱仍可见', async () => {
     const future = Math.floor(Date.now() / 1000) + 3600
     await addMailbox('mb_live', {
       kind: 'temp',
@@ -165,7 +165,7 @@ describe('可见性口径', () => {
     })
   })
 
-  it('已保留的临时邮箱（retainedAt 有值）永久可见', async () => {
+  it('已保留的别名邮箱（retainedAt 有值）永久可见', async () => {
     await addMailbox('mb_kept', {
       kind: 'temp',
       expiresAt: null,

@@ -107,7 +107,7 @@ export function CreateMailboxModal({
         .writeText(result.data.address)
         .catch(() => undefined)
       prependMailboxToCaches(queryClient, result.data)
-      // 第一个长期邮箱会收到系统欢迎邮件,刷新列表让它在当前视图里立即出现
+      // 第一个主邮箱会收到系统欢迎邮件,刷新列表让它在当前视图里立即出现
       if (result.data.unreadCount > 0) requestMailRefresh()
       void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
       onOpenChange(false)
@@ -126,8 +126,8 @@ export function CreateMailboxModal({
             title="新建邮箱"
             description={
               kind === 'temp'
-                ? `适合注册账号、接收验证码。创建后 ${ttlLabel(site.tempTtlMinutes)} 内收到任意一封邮件即自动转为长期保留；超时未收到来信则自动失效。不占用长期邮箱名额。`
-                : '适合日常通信与长期接收通知，支持正常收发邮件（受个人长期邮箱数量上限限制）。'
+                ? `适合注册账号、接收验证码。创建后 ${ttlLabel(site.tempTtlMinutes)} 内收到任意一封邮件即自动转为永久保留；超时未收到来信则自动失效。不占用主邮箱名额。`
+                : '适合日常通信与长期接收通知，支持正常收发邮件（受个人主邮箱数量上限限制）。'
             }
             icon={RiAddLine}
           />
@@ -140,10 +140,8 @@ export function CreateMailboxModal({
               }}
               aria-label="邮箱类型"
             >
-              <SegmentedControlItem id="permanent">
-                长期邮箱
-              </SegmentedControlItem>
-              <SegmentedControlItem id="temp">临时邮箱</SegmentedControlItem>
+              <SegmentedControlItem id="permanent">主邮箱</SegmentedControlItem>
+              <SegmentedControlItem id="temp">别名邮箱</SegmentedControlItem>
             </SegmentedControl>
 
             <div className="flex items-end gap-2">

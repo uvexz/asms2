@@ -75,7 +75,7 @@ describe('附件下载可见性', () => {
     ).resolves.toContain('signed.example')
   })
 
-  it('未保留且已过期的临时邮箱附件不可下载', async () => {
+  it('未保留且已过期的别名邮箱附件不可下载', async () => {
     await addAttachmentFixture('mb_exp', 'temp')
     await expect(
       resolveAttachmentDownload(TEST_USER, 'att_mb_exp'),

@@ -41,7 +41,7 @@ export const adminListMailboxesFn = createServerFn({ method: 'POST' })
       const q = data.q?.trim()
       const now = new Date()
 
-      // sweep 每分钟才把过期临时邮箱落成 status='expired'；面板按 expires_at
+      // sweep 每分钟才把过期别名邮箱落成 status='expired'；面板按 expires_at
       // 预判一次，避免「考察期已结束」的邮箱在两次清扫之间显示成正常。
       const expiredTemp = and(
         eq(mailbox.kind, 'temp'),
@@ -53,7 +53,7 @@ export const adminListMailboxesFn = createServerFn({ method: 'POST' })
         eq(mailbox.status, 'active'),
         or(
           ne(mailbox.kind, 'temp'),
-          // 已保留的临时邮箱 expires_at 为 NULL
+          // 已保留的别名邮箱 expires_at 为 NULL
           isNull(mailbox.expiresAt),
           gt(mailbox.expiresAt, now),
         ),
@@ -185,7 +185,7 @@ export const adminListMailboxesFn = createServerFn({ method: 'POST' })
  * 停用 / 启用邮箱。
  *
  * 停用后收信按 unrouted 丢弃、用户侧访问被拒；启用只允许在 active ↔ disabled
- * 之间切换。已过期或已删除的邮箱不在这里复活——临时邮箱「失效后不复活」。
+ * 之间切换。已过期或已删除的邮箱不在这里复活——别名邮箱「失效后不复活」。
  */
 export const adminSetMailboxStatusFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) =>
@@ -224,7 +224,7 @@ export const adminSetMailboxStatusFn = createServerFn({ method: 'POST' })
       ) {
         throw new AppError(
           'conflict',
-          '临时邮箱的考察期已结束，不能重新启用',
+          '别名邮箱的考察期已结束，不能重新启用',
           409,
         )
       }
@@ -242,7 +242,7 @@ export const adminSetMailboxStatusFn = createServerFn({ method: 'POST' })
     }),
   )
 
-/** 管理员删除邮箱：与用户自助删除一致，走软删 + 墓碑化 + 归还长期配额。 */
+/** 管理员删除邮箱：与用户自助删除一致，走软删 + 墓碑化 + 归还主邮箱配额。 */
 export const adminDeleteMailboxFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => z.object({ id: z.string() }).parse(data))
   .handler(async ({ data }) =>

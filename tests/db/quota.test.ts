@@ -66,7 +66,7 @@ describe('每日发件配额（原子预占）', () => {
 })
 
 describe('邮箱配额', () => {
-  it('长期邮箱并发预占不超过上限', async () => {
+  it('主邮箱并发预占不超过上限', async () => {
     const results = await Promise.all(
       Array.from({ length: 8 }, (_, i) =>
         reserveMailboxQuota({
@@ -126,7 +126,7 @@ describe('邮箱配额', () => {
     expect(err).toMatchObject({ code: 'rate_limited', status: 429 })
   })
 
-  it('临时配额按小时桶隔离', async () => {
+  it('别名配额按小时桶隔离', async () => {
     await reserveMailboxQuotaOrThrow({
       userId: USER,
       kind: 'temp',
@@ -145,7 +145,7 @@ describe('邮箱配额', () => {
     ).resolves.toBeUndefined()
   })
 
-  it('临时配额缺少小时桶直接报错', () => {
+  it('别名配额缺少小时桶直接报错', () => {
     expect(() =>
       reserveMailboxQuota({
         userId: USER,
@@ -158,7 +158,7 @@ describe('邮箱配额', () => {
 })
 
 describe('软删除', () => {
-  it('长期邮箱软删归还配额并释放地址', async () => {
+  it('主邮箱软删归还配额并释放地址', async () => {
     await insertMailbox('p1', 'permanent')
     await reserveMailboxQuotaOrThrow({
       userId: USER,
@@ -186,7 +186,7 @@ describe('软删除', () => {
     ).resolves.toBeUndefined()
   })
 
-  it('临时邮箱删除不归还小时配额（防删了再建绕过限流）', async () => {
+  it('别名邮箱删除不归还小时配额（防删了再建绕过限流）', async () => {
     await insertMailbox('t1', 'temp')
     await reserveMailboxQuotaOrThrow({
       userId: USER,

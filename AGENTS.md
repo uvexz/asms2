@@ -54,7 +54,7 @@ When unsure about a token, a component's API, or working example code, ask the B
 - asms2 是邮件**应用层**：发件走服务商 API（Resend / UnitPost / AhaSend），收件由服务商代收后 Webhook 回推。**不要引入 SMTP/IMAP 服务端**，也不要把"SMTP 退信"当作可实现的方案。
 - 服务商差异只允许出现在 `src/server/providers/*`：Webhook 事件必须先归一为 `inbound / status / ignored`，业务层不得出现 `email_id`、`message.routing` 这类服务商私有字段名。
 - 收件无法拒收：地址不存在或已过期时，只能写 `unrouted_message` 或丢弃，接口仍返回 200。
-- 临时邮箱语义：创建后 1 小时考察期内收到**任意一封**邮件 → 永久保留（`retained_at` 有值、`expires_at` 置空）；无收件则失效且不复活。不要改回"每次收件续期"。
+- 别名邮箱语义：创建后 1 小时考察期内收到**任意一封**邮件 → 永久保留（`retained_at` 有值、`expires_at` 置空）；无收件则失效且不复活。不要改回"每次收件续期"。
 
 ## 2. 目录与依赖方向
 
@@ -98,10 +98,10 @@ src/routes / src/components  →  server/fns  →  server/{mail,webhooks,jobs,te
 ## 6. 业务规则
 
 - 发件配额按用户、按站点时区切日；用单条 UPSERT + `WHERE sent_count < limit` 预留，失败可重试时回滚（`refundSendQuota`）。
-- 发件必须走域名绑定的服务商，且域名 `status='verified'`、`sendingEnabled=true`；临时邮箱默认不能发信（`site_settings.allowTempSend`）。
+- 发件必须走域名绑定的服务商，且域名 `status='verified'`、`sendingEnabled=true`；别名邮箱默认不能发信（`site_settings.allowTempSend`）。
 - 域名级新建开关 `allowPermanentCreate` / `allowTempCreate` **只控制新建**，不影响已有邮箱；判断只在这两个字段，`purpose` 已废弃。
 - 收件按 `to` 地址反查邮箱；一封邮件命中多个本站地址时只投第一个，其余记录在 `to_json`。
-- 前缀只允许 `[a-z0-9]`；最长长度固定 32 位，最短长度取用户等级（可自由设置，默认长期 3、临时 8），保留字见 `DEFAULT_RESERVED_WORDS`。保留字只有管理员能注册（如 `admin@`）；发往保留前缀的邮件统一转投同域名的 `admin@`，该邮箱不存在时按 unrouted 处理。
+- 前缀只允许 `[a-z0-9]`；最长长度固定 32 位，最短长度取用户等级（可自由设置，默认主邮箱 3、别名邮箱 8），保留字见 `DEFAULT_RESERVED_WORDS`。保留字只有管理员能注册（如 `admin@`）；发往保留前缀的邮件统一转投同域名的 `admin@`，该邮箱不存在时按 unrouted 处理。
 
 ## 7. 命令与质量门
 

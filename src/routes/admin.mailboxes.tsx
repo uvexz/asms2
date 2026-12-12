@@ -187,8 +187,8 @@ function AdminMailboxes() {
             }}
           >
             <SelectItem id="all">全部类型</SelectItem>
-            <SelectItem id="permanent">长期邮箱</SelectItem>
-            <SelectItem id="temp">临时邮箱</SelectItem>
+            <SelectItem id="permanent">主邮箱</SelectItem>
+            <SelectItem id="temp">别名邮箱</SelectItem>
           </Select>
           <Select
             aria-label="邮箱状态"
@@ -265,7 +265,7 @@ function AdminMailboxes() {
                         {address}
                       </span>
                       <Chip color={row.kind === 'permanent' ? 'blue' : 'cyan'}>
-                        {row.kind === 'permanent' ? '长期' : '临时'}
+                        {row.kind === 'permanent' ? '主邮箱' : '别名邮箱'}
                       </Chip>
                       {row.retained ? <Chip color="purple">已保留</Chip> : null}
                       <Chip color={STATUS_CHIP_COLOR[row.status]}>

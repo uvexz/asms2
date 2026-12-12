@@ -460,10 +460,10 @@ function DomainCard({
           </Chip>
           <Chip color="gray">{item.providerLabel}</Chip>
           <Chip color={item.allowPermanentCreate ? 'blue' : 'neutral'}>
-            {item.allowPermanentCreate ? '可建长期' : '长期已关'}
+            {item.allowPermanentCreate ? '可建主邮箱' : '主邮箱已关'}
           </Chip>
           <Chip color={item.allowTempCreate ? 'cyan' : 'neutral'}>
-            {item.allowTempCreate ? '可建临时' : '临时已关'}
+            {item.allowTempCreate ? '可建别名邮箱' : '别名邮箱已关'}
           </Chip>
         </button>
 
@@ -492,14 +492,14 @@ function DomainCard({
         <div id={panelId} className="border-t border-separator-border p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <ToggleCell
-              label="允许新建长期邮箱"
+              label="允许新建主邮箱"
               value={item.allowPermanentCreate}
               onChange={(value) =>
                 onUpdate(item.id, { allowPermanentCreate: value })
               }
             />
             <ToggleCell
-              label="允许新建临时邮箱"
+              label="允许新建别名邮箱"
               value={item.allowTempCreate}
               onChange={(value) =>
                 onUpdate(item.id, { allowTempCreate: value })
@@ -518,14 +518,14 @@ function DomainCard({
               onChange={(value) => onUpdate(item.id, { sendingEnabled: value })}
             />
             <ToggleCell
-              label="默认长期域"
+              label="默认主域"
               value={item.isDefaultPermanent}
               onChange={(value) =>
                 onUpdate(item.id, { isDefaultPermanent: value })
               }
             />
             <ToggleCell
-              label="默认临时域"
+              label="默认别名域"
               value={item.isDefaultTemp}
               onChange={(value) => onUpdate(item.id, { isDefaultTemp: value })}
             />
@@ -689,12 +689,12 @@ function AddDomainModal({
             </Select>
             <div className="flex flex-col gap-2">
               <ToggleCell
-                label="允许新建长期邮箱"
+                label="允许新建主邮箱"
                 value={allowPermanentCreate}
                 onChange={setAllowPermanentCreate}
               />
               <ToggleCell
-                label="允许新建临时邮箱"
+                label="允许新建别名邮箱"
                 value={allowTempCreate}
                 onChange={setAllowTempCreate}
               />

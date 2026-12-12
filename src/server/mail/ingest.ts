@@ -378,7 +378,7 @@ export async function ingestInbound(params: {
       .update(mailbox)
       .set({
         lastReceivedAt: receivedAt,
-        // 临时邮箱在考察期内收到首封邮件 → 永久保留
+        // 别名邮箱在考察期内收到首封邮件 → 永久保留
         ...(target.kind === 'temp' && target.retainedAt === null
           ? { expiresAt: null, retainedAt: receivedAt }
           : {}),

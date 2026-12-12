@@ -12,7 +12,7 @@ import { domain } from './provider'
 
 /**
  * 邮箱。address 全局唯一（localPart 小写 + 域名小写）。
- * 临时邮箱：创建时给一个「考察期」（expiresAt = created + ttl）；
+ * 别名邮箱：创建时给一个「考察期」（expiresAt = created + ttl）；
  * 考察期内收到任意一封邮件即永久保留（retainedAt 有值、expiresAt 置空）。
  */
 export const mailbox = sqliteTable(
@@ -36,9 +36,9 @@ export const mailbox = sqliteTable(
     })
       .notNull()
       .default('active'),
-    /** 仅临时邮箱有值；收到首封邮件后置空表示永久保留 */
+    /** 仅别名邮箱有值；收到首封邮件后置空表示永久保留 */
     expiresAt: integer('expires_at', { mode: 'timestamp' }),
-    /** 临时邮箱在考察期内收到邮件的时间，有值即永久保留 */
+    /** 别名邮箱在考察期内收到邮件的时间，有值即永久保留 */
     retainedAt: integer('retained_at', { mode: 'timestamp' }),
     lastReceivedAt: integer('last_received_at', { mode: 'timestamp' }),
     lastSentAt: integer('last_sent_at', { mode: 'timestamp' }),

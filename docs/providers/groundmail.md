@@ -81,10 +81,10 @@ Handler 要在 15 秒内回 2xx；否则 Groundmail 会再重试 4 次（5 秒 /
 
 1. 验签 → 归一化事件（`email.received` → `kind: 'inbound'`，事件名与 `data.email_id` 与 Resend 同构，复用 `email-event.ts`）。
 2. 以 `providerMessageId` 去重（`webhook_event` 端点 + 事件 ID 唯一）。
-3. 按 `to` 反查 `mailbox`；未命中写 `unrouted_message(unknown)`，临时邮箱过期写 `expired`，均返回 200。
+3. 按 `to` 反查 `mailbox`；未命中写 `unrouted_message(unknown)`，别名邮箱过期写 `expired`，均返回 200。
 4. 调 `GET /received-emails/{id}` 取 `html_body` / `text_body` / 附件元数据。
 5. 把结构化的 `message_id` / `in_reply_to` / `references` 合成为邮件头，保证线程归并与 `internetMessageId` 与其它服务商一致。
-6. 净化 HTML 后入库；临时邮箱在考察期内收到首封 → 永久保留。
+6. 净化 HTML 后入库；别名邮箱在考察期内收到首封 → 永久保留。
 
 ## 6. 已知限制
 

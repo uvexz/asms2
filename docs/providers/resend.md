@@ -26,7 +26,7 @@ Resend 控制台 → API Keys → 创建。需要：
 建议使用子域，例如 `mail.example.com` 或 `temp.example.com`：
 
 - 避免与根域已有的企业邮箱 MX 冲突；
-- 长期域与临时域分开，降低临时邮箱被滥用后的信誉影响。
+- 主域与别名域分开，降低别名邮箱被滥用后的信誉影响。
 
 在「管理后台 → 域名」点「添加域名」，系统会调用 Resend API 创建并返回 DNS 记录。
 
@@ -93,7 +93,7 @@ Webhook 载荷只有元数据：
 2. 以 `email_id` 做幂等（`webhook_event` 唯一索引）。
 3. 按 `to` 找邮箱；找不到写 `unrouted_message`，返回 200。
 4. 调 `emails.receiving.get(emailId)` 取 `html/text/headers/attachments`。
-5. 净化 HTML 后入库；临时邮箱若仍在考察期，置 `retainedAt` 并清空 `expiresAt`。
+5. 净化 HTML 后入库；别名邮箱若仍在考察期，置 `retainedAt` 并清空 `expiresAt`。
 
 失败处理：只有**可恢复错误**才返回 5xx 让 Resend 重试；验签失败返回 401；地址不存在返回 200（否则会无限重试）。
 
@@ -114,5 +114,5 @@ Webhook 载荷只有元数据：
 2. Resend 控制台 Emails → Receiving 是否真的有这封信。
 3. Webhooks 页面是否触发、响应码是否 200。
 4. 本站「日志 → Webhook」是否有记录、是否 `failed`。
-5. 「日志 → 未投递」是否有该地址（拼写错误或临时邮箱已过期）。
+5. 「日志 → 未投递」是否有该地址（拼写错误或别名邮箱已过期）。
 6. 服务商状态是否被停用、Key 是否过期。

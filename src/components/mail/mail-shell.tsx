@@ -241,12 +241,12 @@ function RailContent({
               }}
             >
               {permanent.length > 0 ? (
-                <ComboBoxSection title="长期邮箱">
+                <ComboBoxSection title="主邮箱">
                   {permanent.map(renderMailboxOption)}
                 </ComboBoxSection>
               ) : null}
               {temp.length > 0 ? (
-                <ComboBoxSection title="临时邮箱">
+                <ComboBoxSection title="别名邮箱">
                   {temp.map(renderMailboxOption)}
                 </ComboBoxSection>
               ) : null}

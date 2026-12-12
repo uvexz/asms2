@@ -177,7 +177,7 @@ export function MessageReader({
   )
   const replyDisabledHint =
     !canReply && fromMailbox?.kind === 'temp' && !site.allowTempSend
-      ? '临时邮箱默认仅支持收信，暂不支持回复'
+      ? '别名邮箱默认仅支持收信，暂不支持回复'
       : undefined
   const senderDomain = splitMailboxAddress(message.fromAddress).domain
   // 列表/工单类邮件用 Reply-To 指定回信地址；没有时才退回发件地址

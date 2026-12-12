@@ -47,7 +47,7 @@ const WEBHOOK_STATUS_LABELS: Record<string, string> = {
 
 const UNROUTED_REASON_LABELS: Record<string, string> = {
   unknown: '找不到邮箱',
-  expired: '临时邮箱已失效',
+  expired: '别名邮箱已失效',
   domain_disabled: '域名已停收',
   mailbox_disabled: '邮箱已停用',
   account_disabled: '账号不可用',

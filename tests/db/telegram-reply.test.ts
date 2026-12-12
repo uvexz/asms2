@@ -227,12 +227,12 @@ describe('Telegram 回复邮件', () => {
     expect(lastTgText()).toContain('找不到可回复的原邮件')
   })
 
-  it('allowTempSend 关闭时临时邮箱不能回信', async () => {
+  it('allowTempSend 关闭时别名邮箱不能回信', async () => {
     state.allowTempSend = false
     await addPush(53, 'm_temp')
     await handleTelegramUpdate(replyUpdate(53, 'hi', 9005))
     expect(state.fake!.send).not.toHaveBeenCalled()
-    expect(lastTgText()).toContain('临时邮箱不支持发信')
+    expect(lastTgText()).toContain('别名邮箱不支持发信')
   })
 
   it('回信额度按用户实际等级解析，不回落默认等级', async () => {

@@ -71,7 +71,7 @@ export function TelegramExhibit() {
             {[
               {
                 command: '/new [前缀]',
-                note: '创建临时邮箱（不填前缀则随机生成）',
+                note: '创建别名邮箱（不填前缀则随机生成）',
               },
               { command: '/list', note: '查看我的邮箱列表与未读数量' },
               { command: '/help', note: '查看全部可用命令与操作说明' },

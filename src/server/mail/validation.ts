@@ -111,7 +111,7 @@ export const apiCreateMailboxSchema = createMailboxSchema.extend({
 
 /**
  * addy.io 兼容的创建别名请求。Bitwarden 只会发 domain + description,
- * 两者都按可选处理(domain 缺省时回落到站点默认临时域)。
+ * 两者都按可选处理(domain 缺省时回落到站点默认别名域)。
  */
 export const apiAliasCreateSchema = z.object({
   domain: z.preprocess(

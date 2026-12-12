@@ -56,7 +56,7 @@ bun run db:migrate
 
 Vercel 的 Cron Jobs 只发 **GET**,而 `/api/cron/sweep` 只接受 POST(GET 返回 405),所以不能直接把 Vercel Cron 指过去。
 
-最省事的是外部调度器。GitHub Actions 最短 5 分钟,且高峰期可能延迟;清理本身是幂等的,临时邮箱的过期判断在读取侧也是惰性的,晚几分钟不影响正确性:
+最省事的是外部调度器。GitHub Actions 最短 5 分钟,且高峰期可能延迟;清理本身是幂等的,别名邮箱的过期判断在读取侧也是惰性的,晚几分钟不影响正确性:
 
 ```yaml
 name: sweep
@@ -110,7 +110,7 @@ Vercel 会自动带上 `Authorization: Bearer $CRON_SECRET`,不用自己拼头�
 - [ ] 在后台添加服务商、域名验证通过、Webhook 收到过事件
 - [ ] 完成一次真实收件 + 发件闭环
 - [ ] 手动执行一次 `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://mail.example.com/api/cron/sweep`,返回 `{ ok: true }`
-- [ ] 管理员注册 `admin@` 长期邮箱,保留前缀的来信能转投
+- [ ] 管理员注册 `admin@` 主邮箱,保留前缀的来信能转投
 - [ ] 浏览器控制台没有 CSP 报错,Passkey 可用(必须是 https 且与 `BETTER_AUTH_URL` 完全一致)
 
 ## 8. 常见问题

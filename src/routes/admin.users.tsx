@@ -439,7 +439,7 @@ function UserCard({
               ))}
             </Select>
             <Input
-              label="长期邮箱覆盖"
+              label="主邮箱覆盖"
               type="number"
               placeholder="跟随等级"
               value={mailboxLimit}

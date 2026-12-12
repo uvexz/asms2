@@ -41,7 +41,7 @@ async function addDomain(
 }
 
 describe('域名显示顺序', () => {
-  it('长期邮箱域名按 sort_order 升序返回', async () => {
+  it('主邮箱域名按 sort_order 升序返回', async () => {
     await addDomain('d_c', 'c.test', 2)
     await addDomain('d_a', 'a.test', 0)
     await addDomain('d_b', 'b.test', 1)

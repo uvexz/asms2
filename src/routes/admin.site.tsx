@@ -29,16 +29,16 @@ const NUMBER_FIELDS: {
 }[] = [
   {
     key: 'tempTtlMinutes',
-    label: '临时邮箱考察期（分钟）',
+    label: '别名邮箱考察期（分钟）',
     hint: '考察期内收到邮件即永久保留，否则失效',
   },
   {
     key: 'tempGraceMinutes',
     label: '失效后保留（分钟）',
-    hint: '仅对未激活即失效的临时邮箱生效',
+    hint: '仅对未激活即失效的别名邮箱生效',
   },
-  { key: 'tempCooldownHours', label: '临时地址冷却（小时）' },
-  { key: 'permanentCooldownDays', label: '长期地址冷却（天）' },
+  { key: 'tempCooldownHours', label: '别名地址冷却（小时）' },
+  { key: 'permanentCooldownDays', label: '主地址冷却（天）' },
   { key: 'trashRetentionDays', label: '回收站保留（天）' },
   {
     key: 'orphanRetentionDays',
@@ -69,8 +69,8 @@ const BOOLEAN_FIELDS: {
   },
   {
     key: 'allowTempSend',
-    label: '允许临时邮箱发信',
-    hint: '开启后允许用户使用临时邮箱对外发信（默认仅支持接收邮件）',
+    label: '允许别名邮箱发信',
+    hint: '开启后允许用户使用别名邮箱对外发信（默认仅支持接收邮件）',
   },
   { key: 'allowUserDomainChoice', label: '允许用户选择域名' },
 ]

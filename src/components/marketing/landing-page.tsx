@@ -180,7 +180,7 @@ const LIMITS = [
 
 export function LandingPage({ site, signedIn }: LandingPageProps) {
   const siteName = site?.siteName ?? 'asms2'
-  const description = site?.siteDescription ?? '简洁轻量的网页邮箱与临时邮箱服务'
+  const description = site?.siteDescription ?? '简洁轻量的网页邮箱与别名邮箱服务'
   const registrationEnabled = site?.registrationEnabled ?? true
   const ttl = ttlLabel(site?.tempTtlMinutes ?? 60)
   const year = new Date().getFullYear()
@@ -228,14 +228,14 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               style={{ animationDelay: '40ms' }}
             >
               <span className="block">在网页里收发邮件，</span>
-              <span className="block">随时开一个临时邮箱。</span>
+              <span className="block">随时开一个别名邮箱。</span>
             </h1>
 
             <p
               className="landing-enter mt-6 max-w-[34rem] text-balance text-title-3-regular leading-relaxed text-text-primary"
               style={{ animationDelay: '120ms' }}
             >
-              {`打开 ${siteName} 即可在网页端完成收发，无需安装客户端。适合日常通信，也适合临时注册或接收验证码：长期邮箱按账号配额创建；临时邮箱不占用长期名额，创建后 ${ttl} 内收到任意一封邮件就会为你保留，未收到来信则到期自动失效。`}
+              {`打开 ${siteName} 即可在网页端完成收发，无需安装客户端。适合日常通信，也适合临时注册或接收验证码：主邮箱按账号配额创建；别名邮箱不占用主邮箱名额，创建后 ${ttl} 内收到任意一封邮件就会为你保留，未收到来信则到期自动失效。`}
             </p>
 
             <div
@@ -269,7 +269,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               className="landing-enter mt-6 text-caption-1-regular text-text-secondary"
               style={{ animationDelay: '260ms' }}
             >
-              {`纯网页端收发 · 临时邮箱 ${ttl} 考察期 · 无需配置客户端`}
+              {`纯网页端收发 · 别名邮箱 ${ttl} 考察期 · 无需配置客户端`}
             </p>
           </section>
 
@@ -286,9 +286,9 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
             copy={
               <>
                 <p>
-                  注册网站或接收一次性验证码时，可以随手建一个临时邮箱。创建后的{' '}
+                  注册网站或接收一次性验证码时，可以随手建一个别名邮箱。创建后的{' '}
                   {ttl}{' '}
-                  内，只要收到任意一封邮件，该地址就会自动转为长期保留，方便你日后重新登录或再次验证。
+                  内，只要收到任意一封邮件，该地址就会自动转为永久保留，方便你日后重新登录或再次验证。
                 </p>
                 <p>
                   如果有效期内一直没有收到任何邮件，地址会自动失效清理，且冷却期内不会分配给他人，保护你的隐私。
@@ -309,7 +309,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
                   后，新邮件会实时推送到你的私聊窗口，展示发件人、主题与正文摘要，并自动提取加粗展示验证码，方便直接复制。
                 </p>
                 <p>
-                  在对话里发送 <Mono>/new</Mono> 即可随时创建临时邮箱，发送{' '}
+                  在对话里发送 <Mono>/new</Mono> 即可随时创建别名邮箱，发送{' '}
                   <Mono>/list</Mono>{' '}
                   即可浏览收件箱，无需打开网页。所有通知与操作仅限本人私聊，不会在群聊中触发，保护邮件隐私。
                 </p>
@@ -329,7 +329,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
                   等邮件服务商完成收发。即便后续更换底层服务商，原有邮箱地址和历史邮件也会完整保留，无需重新适应。
                 </p>
                 <p>
-                  管理员还能按域名灵活设置是否允许新建长期或临时邮箱、是否开放发件；调整新建权限不影响已存在的邮箱。
+                  管理员还能按域名灵活设置是否允许新建主邮箱或别名邮箱、是否开放发件；调整新建权限不影响已存在的邮箱。
                 </p>
               </>
             }
@@ -386,7 +386,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               现在就开始收发邮件
             </h2>
             <p className="mt-3 max-w-[34rem] text-balance text-headline-regular leading-relaxed text-text-secondary">
-              注册账号后即可立即创建临时或长期邮箱；
+              注册账号后即可立即创建别名邮箱或主邮箱；
               <br className="hidden md:inline" />
               如需在脚本中调用接口，可在登录后前往「个人设置」生成 API Key。
             </p>

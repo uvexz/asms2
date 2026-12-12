@@ -34,7 +34,7 @@ node .output/server/index.mjs
 - 构建出来是个自包含的 Node 服务（Nitro `node-server`），默认监听 3000。
 - Node 需要 `^20.19.0 || >=22.12.0`(Vite 8 的要求,和 `nitro` 的 engines 一致)。`better-sqlite3` 早就移掉了，不用编译原生模块，libSQL 自带绑定。
 - 健康检查别只探端口，请求 `/login` 更有意义——它要过 SSR 和数据库。
-- **上线后第一件事：让管理员注册 `admin@<域名>` 长期邮箱**。`postmaster`、`abuse`、`noreply` 这些保留前缀的来信会统一转投到它，用来接功能和职能邮件；不建，这些信就按 unrouted 处理了。
+- **上线后第一件事：让管理员注册 `admin@<域名>` 主邮箱**。`postmaster`、`abuse`、`noreply` 这些保留前缀的来信会统一转投到它，用来接功能和职能邮件；不建，这些信就按 unrouted 处理了。
 
 ### 部署到托管平台(Serverless / Edge)
 
@@ -115,7 +115,7 @@ server {
 * * * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://mail.example.com/api/cron/sweep >/dev/null
 ```
 
-`sweep` 负责：临时邮箱到期落库、grace 后清空邮件、已删除邮箱在保留期与冷却期结束后的邮件/墓碑清理、回收站过期清理、墓碑与 Webhook 事件回收、Telegram update 去重记录与过期绑定码回收，以及发信请求的退款对账、7 天幂等窗口清理、90 天 uncertain 归档和 365 天审计日志清理。
+`sweep` 负责：别名邮箱到期落库、grace 后清空邮件、已删除邮箱在保留期与冷却期结束后的邮件/墓碑清理、回收站过期清理、墓碑与 Webhook 事件回收、Telegram update 去重记录与过期绑定码回收，以及发信请求的退款对账、7 天幂等窗口清理、90 天 uncertain 归档和 365 天审计日志清理。
 
 - 未配置 `CRON_SECRET` 时接口返回 401。
 - 多实例部署时只需**一个**调度源；`sweep` 带 60 秒 `app_meta` 租约，多个实例同时触发时只有一个执行，其余返回 `{"ok":true,"skipped":"already_running"}`。
@@ -170,7 +170,7 @@ turso db dump <db-name> > backup-$(date +%F).sql
 - 每个非静态请求输出一行 JSON：`type=request`、`reqId`、`method`、`path`、`status`、`durationMs`；4xx 用 `console.warn`，5xx 用 `console.error`。
 - 成功请求只在耗时 ≥1s 时记录，避免 20s/60s 轮询随打开的标签线性放大日志量；慢请求阈值定义在 `src/server/plugins/request-timing.ts`。
 - 响应头会返回 `x-request-id`（客户端传入合法值时会复用）；`/assets/**`、Vite 模块请求及常见静态文件扩展名不记录，避免日志噪音。
-- 重点指标：收件入库延迟、Webhook 失败率、发件成功率、配额拒绝次数、临时邮箱存量。
+- 重点指标：收件入库延迟、Webhook 失败率、发件成功率、配额拒绝次数、别名邮箱存量。
 - `webhook_event` 表即死信队列：管理后台「日志 → Webhook」可查看失败原因；当前没有一键重放入口，需要让服务商重投或按服务商文档人工处理。
 - `unrouted_message` 记录"收下了但没投递"的邮件，排查地址拼写/过期问题。
 

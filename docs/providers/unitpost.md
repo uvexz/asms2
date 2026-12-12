@@ -72,9 +72,9 @@ UnitPost 使用 Svix 方案：
 
 1. 验签 → 归一化事件（`email.received` → `kind: 'inbound'`）。
 2. 以 `providerMessageId` 去重（`webhook_event` 端点 + 事件 ID 唯一）。
-3. 按 `to` 反查 `mailbox`；未命中写 `unrouted_message(unknown)`，临时邮箱过期写 `expired`，均返回 200。
+3. 按 `to` 反查 `mailbox`；未命中写 `unrouted_message(unknown)`，别名邮箱过期写 `expired`，均返回 200。
 4. 调 `GET /email/received/{id}` 取 `html` / `text` / `headers` / 附件元数据。
-5. 净化 HTML 后入库；临时邮箱在考察期内收到首封 → 永久保留。
+5. 净化 HTML 后入库；别名邮箱在考察期内收到首封 → 永久保留。
 
 ## 6. 已知限制
 

@@ -29,7 +29,7 @@ const levelInputSchema = z.object({
   /** 前缀最短长度由管理员自由设置，上限 32 位为站点硬性规定 */
   permanentPrefixMin: z.number().int().min(1).max(32),
   tempPrefixMin: z.number().int().min(1).max(32),
-  /** 是否允许发信（临时邮箱还受站点 allowTempSend 限制） */
+  /** 是否允许发信（别名邮箱还受站点 allowTempSend 限制） */
   allowSend: z.boolean(),
   /** 是否允许发送附件 */
   allowSendAttachments: z.boolean(),

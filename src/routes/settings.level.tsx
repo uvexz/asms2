@@ -58,7 +58,7 @@ function LevelPage() {
               </div>
             ) : null}
             <KeyValue
-              label="长期邮箱"
+              label="主邮箱"
               value={
                 quota.data
                   ? `${quota.data.mailboxUsed} / ${quota.data.mailboxLimit}`
@@ -66,7 +66,7 @@ function LevelPage() {
               }
             />
             <KeyValue
-              label="临时邮箱（每小时）"
+              label="别名邮箱（每小时）"
               value={
                 quota.data
                   ? `${quota.data.tempUsed} / ${quota.data.tempCreatePerHour}`
@@ -85,7 +85,7 @@ function LevelPage() {
               label="前缀长度"
               value={
                 quota.data
-                  ? `长期至少 ${quota.data.permanentPrefixMin} 位 / 临时至少 ${quota.data.tempPrefixMin} 位（最长 32 位）`
+                  ? `主邮箱至少 ${quota.data.permanentPrefixMin} 位 / 别名邮箱至少 ${quota.data.tempPrefixMin} 位（最长 32 位）`
                   : '—'
               }
             />

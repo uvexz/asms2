@@ -195,7 +195,7 @@ describe('sweep 清理完整性', () => {
     expect(storage.deleted).toEqual([])
   })
 
-  it('停用的临时邮箱到期后同样进入清理，释放地址', async () => {
+  it('停用的别名邮箱到期后同样进入清理，释放地址', async () => {
     await client.execute({
       sql: `INSERT INTO mailbox (id, user_id, domain_id, local_part, address, kind, status, expires_at)
             VALUES ('mb_disabled_temp', ?, ?, 'disabledtemp', 'disabledtemp@t.local', 'temp', 'disabled', ?)`,

@@ -447,7 +447,7 @@ const HELP_TEXT = [
   '/start 查看菜单与绑定状态',
   '/bind &lt;码&gt; 绑定站内账号',
   '/unbind 解除绑定',
-  '/new [前缀] 创建临时邮箱（不填前缀则随机）',
+  '/new [前缀] 创建别名邮箱（不填前缀则随机）',
   '/list 查看我的邮箱与未读',
   '/id 查看当前会话 chat_id',
   '/help 查看本说明',
@@ -458,7 +458,7 @@ const HELP_TEXT = [
 
 const MAIN_KEYBOARD: InlineKeyboard = [
   [
-    { text: '新建临时邮箱', callback_data: 'new:temp' },
+    { text: '新建别名邮箱', callback_data: 'new:temp' },
     { text: '我的邮箱', callback_data: 'l:0' },
   ],
 ]
@@ -489,7 +489,7 @@ async function handleStart(
       '2. 点「生成绑定码」',
       '3. 回来发送 /bind 绑定码',
       '',
-      '绑定后可以在这里收新邮件提醒、创建临时邮箱。',
+      '绑定后可以在这里收新邮件提醒、创建别名邮箱。',
     ].join('\n'),
   )
 }
@@ -578,7 +578,7 @@ async function handleNew(
       runtime,
       chatId,
       [
-        '临时邮箱已创建',
+        '别名邮箱已创建',
         `<code>${escapeHtml(box.address)}</code>`,
         remaining
           ? `${remaining}，期间收到任意邮件即永久保留。`
@@ -633,7 +633,7 @@ function mailboxKeyboard(
         callback_data: `b:${item.id}`,
       },
     ])
-  keyboard.push([{ text: '新建临时邮箱', callback_data: 'new:temp' }])
+  keyboard.push([{ text: '新建别名邮箱', callback_data: 'new:temp' }])
   return keyboard
 }
 
@@ -795,7 +795,7 @@ async function showMailbox(
   ])
   keyboard.push([{ text: '返回邮箱列表', callback_data: 'l:0' }])
   if (box.kind === 'temp') {
-    keyboard.push([{ text: '删除该临时邮箱', callback_data: `rm:${box.id}` }])
+    keyboard.push([{ text: '删除该别名邮箱', callback_data: `rm:${box.id}` }])
   }
 
   await replaceMessage(runtime, chatId, messageId, text, keyboard)
@@ -858,7 +858,7 @@ async function confirmRemove(
       runtime,
       chatId,
       messageId,
-      '只有临时邮箱可以在 Telegram 里删除，长期邮箱请到网页操作。',
+      '只有别名邮箱可以在 Telegram 里删除，主邮箱请到网页操作。',
     )
     return
   }
@@ -890,7 +890,7 @@ async function doRemove(
       runtime,
       chatId,
       messageId,
-      '只有临时邮箱可以在这里删除。',
+      '只有别名邮箱可以在这里删除。',
     )
     return
   }

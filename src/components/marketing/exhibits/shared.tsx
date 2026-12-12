@@ -21,9 +21,9 @@ export function Frame({ children }: { children: ReactNode }) {
 }
 
 export const MAILBOXES = [
-  { prefix: 'k7fq2m9x', kind: '临时', unread: 3, active: true },
-  { prefix: 'hello', kind: '长期', unread: 1, active: false },
-  { prefix: 'studio', kind: '长期', unread: 0, active: false },
+  { prefix: 'k7fq2m9x', kind: '别名', unread: 3, active: true },
+  { prefix: 'hello', kind: '主', unread: 1, active: false },
+  { prefix: 'studio', kind: '主', unread: 0, active: false },
 ]
 
 export const FOLDERS = [

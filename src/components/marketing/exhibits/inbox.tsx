@@ -88,7 +88,7 @@ export function InboxExhibit() {
           </div>
 
           <p className="mt-auto border-t border-separator-border px-3 py-2.5 font-mono text-caption-2-regular text-text-tertiary">
-            长期 2 / 5 · 临时 3
+            主 2 / 5 · 别名 3
           </p>
         </aside>
 

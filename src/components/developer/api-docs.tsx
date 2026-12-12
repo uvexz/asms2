@@ -248,7 +248,7 @@ Authorization: Bearer $ASMS_API_KEY`}
   }'`}
             />
             <p className="text-caption-1-regular text-text-tertiary">
-              临时邮箱默认不能发信。每日发件配额按站点时区零点重置,超额返回
+              别名邮箱默认不能发信。每日发件配额按站点时区零点重置,超额返回
               429。
             </p>
           </EndpointCard>
@@ -279,11 +279,11 @@ Authorization: Bearer $ASMS_API_KEY`}
           <EndpointCard
             method="POST"
             path="/api/v1/aliases"
-            summary="addy.io 兼容,创建临时别名"
+            summary="addy.io 兼容,创建别名邮箱"
           >
             <p className="text-caption-1-regular text-text-secondary">
               Bitwarden 的 Addy.io
-              集成会调用这个接口。它等价于用随机前缀创建一个临时邮箱, 返回值按
+              集成会调用这个接口。它等价于用随机前缀创建一个别名邮箱, 返回值按
               addy.io 格式放在 data.email。详见上方 Bitwarden 配置。
             </p>
             <FieldTable
@@ -292,7 +292,7 @@ Authorization: Bearer $ASMS_API_KEY`}
                   name: 'domain',
                   type: 'string',
                   description:
-                    '可选。必须开启临时邮箱创建;缺省时使用站点默认临时域',
+                    '可选。必须开启别名邮箱创建;缺省时使用站点默认别名域',
                 },
                 {
                   name: 'description',

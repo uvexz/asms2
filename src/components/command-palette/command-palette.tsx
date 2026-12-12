@@ -156,7 +156,7 @@ export function CommandPalette() {
     result.push({
       id: 'create-mailbox',
       label: '新建邮箱',
-      hint: '长期或临时地址',
+      hint: '主邮箱或别名邮箱',
       group: '动作',
       icon: RiAddLine,
       keywords: 'create mailbox alias 别名',
@@ -243,7 +243,7 @@ export function CommandPalette() {
       result.push({
         id: `mailbox-${item.id}`,
         label: item.address,
-        hint: item.kind === 'temp' ? '临时邮箱' : '长期邮箱',
+        hint: item.kind === 'temp' ? '别名邮箱' : '主邮箱',
         group: '邮箱',
         icon: RiMailLine,
         keywords: `mailbox ${item.address}`,

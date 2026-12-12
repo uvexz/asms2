@@ -127,7 +127,7 @@ export const ERROR_ROWS: {
   {
     code: 'not_found',
     status: '404',
-    description: '邮箱或邮件不存在,临时邮箱已失效',
+    description: '邮箱或邮件不存在,别名邮箱已失效',
   },
   {
     code: 'address_taken',
@@ -137,13 +137,13 @@ export const ERROR_ROWS: {
   {
     code: 'mailbox_limit_reached',
     status: '409',
-    description: '长期邮箱达到账号上限',
+    description: '主邮箱达到账号上限',
   },
   { code: 'quota_exceeded', status: '429', description: '当日发件额度已用完' },
   {
     code: 'rate_limited',
     status: '429',
-    description: '请求或临时邮箱创建过于频繁',
+    description: '请求或别名邮箱创建过于频繁',
   },
   { code: 'provider_error', status: '502', description: '发信服务商调用失败' },
   {

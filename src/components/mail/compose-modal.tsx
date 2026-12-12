@@ -435,7 +435,7 @@ export function ComposeModal({
               <p className="rounded-lg bg-background-tertiary-default p-3 text-caption-1-regular text-text-secondary">
                 {allowTempSend
                   ? '暂无可用于发信的邮箱，请先在侧边栏创建一个邮箱。'
-                  : '当前仅支持使用长期邮箱发信，请先创建一个长期邮箱。'}
+                  : '当前仅支持使用主邮箱发信，请先创建一个主邮箱。'}
               </p>
             ) : null}
 

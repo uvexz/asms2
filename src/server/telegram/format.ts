@@ -6,8 +6,8 @@ import { escapeHtml } from '#/server/mail/content'
  */
 
 export const KIND_LABEL: Record<'permanent' | 'temp', string> = {
-  permanent: '长期邮箱',
-  temp: '临时邮箱',
+  permanent: '主邮箱',
+  temp: '别名邮箱',
 }
 
 export function truncateText(value: string, limit: number): string {
@@ -160,7 +160,7 @@ export interface MailboxSummary {
 
 export function renderMailboxList(items: MailboxSummary[]): string {
   if (items.length === 0) {
-    return '<b>我的邮箱</b>\n还没有邮箱，发送 /new 创建一个临时邮箱。'
+    return '<b>我的邮箱</b>\n还没有邮箱，发送 /new 创建一个别名邮箱。'
   }
 
   const lines = [`<b>我的邮箱</b>（${items.length} 个）`]

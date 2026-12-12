@@ -92,7 +92,7 @@ export async function getSendUsage(
   }
 }
 
-/** 精确统计用户当前未删除的长期邮箱数，不受侧栏列表分页上限影响 */
+/** 精确统计用户当前未删除的主邮箱数，不受侧栏列表分页上限影响 */
 export async function getPermanentMailboxCount(
   userId: string,
 ): Promise<number> {

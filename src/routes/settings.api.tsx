@@ -36,7 +36,7 @@ function ApiPage() {
         <h2 className="text-title-2-medium text-text-primary">API 访问</h2>
         <p className="mt-1 text-body-regular text-text-secondary">
           管理 API Key、查看接口文档,并在 Bitwarden 中使用 addy.io
-          兼容接口创建临时邮箱
+          兼容接口创建别名邮箱
         </p>
       </div>
 

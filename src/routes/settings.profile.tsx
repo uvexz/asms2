@@ -185,7 +185,7 @@ function TelegramSection() {
   return (
     <PageSection
       title="Telegram 通知"
-      description="绑定后新邮件与验证码将在 Telegram 私聊中实时提醒，也可直接在对话里创建临时邮箱和查看来信内容"
+      description="绑定后新邮件与验证码将在 Telegram 私聊中实时提醒，也可直接在对话里创建别名邮箱和查看来信内容"
       actions={
         <Button
           size="small"
@@ -318,8 +318,8 @@ function TelegramSection() {
                       className="w-36"
                     >
                       <SelectItem id="all">全部邮件</SelectItem>
-                      <SelectItem id="temp">仅临时邮箱</SelectItem>
-                      <SelectItem id="permanent">仅长期邮箱</SelectItem>
+                      <SelectItem id="temp">仅别名邮箱</SelectItem>
+                      <SelectItem id="permanent">仅主邮箱</SelectItem>
                     </Select>
                     <Switch
                       size="sm"

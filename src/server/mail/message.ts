@@ -51,7 +51,7 @@ export interface MessageListItem {
  * 邮箱软删后其邮件立即从列表/详情/操作中隐藏，保留期后再由 sweep 硬删。
  *
  * 与 listMailboxes / listMessages / getMessage 共用 mailbox.ts 的
- * `visibleMailboxFilter()`：未保留且已过期的临时邮箱，它的邮件同样不能被标记已读、
+ * `visibleMailboxFilter()`：未保留且已过期的别名邮箱，它的邮件同样不能被标记已读、
  * 移动文件夹或在会话里读到。这里包成 exists 子查询，给没有 join mailbox 的写操作用。
  */
 function visibleMailboxCondition() {
@@ -85,7 +85,7 @@ export async function listMessages(
   const isUnreadView = filters.folder === 'unread'
   const conditions = [
     eq(message.userId, userId),
-    // 与侧栏的 isVisible 对齐：未保留且已过期的临时邮箱不再出现在列表里，
+    // 与侧栏的 isVisible 对齐：未保留且已过期的别名邮箱不再出现在列表里，
     // 否则会出现「点开一封来自侧栏不存在邮箱的邮件」
     visibleMailboxFilter(),
   ]

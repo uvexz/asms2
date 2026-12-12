@@ -499,7 +499,7 @@ async function dispatchSendMail(
     throw new AppError('forbidden', '当前等级不允许发信', 403)
   }
   if (box.kind === 'temp' && !settings.allowTempSend) {
-    throw new AppError('forbidden', '临时邮箱不支持发信', 403)
+    throw new AppError('forbidden', '别名邮箱不支持发信', 403)
   }
 
   const to = parseAddressList(input.to)

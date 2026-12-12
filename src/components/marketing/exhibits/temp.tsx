@@ -39,7 +39,7 @@ export function TempExhibit({ ttlLabel }: { ttlLabel: string }) {
           <div
             className="mt-3 h-1 w-full overflow-hidden rounded-full bg-background-tertiary-default"
             role="img"
-            aria-label={`临时地址剩余时间：${ttlLabel}中的 47 分钟`}
+            aria-label={`别名地址剩余时间：${ttlLabel}中的 47 分钟`}
           >
             <div className="h-full w-[78%] rounded-full bg-accent-500" />
           </div>

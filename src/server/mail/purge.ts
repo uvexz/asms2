@@ -70,7 +70,7 @@ export async function deleteInChunks(params: {
  * 清理这批邮件在对象存储里的附件。
  *
  * 必须在删 `attachment` 行之前调用：`storage_key` 只存在行上，行没了就再也找不到
- * 该删哪个对象，附件二进制会永久滞留在 bucket 里（用户删邮件 / 清回收站 / 临时邮箱
+ * 该删哪个对象，附件二进制会永久滞留在 bucket 里（用户删邮件 / 清回收站 / 别名邮箱
  * 到期都不会回收）。
  *
  * 口径：best-effort。删除失败只记日志，不阻塞邮件行的清理 —— 对象存储配置坏了

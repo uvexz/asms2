@@ -114,7 +114,7 @@ export async function sweep(): Promise<SweepStats> {
     .where(
       and(
         eq(mailbox.kind, 'temp'),
-        // 停用的临时邮箱同样要过期：否则 address 永远占着唯一索引，
+        // 停用的别名邮箱同样要过期：否则 address 永远占着唯一索引，
         // 用户自己删不掉（getMailboxOrThrow 对 disabled 返回 403），只能等管理员手动删。
         or(eq(mailbox.status, 'active'), eq(mailbox.status, 'disabled')),
         lt(mailbox.expiresAt, new Date()),
@@ -123,7 +123,7 @@ export async function sweep(): Promise<SweepStats> {
 
   const graceCutoff = new Date(now - settings.tempGraceMinutes * 60 * 1000)
 
-  // grace 结束后清空临时邮箱的邮件，但保留邮箱墓碑用于冷却期判断。
+  // grace 结束后清空别名邮箱的邮件，但保留邮箱墓碑用于冷却期判断。
   // 每批最多处理 100 个邮箱，避免单次事务过大。
   const staleTemp = await db
     .select({ id: mailbox.id })

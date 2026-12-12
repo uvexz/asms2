@@ -6,9 +6,9 @@ asms2 是**邮件应用层**，不是邮件传输代理（MTA）。这句话决�
 
 - **发件**交给域名绑定的那家服务商，`from` 必须是它已经验证过的域名。支持 Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop，也可以接自建的 Resend 协议网关。
 - **收件**靠对方代收：域名 MX 指过去，服务商收到后发 Webhook，我们再去拉正文。有的服务商事件里直接带正文，有的只给 ID，得回查一次。
-- 因此**没有 SMTP / IMAP / POP3**，也**没法在投递阶段退信**。地址不存在或临时邮箱已过期，只能写 `unrouted_message` 或者丢弃，对外仍然返回 200。
+- 因此**没有 SMTP / IMAP / POP3**，也**没法在投递阶段退信**。地址不存在或别名邮箱已过期，只能写 `unrouted_message` 或者丢弃，对外仍然返回 200。
 
-这条边界带出来几个绕不过去的产品行为：临时邮箱过期就不复活、收不下的信需要墓碑表、投递状态只能等 Webhook 回写。
+这条边界带出来几个绕不过去的产品行为：别名邮箱过期就不复活、收不下的信需要墓碑表、投递状态只能等 Webhook 回写。
 
 ### 1.1 非目标
 
@@ -126,7 +126,7 @@ erDiagram
     text id PK
     text address UK
     text kind "permanent|temp"
-    int expires_at "临时邮箱考察期"
+    int expires_at "别名邮箱考察期"
     int retained_at "已永久保留"
   }
   message {
@@ -186,7 +186,7 @@ erDiagram
 
 | 表             | 关键字段                                                                                                                                                | 说明                                                           |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `mailbox`      | id, userId, domainId, localPart, address(UK), kind, status, expiresAt, **retainedAt**, lastReceivedAt, deletedAt                                        | 临时邮箱考察期结束前收件 → `retainedAt` 有值、`expiresAt=NULL` |
+| `mailbox`      | id, userId, domainId, localPart, address(UK), kind, status, expiresAt, **retainedAt**, lastReceivedAt, deletedAt                                        | 别名邮箱考察期结束前收件 → `retainedAt` 有值、`expiresAt=NULL` |
 | `message`      | id, userId(冗余), mailboxId, direction, folder, providerMessageId, from/to/cc, subject, snippet, status, isRead, isStarred, attachmentCount, receivedAt | 列表只查此表，不拖正文                                         |
 | `message_body` | messageId(PK/FK), htmlRaw, htmlSanitized, textBody, headersJson                                                                                         | 1:1，净化结果入库                                              |
 | `attachment`   | id, messageId, providerAttachmentId, filename, contentType, size                                                                                        | 只存元数据，内容按需向服务商取                                 |
@@ -242,20 +242,20 @@ erDiagram
 
 ### 4.2 权限矩阵
 
-| 资源 / 动作                        | 访客 | 用户                 | 管理员                     |
-| ---------------------------------- | ---- | -------------------- | -------------------------- |
-| 站点公开信息                       | 读   | 读                   | 读写                       |
-| 域名 / 服务商 / Webhook / 登录方式 | —    | —                    | 读写                       |
-| 创建长期邮箱                       | —    | 受等级配额           | 受配额                     |
-| 创建临时邮箱                       | —    | 不限量，受频率限制   | 同用户                     |
-| 删除/停用自己的邮箱                | —    | ✅                   | ✅                         |
-| 查看邮件                           | —    | 仅自己               | 元数据全站；正文默认不可见 |
-| 发件                               | —    | 仅长期邮箱，受日限额 | 同用户（不代发）           |
-| 升级码兑换                         | —    | ✅（只升不降）       | 同用户                     |
-| 等级 / 升级码管理                  | —    | —                    | 读写                       |
-| API Key                            | —    | 自己签发/吊销        | 同用户                     |
-| 用户管理（封禁/配额/等级）         | —    | —                    | ✅                         |
-| 审计日志                           | —    | 仅自己的关键操作     | 全站                       |
+| 资源 / 动作                        | 访客 | 用户               | 管理员                     |
+| ---------------------------------- | ---- | ------------------ | -------------------------- |
+| 站点公开信息                       | 读   | 读                 | 读写                       |
+| 域名 / 服务商 / Webhook / 登录方式 | —    | —                  | 读写                       |
+| 创建主邮箱                         | —    | 受等级配额         | 受配额                     |
+| 创建别名邮箱                       | —    | 不限量，受频率限制 | 同用户                     |
+| 删除/停用自己的邮箱                | —    | ✅                 | ✅                         |
+| 查看邮件                           | —    | 仅自己             | 元数据全站；正文默认不可见 |
+| 发件                               | —    | 仅主邮箱，受日限额 | 同用户（不代发）           |
+| 升级码兑换                         | —    | ✅（只升不降）     | 同用户                     |
+| 等级 / 升级码管理                  | —    | —                  | 读写                       |
+| API Key                            | —    | 自己签发/吊销      | 同用户                     |
+| 用户管理（封禁/配额/等级）         | —    | —                  | ✅                         |
+| 审计日志                           | —    | 仅自己的关键操作   | 全站                       |
 
 ### 4.3 三道闸
 
@@ -285,16 +285,16 @@ erDiagram
 入库细节：
 
 1. 取 `to[]` 归一化，按 `address` 查 `mailbox`（唯一索引）。
-2. 命中且有效 → 继续；临时邮箱 `expiresAt` 已过 → 写 `unrouted_message(expired)`；未命中 → `unknown`。
+2. 命中且有效 → 继续；别名邮箱 `expiresAt` 已过 → 写 `unrouted_message(expired)`；未命中 → `unknown`。
 3. 调服务商的 `getInbound()` 拉正文，超时 15s；AhaSend 的 `message.routing` 已在事件里带正文，跳过这一步。失败抛 5xx 让服务商重试。
 4. `sanitize-html` 白名单净化，生成 snippet 与纯文本。
-5. `db.batch` 写 `message` + `message_body` + `attachment` + 更新 `mailbox`（临时邮箱同时置 `retainedAt`、清空 `expiresAt`）+ 收件计数。
+5. `db.batch` 写 `message` + `message_body` + `attachment` + 更新 `mailbox`（别名邮箱同时置 `retainedAt`、清空 `expiresAt`）+ 收件计数。
 6. 唯一键冲突视为重复投递，返回 200。
 
 ### 5.2 发件
 
 ```
-鉴权 → 校验邮箱归属/长期/域名已验证且允许发信
+鉴权 → 校验邮箱归属/主邮箱/域名已验证且允许发信
   → 预留配额（原子 UPSERT）
   → 选服务商（域名绑定）
   → adapter.send（idempotencyKey = send/{mailboxId}/{uuid}）
@@ -303,10 +303,10 @@ erDiagram
 ```
 
 - 附件：base64 传给服务商，单封 ≤10MB、≤3 个。
-- 临时邮箱默认不可发信（`allow_temp_send`）。
+- 别名邮箱默认不可发信（`allow_temp_send`）。
 - 失败可重试（5xx/429）时保留配额，由用户重试；4xx 明确失败则回滚。
 
-### 5.3 临时邮箱生命周期
+### 5.3 别名邮箱生命周期
 
 只有一条规则：**创建后 1 小时是考察期，期内收到任意一封邮件就永久保留**——`retainedAt` 落时间、`expiresAt` 置空。一封都没等到，到期就失效，而且不会复活。
 
@@ -320,14 +320,14 @@ erDiagram
 
 - 读取时惰性判定 + 每分钟 cron 落库，双保险；已保留的 `expiresAt` 为 NULL，不会被清理。
 - 到期后不复活，迟到邮件进墓碑。
-- 创建限流：每小时上限取等级 `temp_create_per_hour`（无等级时默认 20）；按小时桶原子预占，删除临时邮箱不归还。随机前缀的最短长度取该等级的 `temp_prefix_min`。
+- 创建限流：每小时上限取等级 `temp_create_per_hour`（无等级时默认 20）；按小时桶原子预占，删除别名邮箱不归还。随机前缀的最短长度取该等级的 `temp_prefix_min`。
 
 ### 5.4 配额
 
 - 额度一律走等级解析（个人覆盖 > 等级 > 代码内默认值），执行侧用 `resolveUserCapabilitiesById(userId)` 按 id 读库，不信任调用方传的会话字段。
-- 长期邮箱：`user.mailbox_limit` → `level.permanent_mailbox_limit` → 默认 5。停用的邮箱仍占额度。
+- 主邮箱：`user.mailbox_limit` → `level.permanent_mailbox_limit` → 默认 5。停用的邮箱仍占额度。
 - 日发件：`user.send_limit` → `level.daily_send_limit` → 默认 5，按站点时区切日。
-- 临时邮箱每小时：`level.temp_create_per_hour` → 默认 20。
+- 别名邮箱每小时：`level.temp_create_per_hour` → 默认 20。
 - 前缀长度：最长固定 32 位（`PREFIX_MAX_LENGTH`）；最短 `level.permanent_prefix_min` / `temp_prefix_min` 由管理员自由设置（默认 3 / 8），不再写死。
 - 发件权限：`level.allow_send`（默认允许）；为 false 时 `sendMail` 直接 403。
 - 附件权限：`allow_attachments` 控制接收，`allow_send_attachments` 控制发送，均只看等级。
@@ -390,7 +390,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - 匹配为精确域名：`example.com` 不放行 `mail.example.com`。归一（小写、去 `@` 前缀、去首尾点）在读写两侧都做，`src/lib/email-domain.ts` 是唯一口径。
 - 开启但列表为空 = 拒绝所有注册（fail closed）；面板保存时直接拒绝这种组合，让「开启」只可能带有可用域名。
 
-邮箱别名去重（`src/lib/email-identity.ts` / `src/server/auth/email-identity.ts`）：
+别名地址去重（`src/lib/email-identity.ts` / `src/server/auth/email-identity.ts`）：
 
 - 地址里的 `.` 与 `+` 后缀不参与账号区分：`username@`、`user.name@`、`user.name+tag@`、`username+tag@` 视为同一个邮箱，第二个注册会被拒（422，文案点明规则）。
 - 判定点在 `databaseHooks.user.create.before`，因此邮箱密码注册与第三方登录首次建号走同一口径；`hooks.before` 只命中 `/sign-up/email`，覆盖不到 OAuth 建号。
@@ -465,7 +465,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - **密钥**：AES-256-GCM，IV 和 tag 跟密文一起存。`SECRET_ENCRYPTION_KEY` 丢了，库里所有服务商 Key、OAuth Secret 都得重录，没有后门。
 - **CSRF**：Better Auth 自带；自己写的写接口要额外校验来源。
 - **枚举**：建邮箱必须登录，也不对外提供"这个地址存不存在"的查询。
-- **滥用**：日发件限额、临时邮箱创建限流、可全站停发，投诉率超阈值就停用域名。Webhook 入口在验签前就要读 body，因此先按 IP 限流（进程内固定窗口，默认 600/分钟，`WEBHOOK_RATE_LIMIT` 可调）再读流。
+- **滥用**：日发件限额、别名邮箱创建限流、可全站停发，投诉率超阈值就停用域名。Webhook 入口在验签前就要读 body，因此先按 IP 限流（进程内固定窗口，默认 600/分钟，`WEBHOOK_RATE_LIMIT` 可调）再读流。
 - **SSRF**：净化阶段不抓任何远程资源；邮件里的图片是浏览器直连，服务端不代取。管理员可填且会被服务端请求的地址（服务商 `apiBaseUrl`、OIDC `issuer`、对象存储 `endpoint`）统一走 `normalizeApiBaseUrl`：强制 https、拒绝本机与内网。
 - **审计**：管理写操作、密钥变更全部落 `audit_log`；管理员不能读邮件正文。
 
@@ -487,8 +487,8 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 | -------------------------- | -------------------------------------- | -------------------------------------------------- |
 | 不自建 MTA，收信交给服务商 | 省掉 SMTP 服务、队列、反垃圾这一整套   | 退不了信；正文常常要二次拉取                       |
 | 地址作为唯一路由键         | 收件 O(1) 定位；地址全局唯一，好审计   | 一封多收件人只投第一个                             |
-| 临时邮箱「首封即永久」     | 临时试用，有用就留下，比按天续命简单   | 需要 `retainedAt` 区分状态                         |
-| 域名级新建开关而非全局     | 可把长期域与临时域隔离，降低信誉风险   | 管理面板多两个开关                                 |
+| 别名邮箱「首封即永久」     | 先试用，有用就留下，比按天续命简单     | 需要 `retainedAt` 区分状态                         |
+| 域名级新建开关而非全局     | 可把主域与别名域隔离，降低信誉风险     | 管理面板多两个开关                                 |
 | 配额原子 UPSERT            | 并发下不超发                           | 失败回滚依赖错误分类                               |
 | 配额与能力挂在等级上       | 改额度只改一处；域名与附件也能按人群分 | 存量用户统一挂默认等级，站点自定义配额不再对其生效 |
 | 升级码只升不降             | 兑换不该成为降级通道                   | 需要「强制指定等级」的场景要另做                   |

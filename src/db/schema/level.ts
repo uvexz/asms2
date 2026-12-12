@@ -23,17 +23,17 @@ export const userLevel = sqliteTable(
     name: text('name').notNull(),
     description: text('description'),
 
-    /** 长期邮箱数量上限 */
+    /** 主邮箱数量上限 */
     permanentMailboxLimit: integer('permanent_mailbox_limit')
       .notNull()
       .default(5),
-    /** 临时邮箱每小时创建数上限（沿用原有小时桶限流语义） */
+    /** 别名邮箱每小时创建数上限（沿用原有小时桶限流语义） */
     tempCreatePerHour: integer('temp_create_per_hour').notNull().default(20),
     /** 每日发件上限 */
     dailySendLimit: integer('daily_send_limit').notNull().default(5),
-    /** 长期邮箱前缀最短长度 */
+    /** 主邮箱前缀最短长度 */
     permanentPrefixMin: integer('permanent_prefix_min').notNull().default(3),
-    /** 临时邮箱前缀最短长度 */
+    /** 别名邮箱前缀最短长度 */
     tempPrefixMin: integer('temp_prefix_min').notNull().default(8),
     /**
      * @deprecated 前缀最长长度固定为 32（PREFIX_MAX_LENGTH），不再按等级配置。
@@ -47,7 +47,7 @@ export const userLevel = sqliteTable(
     newAccountSendCooldownHours: integer('new_account_send_cooldown_hours')
       .notNull()
       .default(24),
-    /** 是否允许该等级发信；临时邮箱仍受站点 allowTempSend 限制 */
+    /** 是否允许该等级发信；别名邮箱仍受站点 allowTempSend 限制 */
     allowSend: integer('allow_send', { mode: 'boolean' })
       .notNull()
       .default(true),
@@ -55,9 +55,9 @@ export const userLevel = sqliteTable(
     allowSendAttachments: integer('allow_send_attachments', { mode: 'boolean' })
       .notNull()
       .default(true),
-    /** 允许创建长期邮箱的域名 id 列表；null / 空 = 不限制 */
+    /** 允许创建主邮箱的域名 id 列表；null / 空 = 不限制 */
     permanentDomainIdsJson: text('permanent_domain_ids_json'),
-    /** 允许创建临时邮箱的域名 id 列表；null / 空 = 不限制 */
+    /** 允许创建别名邮箱的域名 id 列表；null / 空 = 不限制 */
     tempDomainIdsJson: text('temp_domain_ids_json'),
     /** 是否支持接收附件（收件时附件元数据是否落库） */
     allowAttachments: integer('allow_attachments', { mode: 'boolean' })

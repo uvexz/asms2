@@ -35,7 +35,7 @@ bun run db:migrate
 
 ### 2.2 数据回填
 
-结构变更需要修数据时，直接追加到生成的迁移文件里（迁移是纯 SQL，按顺序执行）。例：`drizzle/0002_wise_ser_duncan.sql` 在加列后回填历史临时邮箱：
+结构变更需要修数据时，直接追加到生成的迁移文件里（迁移是纯 SQL，按顺序执行）。例：`drizzle/0002_wise_ser_duncan.sql` 在加列后回填历史别名邮箱：
 
 ```sql
 UPDATE mailbox
@@ -76,7 +76,7 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
 
 - `mailbox(address)`、`(domain_id, local_part)`：地址唯一与反查。
 - `mailbox(kind, status, expires_at)`：清理任务扫描。
-- `mailbox(user_id, kind, created_at)`：临时邮箱创建限流。
+- `mailbox(user_id, kind, created_at)`：别名邮箱创建限流。
 - `message(mailbox_id, folder, received_at, id)`、`(user_id, folder, received_at, id)`：列表分页与游标排序。
 - `message(folder, received_at)`：回收站等按文件夹清理。
 - `message(provider_config_id, provider_message_id)` UNIQUE：收发幂等。

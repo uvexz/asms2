@@ -96,7 +96,7 @@ function toView(row: {
 }
 
 /**
- * 邮箱可见性：未软删，且不是「未保留且已过期的临时邮箱」。
+ * 邮箱可见性：未软删，且不是「未保留且已过期的别名邮箱」。
  *
  * 侧栏列表、邮件列表、邮件详情、写操作（已读 / 星标 / 移动 / 会话）必须共用这一条，
  * 否则会出现「列表里看不到的邮箱，它的邮件却还能被标记已读、在会话里读到」。
@@ -118,7 +118,7 @@ export function visibleMailboxFilter() {
 /**
  * 侧栏邮箱列表：上限见 MAILBOX_LIST_LIMIT，未读数用一条 GROUP BY 聚合。
  *
- * 「未保留且已过期的临时邮箱不显示」必须下推到 SQL：过滤若发生在 LIMIT 之后，
+ * 「未保留且已过期的别名邮箱不显示」必须下推到 SQL：过滤若发生在 LIMIT 之后，
  * 一页里只要有 1 行被剔除，返回长度就小于 MAILBOX_LIST_LIMIT，客户端的
  * `getNextPageParam` 会判定没有下一页，侧栏后面的邮箱永远不显示（审计 H3）。
  */
@@ -203,7 +203,7 @@ export async function getMailboxOrThrow(
     row.expiresAt !== null &&
     row.expiresAt.getTime() <= Date.now()
   ) {
-    throw new AppError('not_found', '临时邮箱已失效', 410)
+    throw new AppError('not_found', '别名邮箱已失效', 410)
   }
 
   return row
@@ -241,8 +241,8 @@ async function resolveDomain(
     throw new AppError(
       'validation_failed',
       kind === 'temp'
-        ? '没有可用于新建临时邮箱的域名，请联系管理员开启'
-        : '没有可用于新建长期邮箱的域名，请联系管理员开启',
+        ? '没有可用于新建别名邮箱的域名，请联系管理员开启'
+        : '没有可用于新建主邮箱的域名，请联系管理员开启',
       400,
     )
   }
@@ -292,7 +292,7 @@ export async function createMailbox(
 
   const now = Date.now()
   const mailboxId = idPart()
-  // 长期邮箱数取等级解析后的上限；临时邮箱取等级每小时创建数
+  // 主邮箱数取等级解析后的上限；别名邮箱取等级每小时创建数
   const limit =
     input.kind === 'permanent'
       ? caps.permanentMailboxLimit
@@ -400,7 +400,7 @@ function normalizeHostname(input: string): string {
   return input.trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '')
 }
 
-/** 按主机名找「可用于创建临时邮箱」的域名,与 resolveDomain 的准入条件一致。 */
+/** 按主机名找「可用于创建别名邮箱」的域名,与 resolveDomain 的准入条件一致。 */
 async function resolveTempDomainByHostname(
   hostname: string,
   allowedDomainIds: string[] | null,
@@ -422,14 +422,14 @@ async function resolveTempDomainByHostname(
 }
 
 export interface CreateTempAliasInput {
-  /** 调用方要求的域名(addy.io 的 domain 字段);缺省时使用站点默认临时域。 */
+  /** 调用方要求的域名(addy.io 的 domain 字段);缺省时使用站点默认别名域。 */
   domain?: string
   /** 仅作备注,写入 displayName,截断到列上限。 */
   description?: string
 }
 
 /**
- * 供 addy.io 兼容接口使用:随机前缀创建临时邮箱。
+ * 供 addy.io 兼容接口使用:随机前缀创建别名邮箱。
  *
  * 随机地址撞上冷却墓碑/并发占用时重试几次;其余错误(额度、域名不可用、
  * 站点关闭选择等)原样抛给调用方,避免把配额错误伪装成地址冲突。
@@ -454,12 +454,12 @@ export async function createTempAlias(
     if (!found) {
       throw new AppError(
         'validation_failed',
-        `域名 ${requested} 当前不可用于创建临时邮箱`,
+        `域名 ${requested} 当前不可用于创建别名邮箱`,
         400,
       )
     }
     if (!settings.allowUserDomainChoice) {
-      // 站点关闭域名选择时只接受默认临时域,和面板/Telegram 的规则保持一致。
+      // 站点关闭域名选择时只接受默认别名域,和面板/Telegram 的规则保持一致。
       const fallback = await resolveDomain('temp', undefined, tempDomainIds)
       if (fallback.hostname !== found.hostname) {
         throw new AppError(

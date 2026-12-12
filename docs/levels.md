@@ -6,18 +6,18 @@
 
 所有配额、附件权限、可用域名都从 `resolveUserCapabilities*()` 出，别在业务层自己拼。
 
-| 能力           | 优先级                                                                  | 个人覆盖 |
-| -------------- | ----------------------------------------------------------------------- | -------- |
-| 长期邮箱数     | `user.mailbox_limit` > `level.permanent_mailbox_limit` > 代码内默认值 5 | ✅       |
-| 每日发件       | `user.send_limit` > `level.daily_send_limit` > 代码内默认值 5           | ✅       |
-| 临时邮箱每小时 | `level.temp_create_per_hour` > 代码内默认值 20                          | ❌       |
-| 长期前缀最短   | `level.permanent_prefix_min`（管理员自由设置，默认 3）                  | ❌       |
-| 临时前缀最短   | `level.temp_prefix_min`（管理员自由设置，默认 8）                       | ❌       |
-| 前缀最长       | 全站固定 32 位（`PREFIX_MAX_LENGTH`），不提供配置入口                   | ❌       |
-| 发件权限       | `level.allow_send`（默认允许）                                          | ❌       |
-| 发送附件       | `level.allow_send_attachments`（默认允许）                              | ❌       |
-| 接收附件       | `level.allow_attachments`（默认允许）                                   | ❌       |
-| 可用域名       | `level.permanent_domain_ids_json` / `temp_domain_ids_json`              | ❌       |
+| 能力             | 优先级                                                                  | 个人覆盖 |
+| ---------------- | ----------------------------------------------------------------------- | -------- |
+| 主邮箱数         | `user.mailbox_limit` > `level.permanent_mailbox_limit` > 代码内默认值 5 | ✅       |
+| 每日发件         | `user.send_limit` > `level.daily_send_limit` > 代码内默认值 5           | ✅       |
+| 别名邮箱每小时   | `level.temp_create_per_hour` > 代码内默认值 20                          | ❌       |
+| 主邮箱前缀最短   | `level.permanent_prefix_min`（管理员自由设置，默认 3）                  | ❌       |
+| 别名邮箱前缀最短 | `level.temp_prefix_min`（管理员自由设置，默认 8）                       | ❌       |
+| 前缀最长         | 全站固定 32 位（`PREFIX_MAX_LENGTH`），不提供配置入口                   | ❌       |
+| 发件权限         | `level.allow_send`（默认允许）                                          | ❌       |
+| 发送附件         | `level.allow_send_attachments`（默认允许）                              | ❌       |
+| 接收附件         | `level.allow_attachments`（默认允许）                                   | ❌       |
+| 可用域名         | `level.permanent_domain_ids_json` / `temp_domain_ids_json`              | ❌       |
 
 两个入口，语义不同，别混用：
 
@@ -52,15 +52,15 @@
 | --------------------------- | -------------------------------------------------------------------- |
 | `name`                      | 唯一，≤40 字                                                         |
 | `description`               | 展示文案，≤200 字                                                    |
-| `permanent_mailbox_limit`   | 长期邮箱数上限，0–100                                                |
-| `temp_create_per_hour`      | 临时邮箱每小时创建数，0–1000                                         |
+| `permanent_mailbox_limit`   | 主邮箱数上限，0–100                                                  |
+| `temp_create_per_hour`      | 别名邮箱每小时创建数，0–1000                                         |
 | `daily_send_limit`          | 每日发件上限，0–10000                                                |
-| `permanent_prefix_min`      | 长期邮箱前缀最短长度，1–32，管理员自由设置                           |
-| `temp_prefix_min`           | 临时邮箱前缀最短长度，1–32，管理员自由设置                           |
+| `permanent_prefix_min`      | 主邮箱前缀最短长度，1–32，管理员自由设置                             |
+| `temp_prefix_min`           | 别名邮箱前缀最短长度，1–32，管理员自由设置                           |
 | `allow_send`                | 是否允许该等级发信；关闭后 `sendMail` 一律 403                       |
 | `allow_send_attachments`    | 是否允许发送附件；关闭后带附件的发信一律 403                         |
-| `permanent_domain_ids_json` | 长期邮箱可用域名 id；`null` / `[]` = 不限，最多 200 项               |
-| `temp_domain_ids_json`      | 临时邮箱可用域名 id；同上                                            |
+| `permanent_domain_ids_json` | 主邮箱可用域名 id；`null` / `[]` = 不限，最多 200 项                 |
+| `temp_domain_ids_json`      | 别名邮箱可用域名 id；同上                                            |
 | `allow_attachments`         | 关闭后收件正文照常入库，附件元数据不落库、不转存                     |
 | `is_default`                | 注册默认等级；服务端保证全表唯一                                     |
 | `sort_order`                | 数值越大等级越高，-1000–1000；升级路径、自动升级、升级码都靠它判高低 |

@@ -59,7 +59,7 @@ export const loginConfigQuery = queryOptions({
   staleTime: 60_000,
 })
 
-/** 侧栏邮箱列表（无限分页）：临时邮箱不设总量上限,不能只显示前 200 个。 */
+/** 侧栏邮箱列表（无限分页）：别名邮箱不设总量上限,不能只显示前 200 个。 */
 export function mailboxesInfiniteQuery() {
   return infiniteQueryOptions({
     queryKey: [...queryKeys.mailboxes, 'pages'] as const,

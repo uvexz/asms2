@@ -52,7 +52,7 @@ export const siteSettings = sqliteTable('site_settings', {
   defaultDailySendLimit: integer('default_daily_send_limit')
     .notNull()
     .default(5),
-  /** @deprecated 见 defaultMailboxLimit：临时邮箱每小时创建数以等级为准 */
+  /** @deprecated 见 defaultMailboxLimit：别名邮箱每小时创建数以等级为准 */
   defaultTempCreatePerHour: integer('default_temp_create_per_hour')
     .notNull()
     .default(20),
@@ -61,9 +61,9 @@ export const siteSettings = sqliteTable('site_settings', {
     .notNull()
     .default(24),
 
-  /** @deprecated 长期邮箱前缀最短长度已迁到 user_level（等级为准） */
+  /** @deprecated 主邮箱前缀最短长度已迁到 user_level（等级为准） */
   permanentPrefixMin: integer('permanent_prefix_min').notNull().default(3),
-  /** @deprecated 临时邮箱前缀最短长度已迁到 user_level（等级为准） */
+  /** @deprecated 别名邮箱前缀最短长度已迁到 user_level（等级为准） */
   tempPrefixMin: integer('temp_prefix_min').notNull().default(8),
   /** @deprecated 前缀最长长度已迁到 user_level（等级为准） */
   prefixMax: integer('prefix_max').notNull().default(32),

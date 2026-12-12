@@ -32,7 +32,7 @@ export function reserveMailboxQuota(params: {
   const { userId, kind, mailboxId, limit } = params
   const hourBucket = kind === 'temp' ? params.hourBucket : null
   if (kind === 'temp' && !hourBucket) {
-    throw new Error('临时邮箱配额缺少小时桶')
+    throw new Error('别名邮箱配额缺少小时桶')
   }
 
   return db.run(sql`
@@ -60,10 +60,10 @@ export async function reserveMailboxQuotaOrThrow(params: {
   throw params.kind === 'permanent'
     ? new AppError(
         'mailbox_limit_reached',
-        `长期邮箱已达上限（${params.limit} 个），请先删除不再使用的邮箱`,
+        `主邮箱已达上限（${params.limit} 个），请先删除不再使用的邮箱`,
         409,
       )
-    : new AppError('rate_limited', '临时邮箱创建过于频繁，请稍后再试', 429)
+    : new AppError('rate_limited', '别名邮箱创建过于频繁，请稍后再试', 429)
 }
 
 export function releaseMailboxQuota(mailboxId: string) {
@@ -71,9 +71,9 @@ export function releaseMailboxQuota(mailboxId: string) {
 }
 
 /**
- * 当前小时桶内已创建的临时邮箱数。
+ * 当前小时桶内已创建的别名邮箱数。
  *
- * 与 reserveMailboxQuota 同一口径：只数本小时桶的行，删除临时邮箱不会归还，
+ * 与 reserveMailboxQuota 同一口径：只数本小时桶的行，删除别名邮箱不会归还，
  * 因此展示值与实际限流判断一致。旧小时桶的行在 sweep 之前可能还在表里，必须按桶过滤。
  */
 export async function getTempCreateCountThisHour(
@@ -114,14 +114,14 @@ export async function softDeleteMailbox(params: {
         updatedAt: now,
       })
       .where(and(eq(mailbox.id, params.id), ne(mailbox.status, 'deleted'))),
-    // 临时邮箱的 quota 行同时承担「每小时创建次数」计数,删除时不能归还,
+    // 别名邮箱的 quota 行同时承担「每小时创建次数」计数,删除时不能归还,
     // 否则可以创建 20 个、删掉再继续创建。等小时桶过期后由 sweep 清理。
     ...(params.kind === 'permanent' ? [releaseMailboxQuota(params.id)] : []),
   ]
   await db.batch(statements as never)
 }
 
-/** 只清理不再关联有效邮箱的历史配额和过期临时桶。 */
+/** 只清理不再关联有效邮箱的历史配额和过期的别名邮箱小时桶。 */
 export async function sweepMailboxQuota(): Promise<void> {
   await db.batch([
     db.run(sql`

@@ -72,24 +72,24 @@ export function LevelCard({
       ) : null}
 
       <div className="mt-3 grid gap-2 text-caption-1-regular text-text-secondary sm:grid-cols-2 lg:grid-cols-4">
-        <span>长期邮箱：{row.permanentMailboxLimit} 个</span>
-        <span>临时邮箱：{row.tempCreatePerHour} 个/小时</span>
+        <span>主邮箱：{row.permanentMailboxLimit} 个</span>
+        <span>别名邮箱：{row.tempCreatePerHour} 个/小时</span>
         <span>每日发件：{row.dailySendLimit} 封</span>
         <span>发件权限：{row.allowSend ? '允许' : '禁止'}</span>
         <span>发送附件：{row.allowSendAttachments ? '支持' : '不支持'}</span>
         <span>接收附件：{row.allowAttachments ? '支持' : '不支持'}</span>
         <span>
-          前缀最短：长期 {row.permanentPrefixMin} 位 / 临时{' '}
+          前缀最短：主邮箱 {row.permanentPrefixMin} 位 / 别名邮箱{' '}
           {row.tempPrefixMin} 位（最长 32 位）
         </span>
         <span className="sm:col-span-2 lg:col-span-4">
-          长期域名：
+          主域名：
           {row.permanentDomainIdsCorrupted
             ? '数据损坏（当前拒绝全部域名）'
             : row.permanentDomainIds
               ? `限 ${row.permanentDomainIds.length} 个`
               : '不限'}
-          {' · '}临时域名：
+          {' · '}别名域名：
           {row.tempDomainIdsCorrupted
             ? '数据损坏（当前拒绝全部域名）'
             : row.tempDomainIds

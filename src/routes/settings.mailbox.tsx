@@ -222,7 +222,7 @@ function MailboxSettingsPage() {
         <div>
           <h2 className="text-title-2-medium text-text-primary">邮箱管理</h2>
           <p className="mt-1 text-body-regular text-text-secondary">
-            统一查看、复制、删除你名下的长期邮箱与临时邮箱。
+            统一查看、复制、删除你名下的主邮箱与别名邮箱。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -294,17 +294,17 @@ function MailboxSettingsPage() {
       ) : null}
 
       <PageSection
-        title={`长期邮箱（${permanent.length}）`}
-        description="长期有效，可正常收发"
+        title={`主邮箱（${permanent.length}）`}
+        description="永久有效，可正常收发"
       >
-        {renderList(permanent, '还没有长期邮箱')}
+        {renderList(permanent, '还没有主邮箱')}
       </PageSection>
 
       <PageSection
-        title={`临时邮箱（${temp.length}）`}
+        title={`别名邮箱（${temp.length}）`}
         description="创建后 1 小时内收到任意邮件即永久保留，否则自动失效"
       >
-        {renderList(temp, '还没有临时邮箱')}
+        {renderList(temp, '还没有别名邮箱')}
       </PageSection>
 
       {query.hasNextPage ? (

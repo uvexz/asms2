@@ -56,7 +56,7 @@ export const telegramLink = sqliteTable(
     notifyEnabled: integer('notify_enabled', { mode: 'boolean' })
       .notNull()
       .default(true),
-    /** 推送范围：全部 / 仅临时邮箱 / 仅长期邮箱 */
+    /** 推送范围：全部 / 仅别名邮箱 / 仅主邮箱 */
     notifyScope: text('notify_scope', {
       enum: ['all', 'temp', 'permanent'],
     })

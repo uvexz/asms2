@@ -125,7 +125,7 @@ export function LevelEditor({
       permanentPrefixMin < 1 ||
       permanentPrefixMin > 32
     ) {
-      toast.error('长期邮箱前缀最短长度必须是 1–32 的整数')
+      toast.error('主邮箱前缀最短长度必须是 1–32 的整数')
       return
     }
     if (
@@ -133,7 +133,7 @@ export function LevelEditor({
       tempPrefixMin < 1 ||
       tempPrefixMin > 32
     ) {
-      toast.error('临时邮箱前缀最短长度必须是 1–32 的整数')
+      toast.error('别名邮箱前缀最短长度必须是 1–32 的整数')
       return
     }
 
@@ -211,13 +211,13 @@ export function LevelEditor({
             />
             <div className="grid gap-3 sm:grid-cols-3">
               <Input
-                label="长期邮箱数量"
+                label="主邮箱数量"
                 type="number"
                 value={form.permanentMailboxLimit}
                 onChange={(value) => patch({ permanentMailboxLimit: value })}
               />
               <Input
-                label="临时邮箱（每小时）"
+                label="别名邮箱（每小时）"
                 type="number"
                 value={form.tempCreatePerHour}
                 onChange={(value) => patch({ tempCreatePerHour: value })}
@@ -236,14 +236,14 @@ export function LevelEditor({
               </span>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Input
-                  label="长期邮箱前缀最短"
+                  label="主邮箱前缀最短"
                   type="number"
                   hint="1–32 位；最长长度固定 32 位"
                   value={form.permanentPrefixMin}
                   onChange={(value) => patch({ permanentPrefixMin: value })}
                 />
                 <Input
-                  label="临时邮箱前缀最短"
+                  label="别名邮箱前缀最短"
                   type="number"
                   hint="1–32 位；最长长度固定 32 位"
                   value={form.tempPrefixMin}
@@ -254,7 +254,7 @@ export function LevelEditor({
 
             <div className="flex flex-col gap-1.5">
               <span className="text-caption-1-semibold text-text-secondary">
-                长期邮箱可用域名（不选 = 不限）
+                主邮箱可用域名（不选 = 不限）
               </span>
               {form.permanentDomainIdsCorrupted ? (
                 <p className="text-caption-1-regular text-text-error-primary">
@@ -270,7 +270,7 @@ export function LevelEditor({
 
             <div className="flex flex-col gap-1.5">
               <span className="text-caption-1-semibold text-text-secondary">
-                临时邮箱可用域名（不选 = 不限）
+                别名邮箱可用域名（不选 = 不限）
               </span>
               {form.tempDomainIdsCorrupted ? (
                 <p className="text-caption-1-regular text-text-error-primary">
@@ -287,7 +287,7 @@ export function LevelEditor({
             <div className="flex flex-col divide-y divide-separator-border rounded-xl border border-border-button-default px-3">
               <ToggleRow
                 label="允许发信"
-                hint="关闭后该等级不能发送邮件；临时邮箱仍受站点开关限制"
+                hint="关闭后该等级不能发送邮件；别名邮箱仍受站点开关限制"
                 value={form.allowSend}
                 onChange={(value) => patch({ allowSend: value })}
               />

@@ -56,7 +56,7 @@ export function AddyIntegrationSection({
 }) {
   const domains = useQuery(domainsQuery('temp'))
   const allDomains = domains.data ?? []
-  // 站点关闭域名选择时接口也只接受默认临时域,页面上不要展示会失败的其他域名。
+  // 站点关闭域名选择时接口也只接受默认别名域,页面上不要展示会失败的其他域名。
   // 站点关闭域名选择时接口只接受 resolveDomain 选出的默认域(排序后的第一个)。
   const list = allowDomainChoice ? allDomains : allDomains.slice(0, 1)
   const recommended = list.find((item) => item.isDefaultTemp) ?? list.at(0)
@@ -74,7 +74,7 @@ export function AddyIntegrationSection({
   return (
     <PageSection
       title="Bitwarden · addy.io 兼容"
-      description="在 Bitwarden 的「生成器 → 用户名 → 转发邮箱别名」中选择 Addy.io,即可直接创建本站临时邮箱,无需离开密码管理器"
+      description="在 Bitwarden 的「生成器 → 用户名 → 转发邮箱别名」中选择 Addy.io,即可直接创建本站别名邮箱,无需离开密码管理器"
     >
       <div className="flex flex-col gap-4">
         <div className="rounded-xl border border-accent-200 bg-accent-50 p-3">
@@ -92,7 +92,7 @@ export function AddyIntegrationSection({
           </div>
           <p className="mt-1 text-caption-1-regular text-accent-800">
             本站不做邮件转发:Bitwarden 生成的是
-            <strong className="text-caption-1-semibold">临时邮箱</strong>
+            <strong className="text-caption-1-semibold">别名邮箱</strong>
             ,收到的邮件会出现在本站邮箱列表里。创建后 {ttlLabel(tempTtlMinutes)}
             考察期内收到任意一封邮件即永久保留;超时未收到来信则自动失效。
           </p>
@@ -145,11 +145,11 @@ export function AddyIntegrationSection({
 
           <StepRow step={4} title="填写邮箱域名">
             <p>
-              必须使用本站已开启「允许创建临时邮箱」的域名。Bitwarden
+              必须使用本站已开启「允许创建别名邮箱」的域名。Bitwarden
               每次生成都会在该域名下创建随机前缀地址。
             </p>
             {allowDomainChoice ? null : (
-              <p>站点已关闭域名选择,这里只显示默认临时域。</p>
+              <p>站点已关闭域名选择,这里只显示默认别名域。</p>
             )}
             {domains.isLoading ? (
               <div className="flex items-center gap-2 text-text-tertiary">
@@ -166,7 +166,7 @@ export function AddyIntegrationSection({
             ) : null}
             {!domains.isLoading && !domains.isError && list.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border-button-default px-3 py-2 text-text-tertiary">
-                当前没有可用于创建临时邮箱的域名,请联系管理员开启。
+                当前没有可用于创建别名邮箱的域名,请联系管理员开启。
               </p>
             ) : null}
             {list.length > 0 ? (

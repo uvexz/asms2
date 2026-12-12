@@ -9,8 +9,8 @@ import { apiAliasCreateSchema, parseJsonBody } from '#/server/mail/validation'
  * addy.io 兼容接口:Bitwarden「生成器 → 用户名 → 转发邮箱别名 → Addy.io」
  * 会 POST {baseUrl}/api/v1/aliases,并在响应里读 `data.email`。
  *
- * 本站不做转发:创建出来的就是临时邮箱,邮件在本站邮箱列表中查看。
- * 因此这里只复用临时邮箱的生命周期与配额,不引入新的数据模型。
+ * 本站不做转发:创建出来的就是别名邮箱,邮件在本站邮箱列表中查看。
+ * 因此这里只复用别名邮箱的生命周期与配额,不引入新的数据模型。
  */
 
 /**

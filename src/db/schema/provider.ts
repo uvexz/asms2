@@ -69,13 +69,13 @@ export const domain = sqliteTable(
     purpose: text('purpose', { enum: ['permanent', 'temp', 'both'] })
       .notNull()
       .default('both'),
-    /** 是否允许用户在该域名下新建长期邮箱（只管新建，不影响已有邮箱） */
+    /** 是否允许用户在该域名下新建主邮箱（只管新建，不影响已有邮箱） */
     allowPermanentCreate: integer('allow_permanent_create', {
       mode: 'boolean',
     })
       .notNull()
       .default(true),
-    /** 是否允许用户在该域名下新建临时邮箱 */
+    /** 是否允许用户在该域名下新建别名邮箱 */
     allowTempCreate: integer('allow_temp_create', { mode: 'boolean' })
       .notNull()
       .default(true),

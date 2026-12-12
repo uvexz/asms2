@@ -88,7 +88,7 @@ describe('等级能力解析', () => {
     })
     expect(caps.permanentMailboxLimit).toBe(7)
     expect(caps.dailySendLimit).toBe(9)
-    // 临时每小时无个人覆盖，取等级值（该等级未设则用列默认 20）
+    // 别名邮箱每小时无个人覆盖，取等级值（该等级未设则用列默认 20）
     expect(caps.tempCreatePerHour).toBe(20)
   })
 
@@ -136,7 +136,7 @@ describe('等级能力解析', () => {
     const vip = paths.find((item) => item.id === 'vip')
     expect(vip?.upgradeHint).toBe('联系管理员')
     // 升级项要告诉用户升级后能得到什么：按当前生效能力算差值
-    expect(vip?.benefits).toContain('临时邮箱 20 → 60 个/小时')
+    expect(vip?.benefits).toContain('别名邮箱 20 → 60 个/小时')
     expect(vip?.caveats).toEqual([])
   })
 
@@ -155,11 +155,11 @@ describe('等级能力解析', () => {
     })
     const vip = (await listUpgradePaths(caps)).find((item) => item.id === 'vip')
     // 个人覆盖值高于目标等级时不能算作提升
-    expect(vip?.benefits).not.toContain('长期邮箱 5 → 50 个')
-    expect(vip?.caveats).toContain('长期邮箱 80 → 50 个')
+    expect(vip?.benefits).not.toContain('主邮箱 5 → 50 个')
+    expect(vip?.caveats).toContain('主邮箱 80 → 50 个')
     expect(vip?.caveats).toContain('每日发件 300 → 200 封/天')
     // 当前不限域名、目标限制白名单时属于限制
-    expect(vip?.caveats).toContain('长期域名限制为 1 个')
+    expect(vip?.caveats).toContain('主域名限制为 1 个')
     // 附件从「不支持」变「支持」算提升
     await client.execute(
       "UPDATE user_level SET allow_attachments = 0 WHERE id = 'default'",

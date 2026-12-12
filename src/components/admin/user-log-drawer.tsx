@@ -459,7 +459,7 @@ function UserLogContent({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Chip variant="caption" color="gray">
-                    {item.kind === 'temp' ? '临时' : '长期'}
+                    {item.kind === 'temp' ? '别名' : '主'}
                   </Chip>
                   <Chip
                     variant="caption"

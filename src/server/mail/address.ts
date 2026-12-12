@@ -102,7 +102,7 @@ export function validateLocalPart(
   if (localPart.length < min) {
     throw new AppError(
       'validation_failed',
-      `前缀至少 ${min} 位${kind === 'temp' ? '（临时邮箱）' : ''}`,
+      `前缀至少 ${min} 位${kind === 'temp' ? '（别名邮箱）' : ''}`,
     )
   }
   if (localPart.length > max) {
