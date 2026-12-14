@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   useInfiniteQuery,
   useQuery,
@@ -57,6 +58,7 @@ import {
 import { queryKeys } from '#/lib/query-keys'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { removeMailboxFn } from '#/server/fns/mail'
+import { localizeError } from '#/i18n/errors'
 
 import { ComposeModal } from './compose-modal'
 import { ComposeContext } from './compose-context'
@@ -76,13 +78,13 @@ const mailRoute = getRouteApi('/mail')
 const rootApi = getRouteApi('__root__')
 
 const FOLDERS = [
-  { key: 'inbox', label: '收件箱', icon: RiInboxLine },
-  { key: 'starred', label: '星标', icon: RiStarLine },
-  { key: 'unread', label: '未读', icon: RiMailUnreadLine },
-  { key: 'sent', label: '已发送', icon: RiMailSendLine },
-  { key: 'archive', label: '归档', icon: RiArchiveLine },
-  { key: 'spam', label: '垃圾邮件', icon: RiSpam2Line },
-  { key: 'trash', label: '回收站', icon: RiDeleteBinLine },
+  { key: 'inbox', labelKey: 'folders.inbox', icon: RiInboxLine },
+  { key: 'starred', labelKey: 'folders.starred', icon: RiStarLine },
+  { key: 'unread', labelKey: 'folders.unread', icon: RiMailUnreadLine },
+  { key: 'sent', labelKey: 'folders.sent', icon: RiMailSendLine },
+  { key: 'archive', labelKey: 'folders.archive', icon: RiArchiveLine },
+  { key: 'spam', labelKey: 'folders.spam', icon: RiSpam2Line },
+  { key: 'trash', labelKey: 'folders.trash', icon: RiDeleteBinLine },
 ] as const
 
 function RailContent({
@@ -111,6 +113,7 @@ function RailContent({
   const search = mailRoute.useSearch()
   const navigate = useNavigate({ from: '/mail' })
   const queryClient = useQueryClient()
+  const { t, i18n } = useTranslation(['mail', 'common'])
   const quota = useQuery(quotaQuery)
   const fade = useScrollFade()
   const [deleting, setDeleting] = useState<MailboxView | null>(null)
@@ -133,9 +136,9 @@ function RailContent({
   async function copy(address: string) {
     try {
       await navigator.clipboard.writeText(address)
-      toast.success('地址已复制')
+      toast.success(t('addressCopied'))
     } catch {
-      toast.error('复制失败，请手动复制')
+      toast.error(t('common:actions.copyFailed'))
     }
   }
 
@@ -143,10 +146,10 @@ function RailContent({
     if (!deleting) return
     const result = await removeMailboxFn({ data: { id: deleting.id } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
-    toast.success('邮箱已删除')
+    toast.success(t('mailboxDeleted'))
     if (search.mailboxId === deleting.id) {
       select({ mailboxId: undefined, messageId: undefined })
     }
@@ -162,7 +165,7 @@ function RailContent({
       <SidebarAccount />
 
       <Button className="w-full" leadingIcon={RiAddLine} onClick={onCompose}>
-        写信
+        {t('compose')}
       </Button>
 
       <SidebarNav>
@@ -170,7 +173,7 @@ function RailContent({
           <SidebarNavButton
             key={folder.key}
             icon={folder.icon}
-            label={folder.label}
+            label={t(folder.labelKey as never)}
             active={search.folder === folder.key}
             onClick={() => select({ folder: folder.key, messageId: undefined })}
             trailing={
@@ -184,12 +187,12 @@ function RailContent({
 
       <div className="mb-1 flex items-center justify-between px-1">
         <span className="text-caption-1-semibold text-text-tertiary">
-          我的邮箱
+          {t('myMailboxes')}
         </span>
         <IconButton
           size="small"
           icon={RiAddLine}
-          aria-label="新建邮箱"
+          aria-label={t('newMailbox')}
           onClick={onCreate}
         />
       </div>
@@ -224,17 +227,17 @@ function RailContent({
             )}
           >
             <RiMailLine className="size-4 shrink-0" aria-hidden />
-            <span className="flex-1 truncate">全部邮箱</span>
+            <span className="flex-1 truncate">{t('allMailboxes')}</span>
           </button>
 
           {mailboxes.length > 0 ? (
             <ComboBox
-              aria-label="选择邮箱"
+              aria-label={t('selectMailbox')}
               className="mt-3"
               size="small"
-              placeholder="搜索邮箱，右侧下拉即可列入全部邮箱"
+              placeholder={t('searchMailbox')}
               leadingIcon={RiSearchLine}
-              emptyMessage="没有匹配的邮箱"
+              emptyMessage={t('noMatchingMailbox')}
               selectedKey={search.mailboxId ?? null}
               onSelectionChange={(key) => {
                 if (key == null) return
@@ -244,13 +247,17 @@ function RailContent({
               }}
             >
               {permanent.length > 0 ? (
-                <ComboBoxSection title="主邮箱">
-                  {permanent.map(renderMailboxOption)}
+                <ComboBoxSection title={t('permanent')}>
+                  {permanent.map((item) =>
+                    renderMailboxOption(item, t as never, i18n.language),
+                  )}
                 </ComboBoxSection>
               ) : null}
               {temp.length > 0 ? (
-                <ComboBoxSection title="别名邮箱">
-                  {temp.map(renderMailboxOption)}
+                <ComboBoxSection title={t('temp')}>
+                  {temp.map((item) =>
+                    renderMailboxOption(item, t as never, i18n.language),
+                  )}
                 </ComboBoxSection>
               ) : null}
             </ComboBox>
@@ -286,13 +293,13 @@ function RailContent({
             onClick={() => void navigate({ to: '/settings/mailbox' })}
             className="mt-2 w-full rounded-lg px-2.5 py-1.5 text-start text-caption-1-regular text-text-tertiary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
-            管理全部邮箱 →
+            {t('manageMailboxes')}
           </button>
 
           {!loading && !error && mailboxes.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-border-button-default p-4 text-center">
               <p className="text-caption-1-regular text-text-tertiary">
-                暂无邮箱，创建一个即可开始收发邮件
+                {t('noMailboxes')}
               </p>
               <Button
                 size="small"
@@ -300,7 +307,7 @@ function RailContent({
                 className="mt-2"
                 onClick={onCreate}
               >
-                新建邮箱
+                {t('newMailbox')}
               </Button>
             </div>
           ) : null}
@@ -313,7 +320,7 @@ function RailContent({
                 onClick={onLoadMore}
                 disabled={loadingMore}
               >
-                {loadingMore ? '加载中…' : '加载更多邮箱'}
+                {loadingMore ? t('loadingMore') : t('loadMoreMailboxes')}
               </Button>
             </div>
           ) : null}
@@ -327,7 +334,7 @@ function RailContent({
       <div className="rounded-xl border border-separator-border bg-background-primary-default p-3">
         <div className="flex items-center justify-between gap-2">
           <span className="truncate text-caption-1-regular text-text-tertiary">
-            今日发件
+            {t('todaySent')}
             {quota.data?.level ? ` · ${quota.data.level.name}` : ''}
           </span>
           <span className="shrink-0 text-caption-1-semibold text-text-primary">
@@ -352,10 +359,10 @@ function RailContent({
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
           <span className="whitespace-nowrap text-caption-1-regular text-text-tertiary">
             {quota.data
-              ? `今日还可发 ${quota.data.remaining} 封`
+              ? t('remainingToday', { count: quota.data.remaining })
               : quota.isError
-                ? '发信额度加载失败'
-                : '额度加载中…'}
+                ? t('quotaFailed')
+                : t('quotaLoading')}
           </span>
           <ThemeToggle appearance="segmented" size="small" />
         </div>
@@ -363,11 +370,9 @@ function RailContent({
         quota.data.remaining <= 0 &&
         quota.data.upgradePaths.length > 0 ? (
           <p className="mt-2 rounded-lg bg-background-tertiary-default px-2 py-1.5 text-caption-1-regular text-text-secondary">
-            {`今日额度已用完，可升级到「${quota.data.upgradePaths[0]?.name}」获取更高额度${
-              quota.data.upgradePaths[0]?.upgradeHint
-                ? `：${quota.data.upgradePaths[0].upgradeHint}`
-                : ''
-            }`}
+            {t('quotaExhausted', {
+              level: quota.data.upgradePaths[0]?.name,
+            })}
           </p>
         ) : null}
       </div>
@@ -377,22 +382,26 @@ function RailContent({
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="删除邮箱"
+        title={t('deleteMailboxTitle')}
         description={
           deleting
-            ? `确定删除「${deleting.address}」吗？删除后将无法再查看该邮箱中的邮件或继续收信，且该地址在冷却期内不能被重新注册。`
+            ? t('deleteMailboxConfirm', { address: deleting.address })
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
-        pendingLabel="删除中…"
+        confirmLabel={t('common:actions.delete')}
+        cancelLabel={t('common:actions.cancel')}
+        pendingLabel={t('common:actions.deleting')}
         onConfirm={remove}
       />
     </div>
   )
 }
 
-function renderMailboxOption(item: MailboxView) {
+function renderMailboxOption(
+  item: MailboxView,
+  t: (key: never, options?: never) => string,
+  locale: string,
+) {
   const expired = item.status === 'expired'
   return (
     <ComboBoxItem key={item.id} id={item.id} textValue={item.address}>
@@ -411,12 +420,14 @@ function renderMailboxOption(item: MailboxView) {
             {item.retained ? (
               <>
                 <RiCheckLine className="size-3 text-accent-600" aria-hidden />
-                已永久保留
+                {t('mail:retained' as never)}
               </>
             ) : (
               <>
                 <RiTimeLine className="size-3" aria-hidden />
-                {expired ? '已失效' : remainingLabel(item.expiresAt)}
+                {expired
+                  ? t('mail:expired' as never)
+                  : remainingLabel(item.expiresAt, locale)}
               </>
             )}
           </span>
@@ -481,6 +492,7 @@ export function MailShell({ children }: { children: ReactNode }) {
     }
     return result
   }, [mailboxQuery.data])
+  const { t } = useTranslation('mail')
   const { site } = rootApi.useLoaderData()
   const { session } = rootApi.useRouteContext()
   const searchRef = useRef<HTMLInputElement>(null)
@@ -554,14 +566,14 @@ export function MailShell({ children }: { children: ReactNode }) {
     <>
       <AppShell
         fixed
-        navLabel="导航"
+        navLabel={t('navLabel')}
         header={
           <>
             <div className="min-w-0 flex-1">
               <Input
                 ref={searchRef}
-                aria-label="搜索邮件"
-                placeholder="搜索邮件主题或发件人"
+                aria-label={t('searchMail')}
+                placeholder={t('searchPlaceholder')}
                 leadingIcon={RiSearchLine}
                 value={q}
                 onChange={setQ}
@@ -574,7 +586,7 @@ export function MailShell({ children }: { children: ReactNode }) {
             <IconButton
               size="small"
               icon={RiRefreshLine}
-              aria-label="刷新"
+              aria-label={t('refresh')}
               onClick={refresh}
             />
           </>

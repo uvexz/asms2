@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { RiAddLine, RiRefreshLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -24,15 +25,11 @@ import { domainsQuery, prependMailboxToCaches, quotaQuery } from '#/lib/api'
 import { LEVEL_DEFAULTS, PREFIX_MAX_LENGTH } from '#/lib/limits'
 import { queryKeys } from '#/lib/query-keys'
 import { randomNameLocalPart } from '#/lib/name-prefix'
+import { localizeError } from '#/i18n/errors'
 
 import { requestMailRefresh } from './refresh-bus'
 
 const rootApi = getRouteApi('__root__')
-
-function ttlLabel(minutes: number): string {
-  if (minutes % 60 === 0) return `${minutes / 60} 小时`
-  return `${minutes} 分钟`
-}
 
 export function CreateMailboxModal({
   isOpen,
@@ -42,6 +39,11 @@ export function CreateMailboxModal({
   onOpenChange: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation(['mail', 'common'])
+  const ttlLabel = (minutes: number) =>
+    minutes % 60 === 0
+      ? t('create.ttlHours', { count: minutes / 60 })
+      : t('create.ttlMinutes', { count: minutes })
   const { site } = rootApi.useLoaderData()
   const [kind, setKind] = useState<'permanent' | 'temp'>('permanent')
   const [prefix, setPrefix] = useState('')
@@ -90,7 +92,7 @@ export function CreateMailboxModal({
   async function submit() {
     if (submitting) return
     if (!prefix.trim()) {
-      toast.error('请填写邮箱前缀')
+      toast.error(t('create.prefixRequired'))
       return
     }
     setSubmitting(true)
@@ -103,11 +105,11 @@ export function CreateMailboxModal({
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
 
-      toast.success(`已创建 ${result.data.address}`)
+      toast.success(t('create.created', { address: result.data.address }))
       await navigator.clipboard
         .writeText(result.data.address)
         .catch(() => undefined)
@@ -117,7 +119,7 @@ export function CreateMailboxModal({
       void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
       onOpenChange(false)
     } catch {
-      toast.error('创建邮箱失败，请检查网络后重试')
+      toast.error(t('create.createFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -128,11 +130,13 @@ export function CreateMailboxModal({
       {(renderProps) => (
         <>
           <ModalHeader
-            title="新建邮箱"
+            title={t('create.title')}
             description={
               kind === 'temp'
-                ? `适合注册账号、接收验证码。创建后 ${ttlLabel(site.tempTtlMinutes)} 内收到任意一封邮件即自动转为永久保留；超时未收到来信则自动失效。不占用主邮箱名额。`
-                : '适合日常通信与长期接收通知，支持正常收发邮件（受个人主邮箱数量上限限制）。'
+                ? t('create.tempDescription', {
+                    ttl: ttlLabel(site.tempTtlMinutes),
+                  })
+                : t('create.permanentDescription')
             }
             icon={RiAddLine}
           />
@@ -143,20 +147,22 @@ export function CreateMailboxModal({
                 const next = Array.from(keys)[0]
                 if (next === 'permanent' || next === 'temp') setKind(next)
               }}
-              aria-label="邮箱类型"
+              aria-label={t('create.type')}
             >
-              <SegmentedControlItem id="permanent">主邮箱</SegmentedControlItem>
-              <SegmentedControlItem id="temp">别名邮箱</SegmentedControlItem>
+              <SegmentedControlItem id="permanent">
+                {t('create.permanent')}
+              </SegmentedControlItem>
+              <SegmentedControlItem id="temp">
+                {t('create.temp')}
+              </SegmentedControlItem>
             </SegmentedControl>
 
             <div className="flex items-end gap-2">
               <Input
-                label="前缀"
-                placeholder={
-                  kind === 'temp'
-                    ? `仅小写字母和数字，至少 ${tempPrefixMin} 位`
-                    : `仅小写字母和数字，至少 ${permanentPrefixMin} 位`
-                }
+                label={t('create.prefix')}
+                placeholder={t('create.prefixHint', {
+                  min: kind === 'temp' ? tempPrefixMin : permanentPrefixMin,
+                })}
                 value={prefix}
                 onChange={setPrefix}
                 className="flex-1"
@@ -165,8 +171,11 @@ export function CreateMailboxModal({
                 spellCheck="false"
                 hint={
                   selectedDomain
-                    ? `完整地址：${prefix || '…'}@${selectedDomain.hostname}`
-                    : '暂无可用域名，暂无法创建'
+                    ? t('create.fullAddress', {
+                        prefix: prefix || '…',
+                        domain: selectedDomain.hostname,
+                      })
+                    : t('create.noDomainHint')
                 }
               />
               {kind === 'temp' ? (
@@ -183,14 +192,14 @@ export function CreateMailboxModal({
                   }
                   className="mb-5"
                 >
-                  随机
+                  {t('create.random')}
                 </Button>
               ) : null}
             </div>
 
             <Select
-              label="域名"
-              placeholder="选择域名"
+              label={t('create.domain')}
+              placeholder={t('create.selectDomain')}
               selectedKey={selectedDomain?.id ?? null}
               onSelectionChange={(key) => setDomainId(String(key))}
               isDisabled={
@@ -210,14 +219,14 @@ export function CreateMailboxModal({
 
             {domains.isLoading ? (
               <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-                <Spinner className="size-4" /> 正在读取可用域名…
+                <Spinner className="size-4" /> {t('create.loadingDomains')}
               </div>
             ) : null}
             {domains.isError ? (
               <ErrorState
                 compact
                 error={domains.error}
-                title="读取可用域名失败"
+                title={t('create.domainsError')}
                 onRetry={() => void domains.refetch()}
               />
             ) : null}
@@ -225,16 +234,16 @@ export function CreateMailboxModal({
             !domains.isError &&
             (domains.data ?? []).length === 0 ? (
               <p className="rounded-lg bg-background-tertiary-default p-3 text-caption-1-regular text-text-secondary">
-                当前暂无可用于新建此类邮箱的域名，请联系站点管理员配置。
+                {t('create.noDomains')}
               </p>
             ) : null}
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
-              取消
+              {t('common:actions.cancel')}
             </Button>
             <Button onClick={submit} disabled={submitting || !selectedDomain}>
-              {submitting ? '创建中…' : '创建邮箱'}
+              {submitting ? t('create.creating') : t('create.submit')}
             </Button>
           </ModalFooter>
         </>
