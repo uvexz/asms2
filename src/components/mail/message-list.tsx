@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   RiAttachment2,
   RiInboxLine,
@@ -41,6 +42,7 @@ const mailRoute = getRouteApi('/mail')
 const POLL_INTERVAL = 20_000
 
 export function MessageList({ selectedId }: { selectedId?: string }) {
+  const { t, i18n } = useTranslation('mail')
   const search = mailRoute.useSearch()
   const navigate = useNavigate({ from: '/mail' })
   const queryClient = useQueryClient()
@@ -186,7 +188,9 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
     >
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-separator-border px-4">
         <span className="text-caption-1-semibold text-text-tertiary">
-          {query.isError ? '加载失败' : `已加载 ${items.length} 个会话`}
+          {query.isError
+            ? t('list.loadFailed')
+            : t('list.loadedSessions', { count: items.length })}
         </span>
       </div>
 
@@ -199,7 +203,7 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
           {query.isError ? (
             <ErrorState
               compact
-              title="邮件列表加载失败"
+              title={t('list.loadFailedTitle')}
               error={query.error}
               onRetry={() => void query.refetch()}
             />
@@ -225,21 +229,21 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
               />
               <p className="text-body-medium text-text-secondary">
                 {search.q
-                  ? '未找到匹配的邮件'
+                  ? t('list.noMatch')
                   : search.folder === 'inbox'
-                    ? '收件箱空空如也'
+                    ? t('list.emptyInbox')
                     : search.folder === 'sent'
-                      ? '还没有发过邮件'
-                      : '暂无邮件'}
+                      ? t('list.emptySent')
+                      : t('list.empty')}
               </p>
               <p className="text-caption-1-regular text-text-tertiary">
                 {search.q
-                  ? '请尝试更换主题关键词或发件人地址'
+                  ? t('list.searchHint')
                   : search.folder === 'inbox'
-                    ? '发往你邮箱的新邮件会自动显示在这里'
+                    ? t('list.inboxHint')
                     : search.folder === 'sent'
-                      ? '点击左侧「写信」即可发送第一封邮件'
-                      : '移入此文件夹的邮件会集中显示在这里'}
+                      ? t('list.sentHint')
+                      : t('list.folderHint')}
               </p>
             </div>
           ) : null}
@@ -274,11 +278,13 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
                       )}
                     >
                       {item.direction === 'outbound'
-                        ? `发给 ${item.to[0] ?? '（无收件人）'}`
+                        ? t('list.to', {
+                            name: item.to[0] ?? t('list.noRecipient'),
+                          })
                         : item.fromName || item.fromAddress}
                     </span>
                     <span className="shrink-0 text-caption-1-regular text-text-tertiary">
-                      {formatTime(item.receivedAt)}
+                      {formatTime(item.receivedAt, i18n.language)}
                     </span>
                   </span>
                   <span className="flex items-center gap-2">
@@ -290,12 +296,12 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
                           : 'text-text-primary',
                       )}
                     >
-                      {item.subject || '(无主题)'}
+                      {item.subject || t('list.noSubject')}
                     </span>
                     {count > 1 ? (
                       <span
                         className="shrink-0 rounded-full bg-background-tertiary-default px-1.5 text-caption-2-regular text-text-secondary"
-                        aria-label={`本会话共 ${count} 封`}
+                        aria-label={t('list.threadCount', { count })}
                       >
                         {count}
                       </span>
@@ -308,14 +314,18 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
                     ) : null}
                   </span>
                   <span className="line-clamp-1 text-caption-1-regular text-text-tertiary">
-                    {item.snippet || '暂无正文预览'}
+                    {item.snippet || t('list.noPreview')}
                   </span>
                 </button>
 
                 {/* 星标放在按钮外，避免交互控件嵌套 */}
                 <button
                   type="button"
-                  aria-label={item.isStarred ? '取消星标' : '加星标'}
+                  aria-label={
+                    item.isStarred
+                      ? t('toolbar.removeStar')
+                      : t('toolbar.addStar')
+                  }
                   aria-pressed={item.isStarred}
                   disabled={
                     starMutation.isPending &&
@@ -345,7 +355,7 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
                 onClick={() => void query.fetchNextPage()}
                 disabled={query.isFetchingNextPage}
               >
-                加载更早的邮件
+                {t('list.loadEarlier')}
               </Button>
             </div>
           ) : null}

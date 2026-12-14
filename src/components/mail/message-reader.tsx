@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   RiCornerUpLeftLine,
   RiDownloadLine,
@@ -34,6 +35,7 @@ import { splitMailboxAddress } from '#/lib/email-address'
 import { queryKeys } from '#/lib/query-keys'
 import { buildSrcDoc } from '#/lib/email-document'
 import { blockMessageSenderFn, updateMessageFn } from '#/server/fns/mail'
+import { localizeError } from '#/i18n/errors'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { AttachmentList } from './reader/attachment-list'
 import { MessageBody } from './reader/message-body'
@@ -57,6 +59,7 @@ export function MessageReader({
   messageId: string
   mailboxes: MailboxView[]
 }) {
+  const { t, i18n } = useTranslation(['mail', 'common'])
   const navigate = useNavigate({ from: '/mail' })
   const queryClient = useQueryClient()
   const { openCompose } = useCompose()
@@ -156,7 +159,7 @@ export function MessageReader({
       <div className="flex flex-1 items-center justify-center">
         <ErrorState
           error={query.error}
-          title="邮件加载失败"
+          title={t('reader.loadFailedTitle')}
           onRetry={() => void query.refetch()}
         />
       </div>
@@ -166,7 +169,7 @@ export function MessageReader({
   if (!message) {
     return (
       <div className="flex flex-1 items-center justify-center p-8 text-body-regular text-text-tertiary">
-        该邮件不存在或已被删除
+        {t('reader.notFound')}
       </div>
     )
   }
@@ -177,7 +180,7 @@ export function MessageReader({
   )
   const replyDisabledHint =
     !canReply && fromMailbox?.kind === 'temp' && !site.allowTempSend
-      ? '别名邮箱默认仅支持收信，暂不支持回复'
+      ? t('reader.tempNoReply')
       : undefined
   const senderDomain = splitMailboxAddress(message.fromAddress).domain
   // 列表/工单类邮件用 Reply-To 指定回信地址；没有时才退回发件地址
@@ -199,7 +202,7 @@ export function MessageReader({
             (q.queryKey[1] as { folder?: string } | undefined)?.folder ===
               'trash',
         })
-        toast.success('已移入回收站')
+        toast.success(t('reader.movedToTrash'))
         void navigate({ to: '/mail', search: (prev) => ({ ...prev }) })
         return
       }
@@ -222,10 +225,10 @@ export function MessageReader({
         })
         toast.success(
           action === 'archive'
-            ? '已移入归档'
+            ? t('reader.movedToArchive')
             : action === 'spam'
-              ? '已标记为垃圾邮件'
-              : '已移回收件箱',
+              ? t('reader.markedSpam')
+              : t('reader.movedToInbox'),
         )
         if (action === 'inbox') {
           void navigate({
@@ -259,14 +262,15 @@ export function MessageReader({
       setBlockOpen(false)
       toast.success(
         result.trashedCount > 0
-          ? `已拉黑 ${result.entry.value}，${result.trashedCount} 封邮件移入回收站`
-          : `已拉黑 ${result.entry.value}`,
+          ? t('reader.blocked', {
+              value: result.entry.value,
+              count: result.trashedCount,
+            })
+          : t('reader.blockedOnly', { value: result.entry.value }),
       )
       void navigate({ to: '/mail', search: (prev) => ({ ...prev }) })
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : '拉黑失败，请稍后重试',
-      )
+      toast.error(localizeError(t, error))
     }
   }
 
@@ -300,11 +304,21 @@ export function MessageReader({
   function openForward() {
     if (!message || !canReply || !fromMailbox) return
     const header = [
-      '---------- 转发邮件 ----------',
-      `发件人：${message.fromName ? `${message.fromName} <${message.fromAddress}>` : message.fromAddress}`,
-      `时间：${formatDateTime(message.receivedAt)}`,
-      `收件人：${message.to.join(', ') || '（无）'}`,
-      message.cc.length > 0 ? `抄送：${message.cc.join(', ')}` : '',
+      t('reader.forwardHeader'),
+      t('reader.forwardFrom', {
+        value: message.fromName
+          ? `${message.fromName} <${message.fromAddress}>`
+          : message.fromAddress,
+      }),
+      t('reader.forwardTime', {
+        value: formatDateTime(message.receivedAt, i18n.language),
+      }),
+      t('reader.forwardTo', {
+        value: message.to.join(', ') || t('reader.none'),
+      }),
+      message.cc.length > 0
+        ? t('reader.forwardCc', { value: message.cc.join(', ') })
+        : '',
       '',
     ]
       .filter(Boolean)
@@ -324,7 +338,7 @@ export function MessageReader({
         direction={message.direction}
         isStarred={message.isStarred}
         folder={message.folder}
-        receivedAt={formatDateTime(message.receivedAt)}
+        receivedAt={formatDateTime(message.receivedAt, i18n.language)}
         updating={updating}
         blocking={blocking}
         canReply={canReply}
@@ -406,7 +420,7 @@ export function MessageReader({
                     disabled={!canReply}
                     onClick={() => openReply(false)}
                   >
-                    回复
+                    {t('reader.reply')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -415,7 +429,7 @@ export function MessageReader({
                     disabled={!canReply}
                     onClick={() => openReply(true)}
                   >
-                    回复全部
+                    {t('reader.replyAll')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -424,7 +438,7 @@ export function MessageReader({
                     disabled={!canReply}
                     onClick={openForward}
                   >
-                    转发
+                    {t('reader.forward')}
                   </Button>
                 </>
               ) : null}
@@ -434,7 +448,7 @@ export function MessageReader({
                 href={`/api/messages/${encodeURIComponent(message.id)}/eml`}
                 download
               >
-                导出 EML
+                {t('reader.exportEml')}
               </ButtonLink>
               {message.direction === 'inbound' && replyDisabledHint ? (
                 <span className="text-caption-1-regular text-text-tertiary">
@@ -451,8 +465,8 @@ export function MessageReader({
         {(renderProps) => (
           <>
             <ModalHeader
-              title="拉黑发件人"
-              description="拉黑后，来自该地址或域名的新邮件会被直接丢弃，不进入任何文件夹；已有的邮件会移入回收站，可在回收站里恢复。"
+              title={t('reader.blockTitle')}
+              description={t('reader.blockDescription')}
               icon={RiForbidLine}
             />
             <ModalBody className="flex flex-col gap-2">
@@ -462,7 +476,7 @@ export function MessageReader({
                 disabled={blocking}
                 onClick={() => void blockSender('address')}
               >
-                拉黑发件地址 {message.fromAddress}
+                {t('reader.blockAddress', { address: message.fromAddress })}
               </Button>
               {senderDomain ? (
                 <Button
@@ -471,7 +485,7 @@ export function MessageReader({
                   disabled={blocking}
                   onClick={() => void blockSender('domain')}
                 >
-                  拉黑发件域名 @{senderDomain}
+                  {t('reader.blockDomain', { domain: senderDomain })}
                 </Button>
               ) : null}
             </ModalBody>
@@ -481,7 +495,7 @@ export function MessageReader({
                 disabled={blocking}
                 onClick={renderProps.close}
               >
-                取消
+                {t('common:actions.cancel')}
               </Button>
             </ModalFooter>
           </>
@@ -492,6 +506,7 @@ export function MessageReader({
 }
 
 export function ReaderPlaceholder() {
+  const { t } = useTranslation('mail')
   return (
     <section className="hidden min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-background-secondary-default p-8 text-center md:flex">
       <RiMailOpenLine
@@ -499,11 +514,10 @@ export function ReaderPlaceholder() {
         aria-hidden
       />
       <p className="text-body-medium text-text-secondary">
-        选择一封邮件开始阅读
+        {t('reader.selectMessage')}
       </p>
       <p className="max-w-xs text-caption-1-regular text-text-tertiary">
-        当前默认展示全部邮箱的邮件，你也可以在左侧边栏切换指定邮箱；按 C
-        键可快速写信。
+        {t('reader.selectHint')}
       </p>
     </section>
   )

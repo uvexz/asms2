@@ -11,6 +11,8 @@ import {
   RiStarLine,
 } from '@remixicon/react'
 
+import { useTranslation } from 'react-i18next'
+
 import { IconButton } from '#/components/base/buttons/icon-button'
 
 export function ReaderToolbar({
@@ -48,13 +50,14 @@ export function ReaderToolbar({
   onUnread: () => void
   onTrash: () => void
 }) {
+  const { t } = useTranslation('mail')
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-separator-border px-3">
       <IconButton
         className="md:hidden"
         size="small"
         icon={RiArrowLeftLine}
-        aria-label="返回列表"
+        aria-label={t('toolbar.back')}
         onClick={onBack}
       />
       {/* 发件箱里的邮件没有「回复」语义：回复会把自己变成收件人 */}
@@ -62,7 +65,7 @@ export function ReaderToolbar({
         <IconButton
           size="small"
           icon={RiCornerUpLeftLine}
-          aria-label="回复"
+          aria-label={t('toolbar.reply')}
           title={replyDisabledHint}
           disabled={!canReply}
           onClick={onReply}
@@ -71,21 +74,27 @@ export function ReaderToolbar({
       <IconButton
         size="small"
         icon={isStarred ? RiStarFill : RiStarLine}
-        aria-label={isStarred ? '取消星标' : '加星标'}
+        aria-label={isStarred ? t('toolbar.removeStar') : t('toolbar.addStar')}
         disabled={updating}
         onClick={onStar}
       />
       <IconButton
         size="small"
         icon={folder === 'archive' ? RiInboxLine : RiArchiveLine}
-        aria-label={folder === 'archive' ? '移回收件箱' : '移入归档'}
+        aria-label={
+          folder === 'archive'
+            ? t('toolbar.moveToInbox')
+            : t('toolbar.moveToArchive')
+        }
         disabled={updating}
         onClick={onToggleArchive}
       />
       <IconButton
         size="small"
         icon={folder === 'spam' ? RiInboxLine : RiSpam2Line}
-        aria-label={folder === 'spam' ? '移回收件箱' : '标记垃圾邮件'}
+        aria-label={
+          folder === 'spam' ? t('toolbar.moveToInbox') : t('toolbar.markSpam')
+        }
         disabled={updating}
         onClick={onToggleSpam}
       />
@@ -94,8 +103,8 @@ export function ReaderToolbar({
         <IconButton
           size="small"
           icon={RiForbidLine}
-          aria-label="拉黑发件人"
-          title="拉黑发件地址或发件域名"
+          aria-label={t('toolbar.blockSender')}
+          title={t('toolbar.blockTitle')}
           disabled={blocking}
           onClick={onBlock}
         />
@@ -103,14 +112,14 @@ export function ReaderToolbar({
       <IconButton
         size="small"
         icon={RiMailUnreadLine}
-        aria-label="标记未读"
+        aria-label={t('toolbar.markUnread')}
         disabled={updating}
         onClick={onUnread}
       />
       <IconButton
         size="small"
         icon={RiDeleteBinLine}
-        aria-label="移入回收站"
+        aria-label={t('toolbar.moveToTrash')}
         disabled={updating}
         onClick={onTrash}
       />

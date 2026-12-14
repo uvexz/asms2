@@ -1,4 +1,5 @@
 import { RiAttachment2 } from '@remixicon/react'
+import { useTranslation } from 'react-i18next'
 
 import { formatBytes } from '#/lib/api'
 import { cx } from '#/utils/cx'
@@ -18,6 +19,7 @@ export function AttachmentList({
   direction: 'inbound' | 'outbound'
   downloadEnabled: boolean
 }) {
+  const { t } = useTranslation('mail')
   if (files.length === 0) return null
 
   return (
@@ -38,7 +40,7 @@ export function AttachmentList({
             key={file.id}
             href={`/api/attachments/${encodeURIComponent(file.id)}`}
             rel="noreferrer"
-            title="下载附件"
+            title={t('reader.downloadAttachment')}
             className={cx(cls, 'hover:bg-background-tertiary-default')}
           >
             {inner}
@@ -48,8 +50,8 @@ export function AttachmentList({
             key={file.id}
             title={
               direction === 'outbound'
-                ? '发件时只保存附件名与大小，不保留附件内容'
-                : '管理员未开启附件下载，仅展示附件名与大小'
+                ? t('reader.sentNoContent')
+                : t('reader.downloadDisabled')
             }
             className={cls}
           >

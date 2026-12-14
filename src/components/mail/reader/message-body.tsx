@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 import { Button } from '#/components/base/buttons/button'
 
 export function MessageBody({
@@ -13,10 +15,11 @@ export function MessageBody({
   allowImages: boolean
   onAllowImages: () => void
 }) {
+  const { t } = useTranslation('mail')
   if (!html) {
     return (
       <pre className="whitespace-pre-wrap break-words text-body-regular text-text-primary">
-        {text || '（无正文）'}
+        {text || t('reader.noBody')}
       </pre>
     )
   }
@@ -26,15 +29,15 @@ export function MessageBody({
       {!allowImages ? (
         <div className="flex items-center justify-between gap-3 border-b border-separator-border bg-background-tertiary-default px-4 py-2">
           <span className="text-caption-1-regular text-text-secondary">
-            为防止追踪你的阅读行为，邮件中的外部图片已默认隐藏
+            {t('reader.imagesHidden')}
           </span>
           <Button size="small" variant="ghost" onClick={onAllowImages}>
-            显示图片
+            {t('reader.showImages')}
           </Button>
         </div>
       ) : null}
       <iframe
-        title="邮件正文"
+        title={t('reader.bodyTitle')}
         // allow-scripts 故意不给：邮件内容无法执行脚本。
         // allow-popups-to-escape-sandbox 必须给：否则用户点链接打开的新标签页
         // 会继承沙箱标志（等于未授予 allow-scripts），目标站点 JS 被禁用，
