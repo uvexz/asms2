@@ -339,6 +339,10 @@ function SpamPage() {
             </div>
           ))}
         </div>
+
+        <p className="mt-4 rounded-xl border border-border-button-default bg-background-tertiary-default px-3 py-2 text-pretty text-caption-1-regular text-text-tertiary">
+          免责声明：以上免费模型是开发者在网络上随机找到的、可提供免费决策模型的供应商，不代表开发者的推荐，开发者不对邮件内容泄露负责。建议你自行评估供应商的隐私与安全政策，或自行寻找更合适的服务。
+        </p>
       </PageSection>
 
       <BlocklistSection />
