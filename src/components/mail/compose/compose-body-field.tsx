@@ -14,6 +14,8 @@ import {
   RiTerminalBoxLine,
 } from '@remixicon/react'
 
+import { useTranslation } from 'react-i18next'
+
 import { Button } from '#/components/base/buttons/button'
 import {
   SegmentedControl,
@@ -47,16 +49,16 @@ const ORDERED_PREFIX = /^(\s*)\d+[.)]\s+/
 const QUOTE_PREFIX = /^(\s*)>\s?/
 
 const HELP_ITEMS: Array<[string, string]> = [
-  ['**粗体**', '加粗'],
-  ['*斜体*', '斜体'],
-  ['~~删除~~', '删除线'],
-  ['`代码`', '行内代码'],
-  ['[文字](https://…)', '链接'],
-  ['- 条目', '无序列表'],
-  ['1. 条目', '有序列表'],
-  ['> 引用', '引用'],
-  ['# 标题', '标题'],
-  ['---', '分隔线'],
+  ['**bold**', 'compose.body.bold'],
+  ['*italic*', 'compose.body.italic'],
+  ['~~strike~~', 'compose.body.strike'],
+  ['`code`', 'compose.body.inlineCode'],
+  ['[text](https://…)', 'compose.body.insertLink'],
+  ['- item', 'compose.body.unorderedList'],
+  ['1. item', 'compose.body.orderedList'],
+  ['> quote', 'compose.body.quote'],
+  ['# heading', 'compose.body.title'],
+  ['---', 'compose.body.divider'],
 ]
 
 interface EditResult {
@@ -145,6 +147,7 @@ export function ComposeBodyField({
   value: string
   onChange: (next: string) => void
 }) {
+  const { t } = useTranslation('mail')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelection = useRef<{ start: number; end: number } | null>(null)
   const [view, setView] = useState<'write' | 'preview'>('write')
@@ -209,7 +212,7 @@ export function ComposeBodyField({
 
   function insertLink() {
     const { start, end } = selection()
-    const label = value.slice(start, end) || '链接文字'
+    const label = value.slice(start, end) || t('compose.body.linkText')
     const snippet = `[${label}](https://)`
     const urlStart = start + label.length + 3
     apply({
@@ -221,7 +224,7 @@ export function ComposeBodyField({
 
   function insertCodeBlock() {
     const { start, end } = selection()
-    const selected = value.slice(start, end) || '代码'
+    const selected = value.slice(start, end) || t('compose.body.codeText')
     const head = `${start > 0 && value[start - 1] !== '\n' ? '\n' : ''}\`\`\`\n`
     const tail = `\n\`\`\`${end < value.length && value[end] !== '\n' ? '\n' : ''}`
     const bodyStart = start + head.length
@@ -338,7 +341,9 @@ export function ComposeBodyField({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-body-medium text-text-primary">正文</span>
+        <span className="text-body-medium text-text-primary">
+          {t('compose.body.title')}
+        </span>
         {mode === 'markdown' ? (
           <SegmentedControl
             selectedKeys={[view]}
@@ -346,10 +351,14 @@ export function ComposeBodyField({
               const next = Array.from(keys)[0]
               if (next === 'write' || next === 'preview') setView(next)
             }}
-            aria-label="正文视图"
+            aria-label={t('compose.body.view')}
           >
-            <SegmentedControlItem id="write">编写</SegmentedControlItem>
-            <SegmentedControlItem id="preview">预览</SegmentedControlItem>
+            <SegmentedControlItem id="write">
+              {t('compose.body.write')}
+            </SegmentedControlItem>
+            <SegmentedControlItem id="preview">
+              {t('compose.body.preview')}
+            </SegmentedControlItem>
           </SegmentedControl>
         ) : null}
         <div className="ms-auto">
@@ -362,10 +371,12 @@ export function ComposeBodyField({
                 setView('write')
               }
             }}
-            aria-label="正文格式"
+            aria-label={t('compose.body.format')}
           >
             <SegmentedControlItem id="markdown">Markdown</SegmentedControlItem>
-            <SegmentedControlItem id="plain">纯文本</SegmentedControlItem>
+            <SegmentedControlItem id="plain">
+              {t('compose.body.plain')}
+            </SegmentedControlItem>
           </SegmentedControl>
         </div>
       </div>
@@ -383,72 +394,72 @@ export function ComposeBodyField({
           >
             <ToolbarButton
               icon={RiBold}
-              label="加粗"
-              hint="加粗（⌘B）"
+              label={t('compose.body.bold')}
+              hint={t('compose.body.boldHint')}
               onClick={() => wrap('**')}
               disabled={marksDisabled}
             />
             <ToolbarButton
               icon={RiItalic}
-              label="斜体"
-              hint="斜体（⌘I）"
+              label={t('compose.body.italic')}
+              hint={t('compose.body.italicHint')}
               onClick={() => wrap('*')}
               disabled={marksDisabled}
             />
             <ToolbarButton
               icon={RiStrikethrough}
-              label="删除线"
-              hint="删除线"
+              label={t('compose.body.strike')}
+              hint={t('compose.body.strikeHint')}
               onClick={() => wrap('~~')}
               disabled={marksDisabled}
             />
             <ToolbarButton
               icon={RiCodeLine}
-              label="行内代码"
-              hint="行内代码（⌘E）"
+              label={t('compose.body.inlineCode')}
+              hint={t('compose.body.inlineCodeHint')}
               onClick={() => wrap('`')}
               disabled={marksDisabled}
             />
             <span className="mx-1 h-4 w-px bg-separator-border" aria-hidden />
             <ToolbarButton
               icon={RiLinkM}
-              label="插入链接"
-              hint="插入链接（⌘K）"
+              label={t('compose.body.insertLink')}
+              hint={t('compose.body.insertLinkHint')}
               onClick={insertLink}
               disabled={marksDisabled}
             />
             <ToolbarButton
               icon={RiListUnordered}
-              label="无序列表"
-              hint="无序列表"
+              label={t('compose.body.unorderedList')}
+              hint={t('compose.body.unorderedListHint')}
               onClick={() => toggleLinePrefix('- ', BULLET_PREFIX)}
               disabled={marksDisabled}
             />
             <ToolbarButton
               icon={RiListOrdered}
-              label="有序列表"
-              hint="有序列表"
+              label={t('compose.body.orderedList')}
+              hint={t('compose.body.orderedListHint')}
               onClick={() => toggleLinePrefix('1. ', ORDERED_PREFIX)}
               disabled={marksDisabled}
             />
             <ToolbarButton
               icon={RiDoubleQuotesL}
-              label="引用"
-              hint="引用"
+              label={t('compose.body.quote')}
+              hint={t('compose.body.quoteHint')}
               onClick={() => toggleLinePrefix('> ', QUOTE_PREFIX)}
               disabled={marksDisabled}
             />
             <ToolbarButton
               icon={RiTerminalBoxLine}
-              label="代码块"
-              hint="代码块"
+              label={t('compose.body.codeBlock')}
+              hint={t('compose.body.codeBlockHint')}
               onClick={insertCodeBlock}
               disabled={marksDisabled}
             />
             <ToolbarButton
               icon={RiSeparator}
-              label="分隔线"
-              hint="分隔线"
+              label={t('compose.body.divider')}
+              hint={t('compose.body.dividerHint')}
               onClick={insertRule}
               disabled={marksDisabled}
             />
@@ -456,8 +467,8 @@ export function ComposeBodyField({
             <div className="ms-auto flex items-center gap-1">
               <ToolbarButton
                 icon={RiQuestionLine}
-                label="Markdown 语法"
-                hint="Markdown 语法"
+                label={t('compose.body.markdownSyntax')}
+                hint={t('compose.body.markdownSyntaxHint')}
                 onClick={() => setShowHelp((current) => !current)}
                 pressed={showHelp}
               />
@@ -482,7 +493,7 @@ export function ComposeBodyField({
 
           {view === 'preview' ? (
             <iframe
-              title="邮件预览"
+              title={t('compose.body.previewTitle')}
               // 与阅读页同一套沙箱：不给 allow-scripts，预览内容无法执行脚本
               sandbox="allow-popups allow-popups-to-escape-sandbox"
               referrerPolicy="no-referrer"
@@ -494,8 +505,8 @@ export function ComposeBodyField({
           ) : (
             <TextareaBase
               ref={textareaRef}
-              aria-label="正文"
-              placeholder="支持 Markdown：**粗体**、- 列表、> 引用、[文字](链接)"
+              aria-label={t('compose.body.aria')}
+              placeholder={t('compose.body.markdownPlaceholder')}
               value={value}
               onChange={(event) => onChange(event.target.value)}
               onKeyDown={handleKeyDown}
@@ -508,8 +519,8 @@ export function ComposeBodyField({
         </div>
       ) : (
         <TextareaBase
-          aria-label="正文"
-          placeholder="请输入邮件正文内容"
+          aria-label={t('compose.body.aria')}
+          placeholder={t('compose.body.plainPlaceholder')}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           rows={EDITOR_ROWS}
@@ -520,8 +531,8 @@ export function ComposeBodyField({
 
       <p className="text-caption-1-regular text-text-tertiary">
         {mode === 'markdown'
-          ? 'Markdown 会渲染成富文本发送；单个换行即断行，空行分段。预览与收件人看到的一致。'
-          : '纯文本按原样发送，收件方会按段落自动换行。'}
+          ? t('compose.body.markdownHint')
+          : t('compose.body.plainHint')}
       </p>
     </div>
   )

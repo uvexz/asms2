@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiAttachment2, RiCloseLine, RiSendPlaneLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -77,6 +78,7 @@ export function ComposeModal({
   /** 本机草稿按用户隔离，避免共享浏览器上串号 */
   draftOwnerId?: string
 }) {
+  const { t } = useTranslation(['mail', 'common'])
   const queryClient = useQueryClient()
   const quota = useQuery({ ...quotaQuery, enabled: isOpen })
   // 发件与发送附件权限按等级解析；加载完成前不禁用，最终以服务端校验为准
@@ -238,23 +240,23 @@ export function ComposeModal({
   async function submit() {
     if (sending) return
     if (!allowSend) {
-      toast.error('当前等级不允许发信')
+      toast.error(t('compose.errNoSend'))
       return
     }
     if (attachments.length > 0 && !allowSendAttachments) {
-      toast.error('当前等级不支持发送附件')
+      toast.error(t('compose.errNoAttachment'))
       return
     }
     if (!fromId) {
-      toast.error('请选择发件邮箱')
+      toast.error(t('compose.errSelectFrom'))
       return
     }
     if (!to.trim()) {
-      toast.error('请填写收件人')
+      toast.error(t('compose.errNoRecipient'))
       return
     }
     if (!text.trim()) {
-      toast.error('邮件内容不能为空')
+      toast.error(t('compose.errEmptyBody'))
       return
     }
 
@@ -263,14 +265,14 @@ export function ComposeModal({
     const bodyText = rendered ? rendered.text : text
     const bodyHtml = rendered?.html || undefined
     if (!bodyText.trim() && !bodyHtml) {
-      toast.error('邮件内容不能为空')
+      toast.error(t('compose.errEmptyBody'))
       return
     }
     if (
       bodyText.length > MAX_MARKDOWN_CHARS ||
       (bodyHtml?.length ?? 0) > MAX_HTML_CHARS
     ) {
-      toast.error('正文过长，请精简后再发送')
+      toast.error(t('compose.errBodyTooLong'))
       return
     }
 
@@ -324,7 +326,7 @@ export function ComposeModal({
       if (token !== sendTokenRef.current) return
       setStatusText(null)
       clearDraft()
-      toast.success('邮件已发送')
+      toast.success(t('compose.sent'))
       // 只刷新列表首页与配额；不再把无限列表的全部分页重取一遍
       void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
       requestMailRefresh()
@@ -334,7 +336,7 @@ export function ComposeModal({
       // 避免用户重开写信后生成新键导致重复发送。
       if (token !== sendTokenRef.current) return
       setUncertain({ key: draftKey, fromMailboxId: fromId })
-      toast.error('发送结果未知，请稍后用同一幂等键查询或重试')
+      toast.error(t('compose.errUncertain'))
     } finally {
       if (token === sendTokenRef.current) setSending(false)
     }
@@ -345,20 +347,24 @@ export function ComposeModal({
     const next = [...attachments]
     for (const file of Array.from(files)) {
       if (next.length >= MAX_ATTACHMENTS) {
-        toast.error(`最多添加 ${MAX_ATTACHMENTS} 个附件`)
+        toast.error(
+          t('compose.errTooManyAttachments', { max: MAX_ATTACHMENTS }),
+        )
         break
       }
       if (file.size === 0) {
-        toast.error(`${file.name} 是空文件`)
+        toast.error(t('compose.errEmptyFile', { name: file.name }))
         continue
       }
       if (file.size > MAX_ATTACHMENT_BYTES) {
-        toast.error(`${file.name} 超过 10MB`)
+        toast.error(
+          t('compose.errFileTooLarge', { name: file.name, size: '10MB' }),
+        )
         continue
       }
       const total = next.reduce((sum, item) => sum + item.size, 0) + file.size
       if (total > MAX_ATTACHMENT_BYTES) {
-        toast.error('附件合计不能超过 10MB')
+        toast.error(t('compose.errTotalTooLarge', { size: '10MB' }))
         break
       }
       try {
@@ -371,7 +377,7 @@ export function ComposeModal({
           content,
         })
       } catch {
-        toast.error(`读取 ${file.name} 失败`)
+        toast.error(t('compose.errReadFile', { name: file.name }))
       }
     }
     setAttachments(next)
@@ -390,12 +396,12 @@ export function ComposeModal({
       return
     }
     const labels: Record<string, string> = {
-      pending: '排队中',
-      processing: '发送中',
-      submitted: '已提交服务商',
-      succeeded: '已发送',
-      failed: '发送失败',
-      uncertain: '结果未知，请核对服务商后台',
+      pending: t('compose.status.queued'),
+      processing: t('compose.status.processing'),
+      submitted: t('compose.status.submitted'),
+      succeeded: t('compose.status.succeeded'),
+      failed: t('compose.status.failed'),
+      uncertain: t('compose.status.uncertain'),
     }
     setStatusText(
       `${labels[result.data.status] ?? result.data.status}（${new Date(
@@ -414,23 +420,26 @@ export function ComposeModal({
       {(renderProps) => (
         <>
           <ModalHeader
-            title="写信"
+            title={t('compose.title')}
             description={
               quota.data
-                ? `今日还可发送 ${quota.data.remaining}/${quota.data.limit} 封`
-                : '正在读取额度…'
+                ? t('compose.quotaRemaining', {
+                    remaining: quota.data.remaining,
+                    limit: quota.data.limit,
+                  })
+                : t('compose.quotaLoading')
             }
             icon={RiSendPlaneLine}
           />
           <ModalBody className="flex flex-col gap-3">
             {!allowSend ? (
               <p className="rounded-lg border border-border-error-default bg-background-tertiary-default p-3 text-caption-1-regular text-text-error-primary">
-                当前等级不允许发信，请联系管理员调整等级。
+                {t('compose.noSendPermission')}
               </p>
             ) : null}
             <Select
-              label="发件邮箱"
-              placeholder="选择发件邮箱"
+              label={t('compose.from')}
+              placeholder={t('compose.selectFrom')}
               selectedKey={fromId}
               onSelectionChange={(key) => setFromId(String(key))}
               isDisabled={sendable.length === 0}
@@ -445,14 +454,14 @@ export function ComposeModal({
             {sendable.length === 0 ? (
               <p className="rounded-lg bg-background-tertiary-default p-3 text-caption-1-regular text-text-secondary">
                 {allowTempSend
-                  ? '暂无可用于发信的邮箱，请先在侧边栏创建一个邮箱。'
-                  : '当前仅支持使用主邮箱发信，请先创建一个主邮箱。'}
+                  ? t('compose.noSendMailbox')
+                  : t('compose.noPermanentMailbox')}
               </p>
             ) : null}
 
             {draftRestored ? (
               <div className="flex flex-wrap items-center gap-2 text-caption-1-regular text-text-tertiary">
-                <span>已恢复上次未发送的本机草稿（只保存在此浏览器）。</span>
+                <span>{t('compose.draftRestored')}</span>
                 <button
                   type="button"
                   className="text-accent-700 hover:underline"
@@ -467,14 +476,14 @@ export function ComposeModal({
                     clearDraft()
                   }}
                 >
-                  清除草稿
+                  {t('compose.clearDraft')}
                 </button>
               </div>
             ) : null}
 
             <Input
-              label="收件人"
-              placeholder="输入收件人地址，多个用逗号分隔"
+              label={t('compose.to')}
+              placeholder={t('compose.toPlaceholder')}
               value={to}
               onChange={setTo}
               inputDir="ltr"
@@ -485,8 +494,8 @@ export function ComposeModal({
 
             {showCc ? (
               <Input
-                label="抄送"
-                placeholder="可选"
+                label={t('compose.cc')}
+                placeholder={t('compose.ccPlaceholder')}
                 value={cc}
                 onChange={setCc}
                 inputDir="ltr"
@@ -497,8 +506,8 @@ export function ComposeModal({
 
             {showBcc ? (
               <Input
-                label="密送"
-                placeholder="可选，收件人看不到"
+                label={t('compose.bcc')}
+                placeholder={t('compose.bccPlaceholder')}
                 value={bcc}
                 onChange={setBcc}
                 inputDir="ltr"
@@ -515,7 +524,7 @@ export function ComposeModal({
                     className="w-fit text-caption-1-medium text-accent-700 hover:underline"
                     onClick={() => setShowCc(true)}
                   >
-                    + 添加抄送
+                    {t('compose.addCc')}
                   </button>
                 ) : null}
                 {!showBcc ? (
@@ -524,7 +533,7 @@ export function ComposeModal({
                     className="w-fit text-caption-1-medium text-accent-700 hover:underline"
                     onClick={() => setShowBcc(true)}
                   >
-                    + 添加密送
+                    {t('compose.addBcc')}
                   </button>
                 ) : null}
               </div>
@@ -542,12 +551,15 @@ export function ComposeModal({
                     !allowSendAttachments
                   }
                 >
-                  添加附件
+                  {t('compose.addAttachment')}
                 </Button>
                 <span className="text-caption-1-regular text-text-tertiary">
                   {allowSendAttachments
-                    ? `最多 ${MAX_ATTACHMENTS} 个，合计不超过 10MB`
-                    : '当前等级不支持发送附件'}
+                    ? t('compose.attachmentsHint', {
+                        max: MAX_ATTACHMENTS,
+                        size: '10MB',
+                      })
+                    : t('compose.attachmentsDisabled')}
                 </span>
               </div>
               <input
@@ -578,7 +590,9 @@ export function ComposeModal({
                   <IconButton
                     size="small"
                     icon={RiCloseLine}
-                    aria-label={`移除 ${item.filename}`}
+                    aria-label={t('compose.removeAttachment', {
+                      name: item.filename,
+                    })}
                     onClick={() =>
                       setAttachments((current) =>
                         current.filter((file) => file.key !== item.key),
@@ -590,8 +604,8 @@ export function ComposeModal({
             </div>
 
             <Input
-              label="主题"
-              placeholder="邮件主题"
+              label={t('compose.subject')}
+              placeholder={t('compose.subjectPlaceholder')}
               value={subject}
               onChange={setSubject}
             />
@@ -605,10 +619,10 @@ export function ComposeModal({
             {uncertain ? (
               <div className="rounded-lg border border-border-button-default bg-background-tertiary-default p-3">
                 <p className="text-caption-1-medium text-text-primary">
-                  发送结果待确认
+                  {t('compose.statusPending')}
                 </p>
                 <p className="mt-1 text-caption-1-regular text-text-secondary">
-                  网络或服务商超时，邮件可能已经发出。不要直接重写一封；可用下方幂等键查询状态。
+                  {t('compose.statusHint')}
                 </p>
                 <p className="mt-2 break-all font-mono text-caption-1-regular text-text-tertiary">
                   {uncertain.key}
@@ -619,7 +633,7 @@ export function ComposeModal({
                     variant="secondary"
                     onClick={() => void checkStatus()}
                   >
-                    查询状态
+                    {t('compose.queryStatus')}
                   </Button>
                   {statusText ? (
                     <span className="text-caption-1-regular text-text-secondary">
@@ -632,14 +646,14 @@ export function ComposeModal({
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
-              取消
+              {t('compose.cancel')}
             </Button>
             <Button
               leadingIcon={RiSendPlaneLine}
               onClick={submit}
               disabled={sending || sendable.length === 0 || !allowSend}
             >
-              {sending ? '发送中…' : '发送'}
+              {sending ? t('compose.sending') : t('compose.send')}
             </Button>
           </ModalFooter>
         </>

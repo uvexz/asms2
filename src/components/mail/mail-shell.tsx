@@ -165,7 +165,7 @@ function RailContent({
       <SidebarAccount />
 
       <Button className="w-full" leadingIcon={RiAddLine} onClick={onCompose}>
-        {t('compose')}
+        {t('composeAction')}
       </Button>
 
       <SidebarNav>
@@ -275,13 +275,13 @@ function RailContent({
                 <IconButton
                   size="small"
                   icon={RiFileCopyLine}
-                  aria-label="复制地址"
+                  aria-label={t('copyAddress')}
                   onClick={() => void copy(selected.address)}
                 />
                 <IconButton
                   size="small"
                   icon={RiDeleteBinLine}
-                  aria-label="删除邮箱"
+                  aria-label={t('deleteMailbox')}
                   onClick={() => setDeleting(selected)}
                 />
               </div>
