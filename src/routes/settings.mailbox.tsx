@@ -4,6 +4,7 @@ import {
   getRouteApi,
   useNavigate,
 } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   useInfiniteQuery,
   useQuery,
@@ -43,39 +44,58 @@ import { queryKeys } from '#/lib/query-keys'
 import { listUncertainSendsFn, removeMailboxFn } from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 const rootApi = getRouteApi('__root__')
 
-function formatTtl(minutes: number): string {
-  if (minutes % 60 === 0) return `${minutes / 60} 小时`
-  return `${minutes} 分钟`
+type TranslateLike = (...args: never[]) => unknown
+
+function tr(
+  t: TranslateLike,
+  key: string,
+  options?: Record<string, unknown>,
+): string {
+  return String(
+    (t as unknown as (k: string, o?: Record<string, unknown>) => unknown)(
+      key,
+      options,
+    ),
+  )
+}
+
+function formatTtl(minutes: number, t: TranslateLike): string {
+  if (minutes % 60 === 0) {
+    return tr(t, 'settings:mailbox.ttlHours', { count: minutes / 60 })
+  }
+  return tr(t, 'settings:mailbox.ttlMinutes', { count: minutes })
 }
 
 export const Route = createFileRoute('/settings/mailbox')({
-  head: pageHead('邮箱管理 · 个人设置'),
+  head: pageHead('settings:mailbox.pageTitle'),
   component: MailboxSettingsPage,
 })
 
-async function copyAddress(address: string) {
+async function copyAddress(address: string, t: TranslateLike) {
   try {
     await navigator.clipboard.writeText(address)
-    toast.success('地址已复制')
+    toast.success(tr(t, 'settings:mailbox.addressCopied'))
   } catch {
-    toast.error('复制失败，请手动复制')
+    toast.error(tr(t, 'settings:mailbox.copyFailed'))
   }
 }
 
-function statusText(item: MailboxView) {
+function statusText(item: MailboxView, t: TranslateLike, locale: string) {
   if (item.kind === 'permanent') return null
-  if (item.retained) return '已永久保留'
-  if (item.status === 'expired') return '已失效'
-  return remainingLabel(item.expiresAt)
+  if (item.retained) return tr(t, 'settings:mailbox.statusRetained')
+  if (item.status === 'expired') return tr(t, 'settings:mailbox.statusExpired')
+  return remainingLabel(item.expiresAt, locale)
 }
 
 function MailboxSettingsPage() {
   const { site } = rootApi.useLoaderData()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { t, i18n } = useTranslation(['settings', 'common'])
   const query = useInfiniteQuery(mailboxesInfiniteQuery())
   const uncertainQuery = useQuery({
     queryKey: queryKeys.uncertainSends,
@@ -106,10 +126,10 @@ function MailboxSettingsPage() {
     if (!deleting) return
     const result = await removeMailboxFn({ data: { id: deleting.id } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
-    toast.success('邮箱已删除')
+    toast.success(t('mailbox.deleted'))
     removeMailboxFromCaches(queryClient, deleting.id)
     setDeleting(null)
     void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
@@ -127,7 +147,7 @@ function MailboxSettingsPage() {
         const payload = (await response.json().catch(() => null)) as {
           error?: { message?: string }
         } | null
-        throw new Error(payload?.error?.message ?? '导出失败')
+        throw new Error(payload?.error?.message ?? t('mailbox.exportFailed'))
       }
       const blob = await response.blob()
       const disposition = response.headers.get('content-disposition') ?? ''
@@ -142,11 +162,9 @@ function MailboxSettingsPage() {
       anchor.download = filename
       anchor.click()
       URL.revokeObjectURL(url)
-      toast.success('邮箱已导出')
+      toast.success(t('mailbox.exported'))
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : '导出失败，请稍后重试',
-      )
+      toast.error(localizeError(t, error))
     } finally {
       setExportingId(null)
     }
@@ -159,7 +177,7 @@ function MailboxSettingsPage() {
     return (
       <div className="flex flex-col gap-2">
         {items.map((item) => {
-          const status = statusText(item)
+          const status = statusText(item, t, i18n.language)
           const expired = item.status === 'expired'
           return (
             <div
@@ -192,13 +210,13 @@ function MailboxSettingsPage() {
                 <IconButton
                   size="small"
                   icon={RiFileCopyLine}
-                  aria-label={`复制 ${item.address}`}
-                  onClick={() => void copyAddress(item.address)}
+                  aria-label={t('mailbox.copyAria', { address: item.address })}
+                  onClick={() => void copyAddress(item.address, t)}
                 />
                 <IconButton
                   size="small"
                   icon={RiMailOpenLine}
-                  aria-label={`查看 ${item.address} 的邮件`}
+                  aria-label={t('mailbox.viewAria', { address: item.address })}
                   onClick={() =>
                     void navigate({
                       to: '/mail',
@@ -209,7 +227,9 @@ function MailboxSettingsPage() {
                 <IconButton
                   size="small"
                   icon={RiDownloadLine}
-                  aria-label={`导出 ${item.address} 的 MBOX`}
+                  aria-label={t('mailbox.exportAria', {
+                    address: item.address,
+                  })}
                   aria-busy={exportingId === item.id}
                   disabled={Boolean(exportingId)}
                   onClick={() => void exportMbox(item)}
@@ -217,7 +237,9 @@ function MailboxSettingsPage() {
                 <IconButton
                   size="small"
                   icon={RiDeleteBinLine}
-                  aria-label={`删除 ${item.address}`}
+                  aria-label={t('mailbox.deleteAria', {
+                    address: item.address,
+                  })}
                   onClick={() => setDeleting(item)}
                 />
               </div>
@@ -232,9 +254,11 @@ function MailboxSettingsPage() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-title-2-medium text-text-primary">邮箱管理</h2>
+          <h2 className="text-title-2-medium text-text-primary">
+            {t('mailbox.heading')}
+          </h2>
           <p className="mt-1 text-body-regular text-text-secondary">
-            统一查看、复制、删除你名下的主邮箱与别名邮箱。
+            {t('mailbox.description')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -244,28 +268,28 @@ function MailboxSettingsPage() {
             leadingIcon={RiRefreshLine}
             onClick={() => void query.refetch()}
           >
-            刷新
+            {t('mailbox.refresh')}
           </Button>
           <Button
             size="small"
             leadingIcon={RiAddLine}
             onClick={() => setCreateOpen(true)}
           >
-            新建邮箱
+            {t('mailbox.newMailbox')}
           </Button>
         </div>
       </div>
 
       {query.isLoading ? (
         <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-          <Spinner className="size-4" /> 加载中…
+          <Spinner className="size-4" /> {t('mailbox.loading')}
         </div>
       ) : null}
 
       {query.isError ? (
         <ErrorState
           compact
-          title="读取邮箱失败"
+          title={t('mailbox.loadFailed')}
           error={query.error}
           onRetry={() => void query.refetch()}
           className="py-4"
@@ -274,8 +298,10 @@ function MailboxSettingsPage() {
 
       {uncertainQuery.data && uncertainQuery.data.length > 0 ? (
         <PageSection
-          title={`待确认的发件（${uncertainQuery.data.length}）`}
-          description="网络或服务商超时导致结果未知。系统不会自动重发；请先核对服务商后台，确认未送达后再重新发送。"
+          title={t('mailbox.uncertainTitle', {
+            count: uncertainQuery.data.length,
+          })}
+          description={t('mailbox.uncertainDescription')}
         >
           <div className="flex flex-col gap-2">
             {uncertainQuery.data.map((item) => (
@@ -285,14 +311,15 @@ function MailboxSettingsPage() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-body-medium text-text-primary">
-                    {item.subject || '（无主题）'}
+                    {item.subject || t('mailbox.noSubject')}
                   </span>
                   <time className="text-caption-1-regular text-text-tertiary">
-                    {formatDateTime(item.updatedAt)}
+                    {formatDateTime(item.updatedAt, i18n.language)}
                   </time>
                 </div>
                 <p className="break-all text-caption-1-regular text-text-secondary">
-                  {item.mailboxAddress} → {item.to.join(', ') || '（无收件人）'}
+                  {item.mailboxAddress} →
+                  {item.to.join(', ') || t('mailbox.noRecipient')}
                 </p>
                 {item.error ? (
                   <p className="break-all text-caption-1-regular text-text-error-primary">
@@ -306,17 +333,19 @@ function MailboxSettingsPage() {
       ) : null}
 
       <PageSection
-        title={`主邮箱（${permanent.length}）`}
-        description="永久有效，可正常收发"
+        title={t('mailbox.permanentTitle', { count: permanent.length })}
+        description={t('mailbox.permanentDescription')}
       >
-        {renderList(permanent, '还没有主邮箱')}
+        {renderList(permanent, t('mailbox.noPermanent'))}
       </PageSection>
 
       <PageSection
-        title={`别名邮箱（${temp.length}）`}
-        description={`创建后 ${formatTtl(site.tempTtlMinutes)} 内收到任意邮件即永久保留，否则自动失效`}
+        title={t('mailbox.tempTitle', { count: temp.length })}
+        description={t('mailbox.tempDescription', {
+          ttl: formatTtl(site.tempTtlMinutes, t),
+        })}
       >
-        {renderList(temp, '还没有别名邮箱')}
+        {renderList(temp, t('mailbox.noTemp'))}
       </PageSection>
 
       {query.hasNextPage ? (
@@ -327,7 +356,9 @@ function MailboxSettingsPage() {
             onClick={() => void query.fetchNextPage()}
             disabled={query.isFetchingNextPage}
           >
-            {query.isFetchingNextPage ? '加载中…' : '加载更多邮箱'}
+            {query.isFetchingNextPage
+              ? t('mailbox.loading')
+              : t('mailbox.loadMore')}
           </Button>
         </div>
       ) : null}
@@ -339,13 +370,13 @@ function MailboxSettingsPage() {
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="删除邮箱"
+        title={t('mailbox.deleteTitle')}
         description={
           deleting
-            ? `确定删除「${deleting.address}」吗？删除后将无法再查看该邮箱中的邮件或继续收信，且该地址在冷却期内不能被重新注册。`
+            ? t('mailbox.deleteConfirm', { address: deleting.address })
             : ''
         }
-        pendingLabel="删除中…"
+        pendingLabel={t('mailbox.deleting')}
         onConfirm={remove}
       />
     </div>
