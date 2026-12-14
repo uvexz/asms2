@@ -63,41 +63,45 @@ export function AddProviderModal({
     }
     const providerLabel = label.trim() || meta.name
     setPhase('saving')
-    const result = await adminCreateProviderFn({
-      data: {
-        kind,
-        label: providerLabel,
-        apiKey: apiKey.trim(),
-        accountId: meta.needsAccountId ? accountId.trim() : null,
-        apiBaseUrl: apiBaseUrl.trim() || null,
-        isDefaultForSend: isDefault,
-      },
-    })
-    if (!result.ok) {
+    try {
+      const result = await adminCreateProviderFn({
+        data: {
+          kind,
+          label: providerLabel,
+          apiKey: apiKey.trim(),
+          accountId: meta.needsAccountId ? accountId.trim() : null,
+          apiBaseUrl: apiBaseUrl.trim() || null,
+          isDefaultForSend: isDefault,
+        },
+      })
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+
+      toast.success('服务商已添加')
+      onCreated()
+
+      // 保存成功后立刻按账号读一次域名，失败不阻塞服务商创建
+      setPhase('discovering')
+      const discovered = await adminDiscoverProviderDomainsFn({
+        data: { providerConfigId: result.data.id },
+      })
+      setApiKey('')
+      setAccountId('')
+      setApiBaseUrl('')
+      onOpenChange(false)
+
+      if (!discovered.ok) {
+        toast.error(`未能自动发现域名：${discovered.error.message}`)
+        return
+      }
+      onDiscovered(result.data.id, providerLabel, discovered.data.domains)
+    } catch {
+      toast.error('保存失败，请检查网络后重试')
+    } finally {
       setPhase('idle')
-      toast.error(result.error.message)
-      return
     }
-
-    toast.success('服务商已添加')
-    onCreated()
-
-    // 保存成功后立刻按账号读一次域名，失败不阻塞服务商创建
-    setPhase('discovering')
-    const discovered = await adminDiscoverProviderDomainsFn({
-      data: { providerConfigId: result.data.id },
-    })
-    setPhase('idle')
-    setApiKey('')
-    setAccountId('')
-    setApiBaseUrl('')
-    onOpenChange(false)
-
-    if (!discovered.ok) {
-      toast.error(`未能自动发现域名：${discovered.error.message}`)
-      return
-    }
-    onDiscovered(result.data.id, providerLabel, discovered.data.domains)
   }
 
   return (

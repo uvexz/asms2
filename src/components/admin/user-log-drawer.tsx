@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ComponentType } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import {
   RiErrorWarningLine,
   RiHistoryLine,
@@ -35,8 +35,14 @@ import { auditActionLabel } from '#/lib/audit-labels'
 import { queryKeys } from '#/lib/query-keys'
 import { cx } from '#/utils/cx'
 
-async function loadUserLog(id: string, limit: number) {
-  return unwrap(await adminGetUserLogFn({ data: { id, limit } }))
+const LOG_PAGE_SIZE = 50
+
+async function loadUserLog(id: string, offset: number) {
+  return unwrap(
+    await adminGetUserLogFn({
+      data: { id, limit: LOG_PAGE_SIZE, offset },
+    }),
+  )
 }
 
 type UserLogData = Awaited<ReturnType<typeof loadUserLog>>
@@ -235,13 +241,14 @@ function UserLogContent({
   name: string
   levelName?: string
 }) {
-  const [limit, setLimit] = useState(50)
   const [filter, setFilter] = useState<ActivityFilter>('all')
 
-  const query = useQuery({
-    queryKey: queryKeys.admin.users.log(userId, limit),
-    queryFn: async () => loadUserLog(userId, limit),
-    placeholderData: keepPreviousData,
+  const query = useInfiniteQuery({
+    queryKey: [...queryKeys.admin.users.log(userId), 'pages'],
+    queryFn: async ({ pageParam }) => loadUserLog(userId, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) =>
+      last.hasMore ? all.length * LOG_PAGE_SIZE : undefined,
     staleTime: 5_000,
   })
 
@@ -263,14 +270,16 @@ function UserLogContent({
     )
   }
 
-  const data = query.data
+  const pages = query.data?.pages ?? []
+  const data = pages.at(-1)
+  const activity = pages.flatMap((page) => page.activity)
   if (!data) return null
 
   const { stats, user } = data
   const filtered =
     filter === 'all'
-      ? data.activity
-      : data.activity.filter((row) => activityCategory(row.action) === filter)
+      ? activity
+      : activity.filter((row) => activityCategory(row.action) === filter)
   const usage = [...data.dailyUsage].reverse()
 
   return (
@@ -351,7 +360,7 @@ function UserLogContent({
 
         {filtered.length === 0 ? (
           <EmptyHint>
-            {data.activity.length === 0
+            {activity.length === 0
               ? '暂无活动记录。日志从现在开始记录，更早的行为可查看下方会话与邮箱。'
               : '该分类下暂无记录'}
           </EmptyHint>
@@ -368,10 +377,10 @@ function UserLogContent({
             <Button
               variant="secondary"
               size="small"
-              onClick={() => setLimit((value) => value + 50)}
-              disabled={query.isFetching}
+              onClick={() => void query.fetchNextPage()}
+              disabled={query.isFetchingNextPage}
             >
-              {query.isFetching ? '加载中…' : '加载更多'}
+              {query.isFetchingNextPage ? '加载中…' : '加载更多'}
             </Button>
           </div>
         ) : null}

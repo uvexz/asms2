@@ -55,6 +55,7 @@ bun run db:migrate
    | `DATABASE_AUTH_TOKEN`   | Turso token                                   |
    | `BETTER_AUTH_SECRET`    | `openssl rand -base64 32`                     |
    | `BETTER_AUTH_URL`       | `https://mail.example.com`,与正式域名完全一致 |
+   | `TRUSTED_PROXIES`       | 平台回源网段；缺失会让限流退化成全站共享桶    |
    | `SECRET_ENCRYPTION_KEY` | `openssl rand -base64 32`                     |
    | `CRON_SECRET`           | `openssl rand -hex 16`                        |
    | `BOOTSTRAP_ADMIN_EMAIL` | 首个管理员邮箱                                |

@@ -126,7 +126,8 @@ Authorization: Bearer $ASMS_API_KEY`}
   -d '{"kind":"temp","localPart":"hello1234"}'`}
             />
             <p className="text-caption-1-regular text-text-tertiary">
-              前缀长度:最短长度由账号等级决定,上限取站点配置。域名必须已验证、开启接收,并对该类型开启「允许新建」。
+              前缀长度:最短长度由账号等级决定,上限固定 32
+              位。域名必须已验证、开启接收,并对该类型开启「允许新建」。
             </p>
           </EndpointCard>
 

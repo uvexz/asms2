@@ -8,19 +8,40 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     env:
-      BETTER_AUTH_URL: http://127.0.0.1:3000
+      DATABASE_URL: file:./data/ci.db
+      BETTER_AUTH_URL: https://ci.asms2.example
       BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
       SECRET_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
       CRON_SECRET: ci-only-cron-secret
-      NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
       - run: bun run lint
       - run: bun run check
       - run: bun run test
+        env:
+          NODE_ENV: test
+          BETTER_AUTH_URL: http://127.0.0.1:3000
+      # 用 production 模式构建，避免 CI 的 test 环境把 React/Vite 的非生产分支
+      # 打进产物，导致「构建绿灯」与真实发布产物不一致。
       - run: bun run build
+        env:
+          NODE_ENV: production
+      - name: Smoke test production server
+        run: |
+          NODE_ENV=production PORT=3000 node .output/server/index.mjs > /tmp/asms2.log 2>&1 &
+          server_pid=$!
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health > /tmp/health.json; then break; fi
+            sleep 1
+          done
+          cat /tmp/health.json
+          kill "$server_pid"
+          grep -q '"ok":true' /tmp/health.json

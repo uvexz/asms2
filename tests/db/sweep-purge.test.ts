@@ -214,12 +214,16 @@ describe('sweep 清理完整性', () => {
   })
 
   it('sweep 租约：同一时刻只允许一个实例运行，释放后可重新获取', async () => {
-    await releaseSweepLease()
-    expect(await acquireSweepLease()).toBe(true)
-    expect(await acquireSweepLease()).toBe(false)
-    await releaseSweepLease()
-    expect(await acquireSweepLease()).toBe(true)
-    await releaseSweepLease()
+    const first = await acquireSweepLease()
+    expect(first).not.toBeNull()
+    expect(await acquireSweepLease()).toBeNull()
+    await releaseSweepLease(first!)
+    const second = await acquireSweepLease()
+    expect(second).not.toBeNull()
+    // 旧 owner 不能释放新租约
+    await releaseSweepLease(first!)
+    expect(await acquireSweepLease()).toBeNull()
+    await releaseSweepLease(second!)
   })
 
   it('sweep 成功后写入运行时间，供 /api/health 读取', async () => {

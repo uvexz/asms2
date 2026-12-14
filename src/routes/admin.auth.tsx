@@ -51,6 +51,9 @@ function AdminAuth() {
   const [addOpen, setAddOpen] = useState(false)
   const [editing, setEditing] = useState<LoginMethodRow | null>(null)
   const [deleting, setDeleting] = useState<LoginMethodRow | null>(null)
+  const [confirmDisable, setConfirmDisable] = useState<LoginMethodRow | null>(
+    null,
+  )
   const [whitelistSaving, setWhitelistSaving] = useState(false)
   // 服务端未配置 BETTER_AUTH_URL 时用当前访问域名兜底;effect 保证 SSR 期间不读 window
   const [origin, setOrigin] = useState('')
@@ -84,7 +87,15 @@ function AdminAuth() {
     await router.invalidate()
   }
 
-  async function toggle(method: LoginMethodRow, enabled: boolean) {
+  function toggle(method: LoginMethodRow, enabled: boolean) {
+    if (!enabled) {
+      setConfirmDisable(method)
+      return
+    }
+    void applyToggle(method, enabled)
+  }
+
+  async function applyToggle(method: LoginMethodRow, enabled: boolean) {
     const result = await adminUpdateLoginMethodFn({
       data: { id: method.id, enabled },
     })
@@ -313,6 +324,27 @@ function AdminAuth() {
           if (!open) setEditing(null)
         }}
         onSaved={() => void refresh()}
+      />
+
+      <AlertDialog
+        isOpen={Boolean(confirmDisable)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDisable(null)
+        }}
+        title="停用登录方式"
+        description={
+          confirmDisable
+            ? `确定停用「${confirmDisable.displayName || methodMeta(confirmDisable.kind).label}」吗？停用后用户不能再通过该方式登录。`
+            : ''
+        }
+        confirmLabel="停用"
+        cancelLabel="取消"
+        pendingLabel="处理中…"
+        onConfirm={async () => {
+          const target = confirmDisable
+          setConfirmDisable(null)
+          if (target) await applyToggle(target, false)
+        }}
       />
 
       <AlertDialog

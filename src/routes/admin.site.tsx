@@ -275,6 +275,7 @@ function AdminSite() {
                 ) : null}
               </div>
               <Switch
+                aria-label={field.label}
                 isSelected={Boolean(form[field.key])}
                 onChange={(selected) => set(field.key, selected as never)}
               />

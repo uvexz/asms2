@@ -34,7 +34,12 @@ import {
 
 import { getReservedWords } from './address'
 import { decideInboundForUser, isSenderBlocked } from './blocklist'
-import { makeSnippet, sanitizeEmailHtml, sanitizedHtmlToText } from './content'
+import {
+  makeSnippet,
+  sanitizeEmailHtml,
+  sanitizedHtmlToText,
+  serializeHeaders,
+} from './content'
 import { inboundDiagnostic } from './diagnostic-payload'
 import { storeInlineAttachments } from './attachment-store'
 import { decideSpamForUser } from './spam'
@@ -206,6 +211,7 @@ export async function ingestInbound(params: {
       sendLimit: user.sendLimit,
       domainProviderConfigId: domain.providerConfigId,
       domainReceivingEnabled: domain.receivingEnabled,
+      domainStatus: domain.status,
     })
     .from(mailbox)
     .innerJoin(user, eq(user.id, mailbox.userId))
@@ -215,10 +221,11 @@ export async function ingestInbound(params: {
   const byAddress = new Map(candidates.map((row) => [row.mailbox.address, row]))
   const matched = recipients
     .map((item) => {
-      const direct = byAddress.get(item.address)
-      if (direct) return direct
       const fallback = adminFallback.get(item.address)
-      return fallback ? byAddress.get(fallback) : undefined
+      // 保留前缀统一转投同域名 admin@；admin@ 不存在时按 unrouted 处理，
+      // 不能因为管理员恰好注册了 postmaster@ 就绕过转发规则。
+      if (fallback) return byAddress.get(fallback)
+      return byAddress.get(item.address)
     })
     .find(Boolean)
 
@@ -246,6 +253,9 @@ export async function ingestInbound(params: {
   // 防止共享账号（如 Resend 团队级 Webhook）往本站任意域名注入来信
   if (matched.domainProviderConfigId !== providerConfigId) {
     return unrouted('provider_mismatch')
+  }
+  if (matched.domainStatus !== 'verified') {
+    return unrouted('domain_disabled')
   }
   if (!matched.domainReceivingEnabled) return unrouted('domain_disabled')
   if (target.status === 'disabled') return unrouted('mailbox_disabled')
@@ -390,7 +400,7 @@ export async function ingestInbound(params: {
       // 原文不落库:渲染只用净化后的版本,避免规则出现两套
       htmlSanitized: sanitized || null,
       textBody: plain || null,
-      headersJson: JSON.stringify(headers).slice(0, 20_000),
+      headersJson: serializeHeaders(headers),
     }),
     db
       .update(mailbox)

@@ -31,8 +31,9 @@ export const Route = createFileRoute('/verify-email')({
       throw redirect({ to: '/login' })
     }
     if (
-      !context.session.emailVerificationRequired ||
-      context.session.emailVerified
+      context.session.emailVerified ||
+      (!context.session.emailVerificationRequired &&
+        !context.session.canVerifyEmail)
     ) {
       throw redirect({ to: '/mail', search: { folder: 'inbox' } })
     }

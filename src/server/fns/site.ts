@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 
 import { getPublicLoginConfig } from '#/server/auth/public-providers'
 import { getFreshSession } from '#/server/auth/guards'
+import { isBootstrapAdminCandidate } from '#/server/auth'
 import { createPowChallenge } from '#/server/auth/pow'
 import { findLevel, getLevelsCache } from '#/server/levels'
 import { getPublicSiteConfig, getSiteSettings } from '#/server/settings'
@@ -53,6 +54,10 @@ export const getSessionFn = createServerFn({ method: 'GET' }).handler(
         (session.user as { emailVerified?: boolean }).emailVerified,
       ),
       emailVerificationRequired: settings?.emailVerificationRequired ?? false,
+      // 未强制验证时，引导管理员候选仍需要一封验证邮件才能提权
+      canVerifyEmail:
+        Boolean(settings?.emailVerificationRequired) ||
+        isBootstrapAdminCandidate(session.user.email),
       mailboxLimit:
         (session.user as { mailboxLimit?: number | null }).mailboxLimit ?? null,
       sendLimit:

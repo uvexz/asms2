@@ -36,7 +36,9 @@ export const Route = createFileRoute('/api/events')({
           }
 
           const encoder = new TextEncoder()
-          const lastEventId = request.headers.get('last-event-id')
+          const lastEventId =
+            request.headers.get('last-event-id') ??
+            new URL(request.url).searchParams.get('lastEventId')
           let closed = false
           let heartbeat: ReturnType<typeof setInterval> | null = null
           let unsubscribe: () => void = () => undefined
@@ -77,6 +79,13 @@ export const Route = createFileRoute('/api/events')({
                 send(
                   `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
                 )
+              }
+
+              // 初始发送期间可能已被客户端取消：不要再注册订阅和定时器，
+              // 否则会留下一个永远不被清理的心跳与监听器。
+              if (closed || request.signal.aborted) {
+                cleanup()
+                return
               }
 
               unsubscribe = subscribeUserEvents(user.id, (event) => {

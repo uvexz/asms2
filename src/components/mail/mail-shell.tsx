@@ -63,7 +63,11 @@ import { ComposeContext } from './compose-context'
 import type { ComposeOptions } from './compose-context'
 import { CreateMailboxModal } from './create-mailbox-modal'
 import { useEventConnection } from '#/lib/events'
-import { CREATE_MAILBOX_EVENT, OPEN_COMPOSE_EVENT } from '#/lib/ui-events'
+import {
+  consumeMailIntent,
+  CREATE_MAILBOX_EVENT,
+  OPEN_COMPOSE_EVENT,
+} from '#/lib/ui-events'
 import { useMailEvents } from '#/hooks/use-mail-events'
 
 import { requestMailRefresh } from './refresh-bus'
@@ -237,7 +241,6 @@ function RailContent({
                 const item = mailboxes.find((m) => m.id === key)
                 if (!item) return
                 select({ mailboxId: item.id, messageId: undefined })
-                void copy(item.address)
               }}
             >
               {permanent.length > 0 ? (
@@ -315,7 +318,10 @@ function RailContent({
             </div>
           ) : null}
         </div>
-        <ScrollFade progress={fade.progress} />
+        <ScrollFade
+          progress={fade.progress}
+          surfaceClassName="from-background-secondary-default"
+        />
       </div>
 
       <div className="rounded-xl border border-separator-border bg-background-primary-default p-3">
@@ -446,6 +452,14 @@ export function MailShell({ children }: { children: ReactNode }) {
       window.removeEventListener(CREATE_MAILBOX_EVENT, onCreate)
     }
   }, [])
+
+  // 从设置/管理页通过命令面板跳转过来时，事件在挂载前就派发了，
+  // 这里消费一次待执行意图。
+  useEffect(() => {
+    const intent = consumeMailIntent()
+    if (intent === 'compose') setComposeOpen(true)
+    if (intent === 'create-mailbox') setCreateOpen(true)
+  }, [])
   const [q, setQ] = useState('')
   const search = mailRoute.useSearch()
   const navigate = useNavigate({ from: '/mail' })
@@ -453,7 +467,7 @@ export function MailShell({ children }: { children: ReactNode }) {
   const mailboxQuery = useInfiniteQuery({
     ...mailboxesInfiniteQuery(),
     // SSE 正常时把轮询降为安全网；断线后自动恢复 60s
-    refetchInterval: sseConnected ? 300_000 : 60_000,
+    refetchInterval: sseConnected ? 120_000 : 60_000,
   })
   const mailboxes = useMemo(() => {
     const seen = new Set<string>()
@@ -495,6 +509,9 @@ export function MailShell({ children }: { children: ReactNode }) {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) {
         return
       }
+      // 任意弹窗打开时不再触发全局快捷键，否则会在对话框后面又开一个写信
+      // 或把焦点移到遮罩后的搜索框。
+      if (target?.closest('[role="dialog"]')) return
       if (event.key === 'c') {
         event.preventDefault()
         setComposeOptions({})

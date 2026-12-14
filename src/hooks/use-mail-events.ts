@@ -26,16 +26,21 @@ export function useMailEvents() {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.message.thread(event.messageId),
         })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.mailboxes })
         return
       }
 
       if (event.type === 'mailbox.changed') {
+        requestMailRefresh()
         void queryClient.invalidateQueries({ queryKey: queryKeys.mailboxes })
         void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
         return
       }
 
-      // 剩下的只能是 send.changed
+      // 剩下的只能是 send.changed：别的标签页 / API / Telegram 发信后，
+      // Sent 列表与配额也要跟着刷新，不能只失效待确认列表。
+      requestMailRefresh()
+      void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.uncertainSends,
       })

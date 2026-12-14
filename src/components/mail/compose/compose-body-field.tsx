@@ -312,10 +312,12 @@ export function ComposeBodyField({
       if (continueList(event)) return
     }
 
-    if (event.key === 'Tab') {
+    // Tab 必须留给键盘焦点移动：截获 Tab 会让用户永远离不开正文编辑器。
+    // 缩进改用 Cmd/Ctrl + ] / [。
+    if (mod && (event.key === ']' || event.key === '[')) {
       event.preventDefault()
       const { start, end } = selection()
-      if (event.shiftKey) {
+      if (event.key === '[') {
         apply(
           applyLineEdit(value, start, end, (line) =>
             line.startsWith('  ') ? line.slice(2) : line.replace(/^\t/, ''),

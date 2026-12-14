@@ -11,7 +11,13 @@
 | `BETTER_AUTH_SECRET`    | ✅       | ≥32 字节随机串                                                   |
 | `BETTER_AUTH_URL`       | ✅       | 对外地址，如 `https://mail.example.com`；影响 OAuth 回调         |
 | `SECRET_ENCRYPTION_KEY` | ✅       | **32 字节 base64**；丢失后所有服务商/OAuth/Webhook 密钥需重录    |
-| `CRON_SECRET`           | ✅       | `/api/cron/sweep` 的 Bearer Token                                |
+| `CRON_SECRET`           | ✅       | `/api/cron/sweep` 的 Bearer Token（≥16 字符）                    |
+| `TRUSTED_PROXIES`       | 反代必填 | 可信反代/CDN 回源网段；缺失会退化成全站共享限流桶                |
+| `CLIENT_IP_HEADERS`     | 可选     | 客户端 IP 请求头，默认 `x-forwarded-for`                         |
+| `WEBHOOK_RATE_LIMIT`    | 可选     | 单 IP Webhook 每分钟上限，默认 600                               |
+| `CSP_MODE`              | 可选     | `enforce`（默认）/ `report-only` / `off`                         |
+| `POW_MAX_NUMBER`        | 可选     | 工作量证明难度上限，默认 100000                                  |
+| `SSE_ENABLED`           | 可选     | 默认开启；不支持长连接的平台设为 0                               |
 | `BOOTSTRAP_ADMIN_EMAIL` | 建议     | 首个管理员邮箱，仅在站内无管理员时自动提权                       |
 
 ```bash
@@ -32,7 +38,7 @@ node .output/server/index.mjs
 ```
 
 - 构建出来是个自包含的 Node 服务（Nitro `node-server`），默认监听 3000。
-- Node 需要 `^20.19.0 || >=22.12.0`(Vite 8 的要求,和 `nitro` 的 engines 一致)。`better-sqlite3` 早就移掉了，不用编译原生模块，libSQL 自带绑定。
+- Node 需要 `>=22.12.0`（`@tanstack/react-start` 与 Vite 8 的要求）；仓库提供 `.nvmrc` / `.node-version`。`better-sqlite3` 早就移掉了，不用编译原生模块，libSQL 自带绑定。
 - 健康检查别只探端口，请求 `/login` 更有意义——它要过 SSR 和数据库。
 - **上线后第一件事：让管理员注册 `admin@<域名>` 主邮箱**。`postmaster`、`abuse`、`noreply` 这些保留前缀的来信会统一转投到它，用来接功能和职能邮件；不建，这些信就按 unrouted 处理了。
 
@@ -124,7 +130,7 @@ server {
 
 ### 4.1 实时事件（SSE）
 
-面板默认通过 `GET /api/events` 接收事件，SSE 连通时列表轮询降为 5 分钟，断线自动恢复 20s/60s。
+面板默认通过 `GET /api/events` 接收事件，SSE 连通时列表/邮箱轮询降为 60s/120s，断线自动恢复 20s/60s 并带 `Last-Event-ID` 重连。
 
 - **自托管单实例**：默认开启，无需额外配置。
 - **Nginx**：给 `/api/events` 单独关闭缓冲，否则事件会被攒住：
@@ -143,7 +149,7 @@ server {
 
 - **Vercel / Amplify / EdgeOne**：函数有执行时长限制，长连接会被截断，请设置 `SSE_ENABLED=0`；客户端会自动回退轮询。
 - **Cloudflare Workers**：可以流式返回，但受 CPU/连接时长限制；建议先设 `SSE_ENABLED=0`，实测后再开。
-- **多实例**：进程内事件只到达处理该请求的实例，其他实例上的客户端最多晚 5 分钟；需要严格实时请再加 `user_event` outbox（见 `docs/next-build.md` 7.6）。
+- **多实例**：进程内事件只到达处理该请求的实例，其他实例上的客户端最多晚 1–2 分钟（轮询兜底）；需要严格实时请再加 `user_event` outbox。
 
 ## 5. 备份与回滚
 

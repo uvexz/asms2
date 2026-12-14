@@ -6,6 +6,8 @@ export function MessageHeader({
   fromAddress,
   replyTo,
   to,
+  cc,
+  bcc,
   mailboxAddress,
   direction,
   attachmentCount,
@@ -15,6 +17,8 @@ export function MessageHeader({
   fromAddress: string
   replyTo: string[]
   to: string[]
+  cc: string[]
+  bcc: string[]
   mailboxAddress: string
   direction: 'inbound' | 'outbound'
   attachmentCount: number
@@ -33,6 +37,10 @@ export function MessageHeader({
           <span>回复至 {replyTo[0]}</span>
         ) : null}
         {to.length > 0 ? <span>发给 {to.join(', ')}</span> : null}
+        {cc.length > 0 ? <span>抄送 {cc.join(', ')}</span> : null}
+        {direction === 'outbound' && bcc.length > 0 ? (
+          <span>密送 {bcc.join(', ')}</span>
+        ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip color="neutral">{mailboxAddress}</Chip>

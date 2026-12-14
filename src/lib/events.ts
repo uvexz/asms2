@@ -21,6 +21,7 @@ let connected = false
 let retry = 0
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let visibilityBound = false
+let lastEventId: string | null = null
 
 function setConnected(value: boolean) {
   if (connected === value) return
@@ -41,6 +42,7 @@ function remember(id: string): boolean {
 
 function dispatch(event: UserEvent) {
   if (!remember(event.id)) return
+  if (event.id) lastEventId = event.id
   for (const listener of listeners) {
     try {
       listener(event)
@@ -52,9 +54,10 @@ function dispatch(event: UserEvent) {
 
 function scheduleReconnect() {
   if (listeners.size === 0 || reconnectTimer) return
-  if (retry >= 6) return
   const delay = Math.min(30_000, 1_000 * 2 ** retry) + Math.random() * 500
-  retry += 1
+  // 保留有限退避后继续重试：永久放弃会让断线后的标签页再也收不到实时事件，
+  // 只能等轮询或手动刷新。
+  retry = Math.min(retry + 1, 6)
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null
     connect()
@@ -65,7 +68,10 @@ function connect() {
   if (typeof window === 'undefined' || !('EventSource' in window)) return
   if (source || document.visibilityState === 'hidden') return
 
-  source = new EventSource('/api/events')
+  const url = lastEventId
+    ? `/api/events?lastEventId=${encodeURIComponent(lastEventId)}`
+    : '/api/events'
+  source = new EventSource(url)
 
   source.onopen = () => {
     retry = 0

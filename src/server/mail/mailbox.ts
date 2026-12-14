@@ -178,6 +178,55 @@ export async function listMailboxes(
   )
 }
 
+/** 单个邮箱视图（API Key 绑定单邮箱时用，不能先分页再过滤）。 */
+export async function getMailboxView(
+  userId: string,
+  mailboxId: string,
+): Promise<MailboxView> {
+  const row = (
+    await db
+      .select({
+        id: mailbox.id,
+        address: mailbox.address,
+        localPart: mailbox.localPart,
+        displayName: mailbox.displayName,
+        kind: mailbox.kind,
+        status: mailbox.status,
+        domainId: mailbox.domainId,
+        domain: domain.hostname,
+        expiresAt: mailbox.expiresAt,
+        retainedAt: mailbox.retainedAt,
+        lastReceivedAt: mailbox.lastReceivedAt,
+        createdAt: mailbox.createdAt,
+      })
+      .from(mailbox)
+      .leftJoin(domain, eq(domain.id, mailbox.domainId))
+      .where(
+        and(
+          eq(mailbox.id, mailboxId),
+          eq(mailbox.userId, userId),
+          visibleMailboxFilter(),
+        ),
+      )
+      .limit(1)
+  ).at(0)
+  if (!row) throw new AppError('not_found', '邮箱不存在', 404)
+
+  const unread = (
+    await db
+      .select({ count: sql<number>`count(*)` })
+      .from(message)
+      .where(
+        and(
+          eq(message.mailboxId, mailboxId),
+          eq(message.folder, 'inbox'),
+          eq(message.isRead, false),
+        ),
+      )
+  ).at(0)
+  return toView({ ...row, unread: Number(unread?.count ?? 0) })
+}
+
 export async function getMailboxOrThrow(
   userId: string,
   mailboxId: string,
@@ -297,26 +346,34 @@ export async function createMailbox(
     input.kind === 'permanent'
       ? caps.permanentMailboxLimit
       : caps.tempCreatePerHour
-  // 冷却期检查：地址被删除/失效后一段时间内不允许被任何人重新注册
-  const cooldownMs =
-    (input.kind === 'temp'
-      ? settings.tempCooldownHours * 3600
-      : settings.permanentCooldownDays * 86400) * 1000
-  const tombstone = (
-    await db
-      .select({ id: mailbox.id })
-      .from(mailbox)
-      .where(
-        and(
-          eq(mailbox.domainId, targetDomain.id),
-          eq(mailbox.localPart, localPart),
-          eq(mailbox.status, 'deleted'),
-          gt(mailbox.deletedAt, new Date(now - cooldownMs)),
-        ),
-      )
-      .limit(1)
-  ).at(0)
-  if (tombstone) {
+  // 冷却期检查：地址被删除/失效后一段时间内不允许被任何人重新注册。
+  // 冷却期按**墓碑自身的类型**计算：永久邮箱墓碑 30 天，不能因为用同一地址
+  // 新建别名邮箱就提前释放；反过来临时墓碑也不该阻塞永久地址过久。
+  const tempCooldownMs = settings.tempCooldownHours * 3600 * 1000
+  const permanentCooldownMs = settings.permanentCooldownDays * 86400 * 1000
+  const maxCooldownMs = Math.max(tempCooldownMs, permanentCooldownMs)
+  const tombstones = await db
+    .select({
+      id: mailbox.id,
+      kind: mailbox.kind,
+      deletedAt: mailbox.deletedAt,
+    })
+    .from(mailbox)
+    .where(
+      and(
+        eq(mailbox.domainId, targetDomain.id),
+        eq(mailbox.localPart, localPart),
+        eq(mailbox.status, 'deleted'),
+        gt(mailbox.deletedAt, new Date(now - maxCooldownMs)),
+      ),
+    )
+  const tombstoneBlocked = tombstones.some((row) => {
+    const deletedAt = row.deletedAt?.getTime()
+    if (!deletedAt) return false
+    const cooldown = row.kind === 'temp' ? tempCooldownMs : permanentCooldownMs
+    return deletedAt > now - cooldown
+  })
+  if (tombstoneBlocked) {
     throw new AppError('address_taken', '该地址刚被释放，冷却期内不可注册', 409)
   }
 

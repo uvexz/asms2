@@ -358,6 +358,8 @@ export function MessageReader({
               fromAddress={message.fromAddress}
               replyTo={message.replyTo}
               to={message.to}
+              cc={message.cc}
+              bcc={message.bcc}
               mailboxAddress={message.mailboxAddress}
               direction={message.direction}
               attachmentCount={message.attachments.length}
@@ -394,50 +396,52 @@ export function MessageReader({
               onAllowImages={() => setAllowImages(true)}
             />
 
-            {message.direction === 'inbound' ? (
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button
-                  variant="secondary"
-                  leadingIcon={RiCornerUpLeftLine}
-                  title={replyDisabledHint}
-                  disabled={!canReply}
-                  onClick={() => openReply(false)}
-                >
-                  回复
-                </Button>
-                <Button
-                  variant="secondary"
-                  leadingIcon={RiReplyAllLine}
-                  title={replyDisabledHint}
-                  disabled={!canReply}
-                  onClick={() => openReply(true)}
-                >
-                  回复全部
-                </Button>
-                <Button
-                  variant="secondary"
-                  leadingIcon={RiShareForwardLine}
-                  title={replyDisabledHint}
-                  disabled={!canReply}
-                  onClick={openForward}
-                >
-                  转发
-                </Button>
-                <ButtonLink
-                  variant="secondary"
-                  leadingIcon={RiDownloadLine}
-                  href={`/api/messages/${encodeURIComponent(message.id)}/eml`}
-                  download
-                >
-                  导出 EML
-                </ButtonLink>
-                {replyDisabledHint ? (
-                  <span className="text-caption-1-regular text-text-tertiary">
-                    {replyDisabledHint}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              {message.direction === 'inbound' ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    leadingIcon={RiCornerUpLeftLine}
+                    title={replyDisabledHint}
+                    disabled={!canReply}
+                    onClick={() => openReply(false)}
+                  >
+                    回复
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    leadingIcon={RiReplyAllLine}
+                    title={replyDisabledHint}
+                    disabled={!canReply}
+                    onClick={() => openReply(true)}
+                  >
+                    回复全部
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    leadingIcon={RiShareForwardLine}
+                    title={replyDisabledHint}
+                    disabled={!canReply}
+                    onClick={openForward}
+                  >
+                    转发
+                  </Button>
+                </>
+              ) : null}
+              <ButtonLink
+                variant="secondary"
+                leadingIcon={RiDownloadLine}
+                href={`/api/messages/${encodeURIComponent(message.id)}/eml`}
+                download
+              >
+                导出 EML
+              </ButtonLink>
+              {message.direction === 'inbound' && replyDisabledHint ? (
+                <span className="text-caption-1-regular text-text-tertiary">
+                  {replyDisabledHint}
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
         <ScrollFade progress={progress} />

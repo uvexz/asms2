@@ -90,23 +90,28 @@ export function AddWebhookModal({
       return
     }
     setLoading(true)
-    const result = await adminCreateWebhookFn({
-      data: {
-        id: reservedId,
-        providerConfigId: providerId,
-        label: label.trim() || '收件回调',
-        signingSecret: secret.trim(),
-      },
-    })
-    setLoading(false)
-    if (!result.ok) {
-      toast.error(result.error.message)
-      return
+    try {
+      const result = await adminCreateWebhookFn({
+        data: {
+          id: reservedId,
+          providerConfigId: providerId,
+          label: label.trim() || '收件回调',
+          signingSecret: secret.trim(),
+        },
+      })
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+      toast.success('端点已创建,回调地址已生效')
+      setSecret('')
+      onCreated()
+      onOpenChange(false)
+    } catch {
+      toast.error('创建失败，请检查网络后重试')
+    } finally {
+      setLoading(false)
     }
-    toast.success('端点已创建,回调地址已生效')
-    setSecret('')
-    onCreated()
-    onOpenChange(false)
   }
 
   return (

@@ -78,15 +78,16 @@ bunx wrangler secret put CRON_SECRET
 
 注意首次部署的顺序:Worker 不存在时 `wrangler secret put` 会失败。先 `wrangler deploy` 建出 Worker,再补 secret;secret 写完立即生效,不用重新部署。
 
-| 变量                    | 值                                            |
-| ----------------------- | --------------------------------------------- |
-| `DATABASE_URL`          | `libsql://asms2-xxx.turso.io`                 |
-| `DATABASE_AUTH_TOKEN`   | Turso token                                   |
-| `BETTER_AUTH_SECRET`    | `openssl rand -base64 32`                     |
-| `BETTER_AUTH_URL`       | `https://mail.example.com`,与正式域名完全一致 |
-| `SECRET_ENCRYPTION_KEY` | `openssl rand -base64 32`                     |
-| `CRON_SECRET`           | `openssl rand -hex 16`                        |
-| `BOOTSTRAP_ADMIN_EMAIL` | 首个管理员邮箱                                |
+| 变量                    | 值                                                             |
+| ----------------------- | -------------------------------------------------------------- |
+| `DATABASE_URL`          | `libsql://asms2-xxx.turso.io`                                  |
+| `DATABASE_AUTH_TOKEN`   | Turso token                                                    |
+| `BETTER_AUTH_SECRET`    | `openssl rand -base64 32`                                      |
+| `BETTER_AUTH_URL`       | `https://mail.example.com`,与正式域名完全一致                  |
+| `TRUSTED_PROXIES`       | 平台回源网段；缺失会让限流退化成全站共享桶（见 deployment.md） |
+| `SECRET_ENCRYPTION_KEY` | `openssl rand -base64 32`                                      |
+| `CRON_SECRET`           | `openssl rand -hex 16`                                         |
+| `BOOTSTRAP_ADMIN_EMAIL` | 首个管理员邮箱                                                 |
 
 ## 6. 绑定域名
 

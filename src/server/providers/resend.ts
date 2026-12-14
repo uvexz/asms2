@@ -32,7 +32,7 @@ function toProviderError(error: ResendErrorShape | null): ProviderError {
   return new ProviderError(error?.message ?? 'Resend 请求失败', {
     code: error?.name ?? 'provider_error',
     httpStatus: status,
-    retryable: status === 429 || status >= 500,
+    retryable: status === 408 || status === 429 || status >= 500,
   })
 }
 

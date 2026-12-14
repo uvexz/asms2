@@ -6,7 +6,12 @@ import { ftsInsert } from '#/server/mail/fts'
 import { mailbox, message, messageBody, user } from '#/db/schema'
 import { isUniqueConstraintError } from '#/server/errors'
 
-import { escapeHtml, makeSnippet, sanitizeEmailHtml } from './content'
+import {
+  escapeHtml,
+  makeSnippet,
+  sanitizeEmailHtml,
+  serializeHeaders,
+} from './content'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
 
@@ -165,7 +170,7 @@ export async function deliverWelcomeMessage(params: {
         messageId,
         htmlSanitized: html,
         textBody: text,
-        headersJson: JSON.stringify(headers).slice(0, 20_000),
+        headersJson: serializeHeaders(headers),
       }),
       ftsInsert({
         messageId,

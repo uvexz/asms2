@@ -111,6 +111,7 @@ function AdminStorage() {
             </p>
           </div>
           <Switch
+            aria-label="开启附件下载"
             isSelected={form.enabled}
             onChange={(v) => set('enabled', v)}
           />
@@ -183,6 +184,7 @@ function AdminStorage() {
               </p>
             </div>
             <Switch
+              aria-label="使用路径风格访问"
               isSelected={form.forcePathStyle}
               onChange={(v) => set('forcePathStyle', v)}
             />

@@ -39,6 +39,16 @@ async function purge(table: 'message_body' | 'attachment'): Promise<number> {
 }
 
 async function main() {
+  const remote = (process.env.DATABASE_URL ?? '').startsWith('libsql://')
+  const confirmed = process.argv.includes('--yes')
+  if (remote && !confirmed) {
+    throw new Error(
+      'DATABASE_URL 指向远程 libSQL；确认要清理请追加 --yes（建议先备份）',
+    )
+  }
+  console.log(
+    `[purge-orphans] target: ${process.env.DATABASE_URL ?? 'file:./data/asms2.db'}`,
+  )
   const bodies = await purge('message_body')
   const attachments = await purge('attachment')
   console.log(

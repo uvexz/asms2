@@ -13,15 +13,27 @@ import { encryptSecret } from '#/server/crypto/secret-box'
 import { createMailbox, listMailboxes } from '#/server/mail/mailbox'
 
 async function main() {
+  // 只看 NODE_ENV 不够：生产部署通常直接 `node .output/...`，单独跑的
+  // 脚本不会继承 production。必须显式拒绝远程库与 production。
   if (process.env.NODE_ENV === 'production') {
     throw new Error('生产环境禁止执行 seed-demo')
+  }
+  const databaseUrl = process.env.DATABASE_URL ?? ''
+  if (!databaseUrl.startsWith('file:')) {
+    throw new Error(
+      `seed-demo 只允许写入本地 SQLite，当前 DATABASE_URL 指向远程库：${databaseUrl}`,
+    )
   }
   const admins = await db
     .select()
     .from(user)
     .where(eq(user.role, 'admin'))
     .limit(1)
-  if (admins.length === 0) throw new Error('no admin user')
+  if (admins.length === 0) {
+    throw new Error(
+      '站内还没有管理员：请先注册 BOOTSTRAP_ADMIN_EMAIL 账号并完成邮箱验证，再运行 seed-demo',
+    )
+  }
   const admin = admins[0]
 
   const configs = await db.select().from(providerConfig).limit(1)

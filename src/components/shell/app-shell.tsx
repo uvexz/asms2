@@ -32,6 +32,12 @@ export function AppShell({
         fixed ? 'h-dvh overflow-hidden' : 'min-h-dvh',
       )}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background-primary-default focus:px-3 focus:py-2 focus:text-body-medium focus:text-text-primary"
+      >
+        跳到主要内容
+      </a>
       <aside className="hidden w-[272px] shrink-0 flex-col border-e border-separator-border bg-background-secondary-default p-3 lg:flex">
         {sidebar(closeNav)}
       </aside>
@@ -61,9 +67,16 @@ export function AppShell({
           <CommandPalette />
         </header>
         {fixed ? (
-          <main className="flex min-h-0 flex-1">{children}</main>
+          <main id="main-content" className="flex min-h-0 flex-1">
+            {children}
+          </main>
         ) : (
-          <div className={cx('p-4 md:p-6', contentClassName)}>{children}</div>
+          <main
+            id="main-content"
+            className={cx('p-4 md:p-6', contentClassName)}
+          >
+            {children}
+          </main>
         )}
       </div>
     </div>

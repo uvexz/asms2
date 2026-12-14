@@ -1,12 +1,13 @@
 import { createServerFn } from '@tanstack/react-start'
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '#/db/client'
-import { domain, mailbox, providerConfig } from '#/db/schema'
+import { domain, mailbox, providerConfig, userLevel } from '#/db/schema'
 import { requireAdmin } from '#/server/auth/guards'
 import { invalidatePublicLoginConfig } from '#/server/auth/public-providers'
 import { AppError, attempt } from '#/server/errors'
 import { getProviderById } from '#/server/mail/provider-config'
+import { bumpLevelsVersion } from '#/server/levels-cache'
 import type { DnsRecord } from '#/server/providers'
 
 import { idPart, audit } from './shared'
@@ -181,6 +182,20 @@ export const adminUpdateDomainFn = createServerFn({ method: 'POST' })
       if (updated.length === 0) {
         throw new AppError('not_found', '域名不存在', 404)
       }
+      // 默认域是单值语义：打开一个就清掉其他域的同一标记，
+      // 否则列表会出现多个「默认」，实际选中谁取决于排序。
+      if (patch.isDefaultPermanent) {
+        await db
+          .update(domain)
+          .set({ isDefaultPermanent: false })
+          .where(and(eq(domain.isDefaultPermanent, true), ne(domain.id, id)))
+      }
+      if (patch.isDefaultTemp) {
+        await db
+          .update(domain)
+          .set({ isDefaultTemp: false })
+          .where(and(eq(domain.isDefaultTemp, true), ne(domain.id, id)))
+      }
       invalidatePublicLoginConfig()
       await audit(actor.id, 'domain.update', 'domain', id, patch)
       return { id }
@@ -234,11 +249,56 @@ export const adminDeleteDomainFn = createServerFn({ method: 'POST' })
       const used = await db
         .select({ count: sql<number>`count(*)` })
         .from(mailbox)
+        // 墓碑仍引用 domain（外键 restrict），保留期内也会阻塞删除；
+        // 不能只看 status='deleted' 就放行，否则本地库开外键时会直接报错。
         .where(eq(mailbox.domainId, data.id))
       if (Number(used[0]?.count ?? 0) > 0) {
         throw new AppError('conflict', '该域名下仍有邮箱，不能删除', 409)
       }
-      await db.delete(domain).where(eq(domain.id, data.id))
+      // 清理等级域名白名单里的引用，避免删除后该等级一个可用域名都没有
+      const levelRows = await db
+        .select({
+          id: userLevel.id,
+          permanent: userLevel.permanentDomainIdsJson,
+          temp: userLevel.tempDomainIdsJson,
+        })
+        .from(userLevel)
+      const levelUpdates = []
+      for (const row of levelRows) {
+        const strip = (raw: string | null) => {
+          if (!raw) return raw
+          try {
+            const value = JSON.parse(raw) as unknown
+            if (!Array.isArray(value)) return raw
+            const next = value.filter((item) => item !== data.id)
+            if (next.length === value.length) return raw
+            return JSON.stringify(next)
+          } catch {
+            return raw
+          }
+        }
+        const permanent = strip(row.permanent)
+        const temp = strip(row.temp)
+        if (permanent !== row.permanent || temp !== row.temp) {
+          levelUpdates.push(
+            db
+              .update(userLevel)
+              .set({
+                permanentDomainIdsJson: permanent,
+                tempDomainIdsJson: temp,
+              })
+              .where(eq(userLevel.id, row.id)),
+          )
+        }
+      }
+
+      await db.batch([
+        db.delete(domain).where(eq(domain.id, data.id)),
+        ...(levelUpdates as never[]),
+      ])
+      if (levelUpdates.length > 0) {
+        await bumpLevelsVersion()
+      }
       invalidatePublicLoginConfig()
       await audit(actor.id, 'domain.delete', 'domain', data.id)
       return { id: data.id }

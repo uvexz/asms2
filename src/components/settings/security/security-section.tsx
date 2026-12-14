@@ -11,6 +11,7 @@ import { AlertDialog } from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { PageSection } from '#/components/application/ui/page-section'
+import { ErrorState } from '#/components/application/errors/error-state'
 import { authClient } from '#/lib/auth-client'
 import { loginConfigQuery } from '#/lib/api'
 import { usePowHeaders } from '#/lib/pow-client'
@@ -33,6 +34,7 @@ export function SecuritySection() {
   const passkeyEnabled = authQuery.data?.passkey.enabled ?? false
   const verificationRequired =
     authQuery.data?.emailPassword.verificationRequired ?? false
+  const canVerifyEmail = session?.canVerifyEmail ?? verificationRequired
 
   const [passkeys, setPasskeys] = useState<PasskeyRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -40,6 +42,7 @@ export function SecuritySection() {
   const [adding, setAdding] = useState(false)
   const [sending, setSending] = useState(false)
   const [supported, setSupported] = useState(true)
+  const [passkeyError, setPasskeyError] = useState<unknown>(null)
   const [deleting, setDeleting] = useState<PasskeyRow | null>(null)
 
   useEffect(() => {
@@ -52,11 +55,16 @@ export function SecuritySection() {
 
   async function loadPasskeys() {
     setLoading(true)
+    setPasskeyError(null)
     try {
       const result = await authClient.passkey.listUserPasskeys()
-      if (result.error) return
+      if (result.error) {
+        setPasskeyError(new Error(result.error.message ?? '读取 Passkey 失败'))
+        return
+      }
       setPasskeys(result.data)
-    } catch {
+    } catch (error) {
+      setPasskeyError(error)
       toast.error('读取 Passkey 失败，请检查网络后重试')
     } finally {
       setLoading(false)
@@ -75,7 +83,12 @@ export function SecuritySection() {
         name: name.trim() || undefined,
       })
       if (result.error) {
-        toast.error(result.error.message ?? '绑定 Passkey 失败')
+        const message = result.error.message ?? '绑定 Passkey 失败'
+        toast.error(
+          /SESSION_NOT_FRESH|fresh/i.test(message)
+            ? '当前登录已超过 24 小时，请退出后重新登录再添加 Passkey'
+            : message,
+        )
         return
       }
       toast.success('Passkey 已绑定')
@@ -126,6 +139,16 @@ export function SecuritySection() {
     }
   }
 
+  if (authQuery.isLoading) {
+    return (
+      <PageSection title="登录与安全" description="正在读取站点登录方式">
+        <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
+          <Spinner className="size-4" /> 加载中…
+        </div>
+      </PageSection>
+    )
+  }
+
   return (
     <PageSection
       title="登录与安全"
@@ -138,7 +161,7 @@ export function SecuritySection() {
             {session?.emailVerified ? '已验证' : '未验证'}
           </Chip>
         </div>
-        {verificationRequired && !session?.emailVerified ? (
+        {canVerifyEmail && !session?.emailVerified ? (
           <Button
             size="small"
             variant="secondary"
@@ -149,9 +172,13 @@ export function SecuritySection() {
           </Button>
         ) : null}
       </div>
-      {!verificationRequired ? (
+      {!verificationRequired && !canVerifyEmail ? (
         <p className="mt-1 text-caption-1-regular text-text-tertiary">
           当前站点未强制要求验证邮箱，账号可正常使用全部功能。
+        </p>
+      ) : !verificationRequired && canVerifyEmail && !session?.emailVerified ? (
+        <p className="mt-1 text-caption-1-regular text-text-tertiary">
+          请先完成邮箱验证，验证完成后该账号才能成为站点管理员。
         </p>
       ) : null}
 
@@ -203,7 +230,15 @@ export function SecuritySection() {
                 <Spinner className="size-4" /> 加载中…
               </div>
             ) : null}
-            {!loading && passkeys.length === 0 ? (
+            {!loading && passkeyError ? (
+              <ErrorState
+                compact
+                error={passkeyError}
+                title="读取 Passkey 失败"
+                onRetry={() => void loadPasskeys()}
+              />
+            ) : null}
+            {!loading && !passkeyError && passkeys.length === 0 ? (
               <p className="text-caption-1-regular text-text-tertiary">
                 暂未添加通行密钥。绑定后可使用指纹、面容或设备锁屏快捷登录。
               </p>

@@ -64,15 +64,16 @@ frontend:
 5. 可选:打开 **Enable SSR logging**,日志进 CloudWatch。
 6. Save and deploy。
 
-| 变量                    | 值                                            |
-| ----------------------- | --------------------------------------------- |
-| `DATABASE_URL`          | `libsql://asms2-xxx.turso.io`                 |
-| `DATABASE_AUTH_TOKEN`   | Turso token                                   |
-| `BETTER_AUTH_SECRET`    | `openssl rand -base64 32`                     |
-| `BETTER_AUTH_URL`       | `https://mail.example.com`,与正式域名完全一致 |
-| `SECRET_ENCRYPTION_KEY` | `openssl rand -base64 32`                     |
-| `CRON_SECRET`           | `openssl rand -hex 16`                        |
-| `BOOTSTRAP_ADMIN_EMAIL` | 首个管理员邮箱                                |
+| 变量                    | 值                                                             |
+| ----------------------- | -------------------------------------------------------------- |
+| `DATABASE_URL`          | `libsql://asms2-xxx.turso.io`                                  |
+| `DATABASE_AUTH_TOKEN`   | Turso token                                                    |
+| `BETTER_AUTH_SECRET`    | `openssl rand -base64 32`                                      |
+| `BETTER_AUTH_URL`       | `https://mail.example.com`,与正式域名完全一致                  |
+| `TRUSTED_PROXIES`       | 平台回源网段；缺失会让限流退化成全站共享桶（见 deployment.md） |
+| `SECRET_ENCRYPTION_KEY` | `openssl rand -base64 32`                                      |
+| `CRON_SECRET`           | `openssl rand -hex 16`                                         |
+| `BOOTSTRAP_ADMIN_EMAIL` | 首个管理员邮箱                                                 |
 
 Amplify 的每个分支都有自己的域名(`main.xxxx.amplifyapp.com`)。如果要用自定义域名,先在 **Domain management** 里绑定并等证书,再把 `BETTER_AUTH_URL` 改成自定义域名;在那之前用默认域名测试登录会一直掉线。PR 预览的域名每次变,Better Auth 无法在多个域名上同时工作,预览环境要么不测登录,要么单独建库并单独设 `BETTER_AUTH_URL`。
 

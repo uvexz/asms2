@@ -7,6 +7,7 @@ import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
 import type { ChipColor } from '#/components/base/badges/chip'
 import { Input } from '#/components/base/input/input'
+import { AlertDialog } from '#/components/base/modal/modal'
 import { Select, SelectItem } from '#/components/base/select/select'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
@@ -64,6 +65,11 @@ function AdminMailboxes() {
   const [domainId, setDomainId] = useState<string | null>(null)
   const [offset, setOffset] = useState(0)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<{
+    id: string
+    status: MailboxStatus
+    address: string
+  } | null>(null)
   const [deleting, setDeleting] = useState<{
     id: string
     address: string
@@ -121,7 +127,23 @@ function AdminMailboxes() {
     setSearch(q)
   }
 
-  async function toggle(row: { id: string; status: MailboxStatus }) {
+  async function toggle(row: {
+    id: string
+    status: MailboxStatus
+    address: string
+  }) {
+    if (row.status !== 'disabled') {
+      setConfirming(row)
+      return
+    }
+    await applyToggle(row)
+  }
+
+  async function applyToggle(row: {
+    id: string
+    status: MailboxStatus
+    address: string
+  }) {
     setBusyId(row.id)
     const result = await adminSetMailboxStatusFn({
       data: { id: row.id, disabled: row.status !== 'disabled' },
@@ -158,7 +180,7 @@ function AdminMailboxes() {
     <div className="flex flex-col gap-5">
       <PageSection
         title="邮箱管理"
-        description="查看本站所有邮箱。停用后该地址不再收信，用户侧也无法访问；删除会墓碑化地址并进入保留期。"
+        description="查看本站所有邮箱。停用后该地址不再收信，用户侧不能继续使用收发；删除会墓碑化地址并进入保留期。"
         actions={
           <div className="flex items-end gap-2">
             <Input
@@ -377,6 +399,27 @@ function AdminMailboxes() {
         }
         pendingLabel="删除中…"
         onConfirm={remove}
+      />
+      <AlertDialog
+        isOpen={Boolean(confirming)}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null)
+        }}
+        title="停用邮箱"
+        description={
+          confirming
+            ? `确定停用「${confirming.address}」吗？停用后该邮箱立即停止收信；用户仍可查看、导出并删除该邮箱。`
+            : ''
+        }
+        confirmLabel="停用"
+        cancelLabel="取消"
+        pendingLabel="处理中…"
+        onConfirm={async () => {
+          if (!confirming) return
+          const target = confirming
+          setConfirming(null)
+          await applyToggle(target)
+        }}
       />
     </div>
   )

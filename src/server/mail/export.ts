@@ -7,6 +7,7 @@ import { getActiveStorage } from '#/server/storage/config'
 import { presignGet } from '#/server/storage/s3'
 
 import { getMailboxOrThrow, visibleMailboxFilter } from './mailbox'
+import { parseStoredHeaders } from './content'
 
 const MAX_EXPORT_MESSAGES = 5_000
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
@@ -183,7 +184,7 @@ function buildRawMessage(
   omitted: number,
 ): string {
   const headers = body?.headersJson
-    ? (JSON.parse(body.headersJson) as Record<string, string>)
+    ? parseStoredHeaders(body.headersJson)
     : null
   const entity = bodyEntity(m, body)
   const parts: string[] = []

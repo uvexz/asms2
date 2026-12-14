@@ -110,6 +110,8 @@ export function ComposeModal({
   // 默认 Markdown：写的是源码，发送时渲染成 HTML；切纯文本就是改造前的行为
   const [bodyMode, setBodyMode] = useState<ComposeBodyMode>('markdown')
   const [sending, setSending] = useState(false)
+  // 每次打开写信递增；旧请求晚返回时不能关闭/清空新窗口
+  const sendTokenRef = useRef(0)
   // 每次打开写信是一个新请求；网络中断/结果未知时保留此键重试。
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID())
   // 结果未知时保留幂等键与发件箱，允许用户按同键查询，而不是只能重新写一封
@@ -154,6 +156,8 @@ export function ComposeModal({
     setUncertain(null)
     setStatusText(null)
     setDraftRestored(false)
+    setSending(false)
+    sendTokenRef.current += 1
 
     // 只对「新写信」恢复草稿；回复/转发不应覆盖用户正在写的新邮件
     if (isFreshCompose) {
@@ -271,6 +275,7 @@ export function ComposeModal({
     }
 
     setSending(true)
+    const token = ++sendTokenRef.current
     try {
       const result = await sendMailFn({
         data: {
@@ -300,6 +305,7 @@ export function ComposeModal({
         },
       })
       if (!result.ok) {
+        if (token !== sendTokenRef.current) return
         toast.error(result.error.message)
         // 结果未知时保留原幂等键；明确失败后才换新键，避免重复邮件。
         if (
@@ -315,6 +321,7 @@ export function ComposeModal({
       }
 
       setUncertain(null)
+      if (token !== sendTokenRef.current) return
       setStatusText(null)
       clearDraft()
       toast.success('邮件已发送')
@@ -323,9 +330,13 @@ export function ComposeModal({
       requestMailRefresh()
       onOpenChange(false)
     } catch {
-      toast.error('发送邮件失败，请检查网络后重试')
+      // 网络中断时无法判断服务商是否已受理：保留幂等键并进入待确认状态，
+      // 避免用户重开写信后生成新键导致重复发送。
+      if (token !== sendTokenRef.current) return
+      setUncertain({ key: draftKey, fromMailboxId: fromId })
+      toast.error('发送结果未知，请稍后用同一幂等键查询或重试')
     } finally {
-      setSending(false)
+      if (token === sendTokenRef.current) setSending(false)
     }
   }
 

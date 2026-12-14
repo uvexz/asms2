@@ -2,6 +2,12 @@ import { randomUUID } from 'node:crypto'
 
 import { definePlugin } from 'nitro'
 
+import { assertEnvConfig } from '#/server/env'
+
+// 生产环境在加载 Nitro 插件时即校验必需变量：fail fast，避免服务
+// 带着 localhost/占位密钥“启动成功”后才在请求里暴露问题。
+assertEnvConfig()
+
 const REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/
 const SKIP_PREFIXES = ['/assets/', '/@', '/__']
 const STATIC_FILE_RE =

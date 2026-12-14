@@ -13,7 +13,7 @@ import { admin } from 'better-auth/plugins'
 import { defaultAc } from 'better-auth/plugins/admin/access'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
-import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import * as schema from '#/db/schema'
@@ -69,6 +69,24 @@ export const NO_ADMIN_API_ROLES = {
   user: NO_ADMIN_API_ROLE,
 }
 
+/** 引导管理员目标邮箱（小写归一）；未配置时返回 null */
+export function bootstrapAdminEmail(): string | null {
+  const target = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase()
+  return target || null
+}
+
+/**
+ * 是否为引导管理员候选账号。
+ *
+ * 该候选账号必须完成邮箱验证才能提权，因此验证邮件不能受站点
+ * `emailVerificationRequired` 开关影响——否则默认配置（不要求验证）下
+ * 验证邮件永远不发，全新安装无法产生第一个管理员。
+ */
+export function isBootstrapAdminCandidate(email: string): boolean {
+  const target = bootstrapAdminEmail()
+  return Boolean(target && email.trim().toLowerCase() === target)
+}
+
 async function loadAuthProviders(): Promise<ProviderRow[]> {
   return db.select().from(schema.authProvider)
 }
@@ -82,7 +100,7 @@ async function loadAuthProviders(): Promise<ProviderRow[]> {
  *   - 站点配置读取失败时不提权（fail closed），下次实例重建或账号更新时再试。
  */
 export async function promoteBootstrapAdmin() {
-  const target = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase()
+  const target = bootstrapAdminEmail()
   if (!target) return
 
   const existing = await db
@@ -168,17 +186,9 @@ async function assertApiKeyQuotaAvailable(ctx: BeforeHookContext) {
   const rows = await db
     .select({ id: schema.apikey.id })
     .from(schema.apikey)
-    .where(
-      and(
-        eq(schema.apikey.referenceId, session.user.id),
-        // 已停用或已过期的 Key 不占名额
-        sql`coalesce(${schema.apikey.enabled}, 1) = 1`,
-        or(
-          isNull(schema.apikey.expiresAt),
-          gt(schema.apikey.expiresAt, new Date()),
-        ),
-      ),
-    )
+    // 统计全部未撤销的 Key：只算「启用中」的话，创建满 10 个后停用再建
+    // 就能无限扩张额度（每个 Key 自带独立限流）。
+    .where(eq(schema.apikey.referenceId, session.user.id))
     .limit(MAX_API_KEYS_PER_USER)
 
   if (rows.length < MAX_API_KEYS_PER_USER) return
@@ -186,6 +196,105 @@ async function assertApiKeyQuotaAvailable(ctx: BeforeHookContext) {
   throw new APIError('BAD_REQUEST', {
     message: `最多同时保留 ${MAX_API_KEYS_PER_USER} 个 API Key，请先吊销不再使用的密钥`,
   })
+}
+
+/**
+ * 阻止通过 Better Auth 通用端点解绑邮箱密码账号。
+ *
+ * 自定义 `unlinkSsoAccountFn` 已禁止这件事，但 `/api/auth/unlink-account`
+ * 是插件原样暴露的，只检查「不是最后一个账号」，不区分 credential。
+ * 一旦解绑，`hasCredentialPassword()` 会认为账号没有密码，注销账号时
+ * 就不再要求输入密码，等于绕过「会话被劫持也不能凭 cookie 删号」。
+ */
+async function assertCredentialUnlinkAllowed(ctx: BeforeHookContext) {
+  const session = await getSessionFromCtx(ctx, { disableCookieCache: true })
+  if (!session) return
+  const body = ctx.body as { accountId?: unknown } | undefined
+  const accountId =
+    typeof body?.accountId === 'string' ? body.accountId : undefined
+  if (!accountId) return
+
+  const row = (
+    await db
+      .select({ providerId: schema.account.providerId })
+      .from(schema.account)
+      .where(
+        and(
+          eq(schema.account.id, accountId),
+          eq(schema.account.userId, session.user.id),
+        ),
+      )
+      .limit(1)
+  ).at(0)
+  if (row?.providerId === 'credential') {
+    throw new APIError('FORBIDDEN', {
+      message: '邮箱密码不能在这里解绑',
+    })
+  }
+}
+
+/**
+ * 统计用户「当前真正可用」的登录方式。
+ *
+ * account 行可能在管理员停用某个登录方式后仍然存在，此时它不能再用来登录；
+ * 只按 `account` 行数判断「还剩几种登录方式」会让用户把唯一可用的方式解绑掉。
+ */
+export async function countUsableLoginMethods(
+  userId: string,
+  options: { excludeAccountId?: string; excludePasskey?: boolean } = {},
+): Promise<number> {
+  const [accounts, providers, passkeys] = await Promise.all([
+    db
+      .select({ id: schema.account.id, providerId: schema.account.providerId })
+      .from(schema.account)
+      .where(eq(schema.account.userId, userId)),
+    db
+      .select({
+        providerId: schema.authProvider.providerId,
+        kind: schema.authProvider.kind,
+        enabled: schema.authProvider.enabled,
+      })
+      .from(schema.authProvider),
+    db
+      .select({ id: schema.passkey.id })
+      .from(schema.passkey)
+      .where(eq(schema.passkey.userId, userId)),
+  ])
+
+  const enabledByProvider = new Map(
+    providers
+      .filter((row) => row.enabled)
+      .map((row) => [row.providerId, row.kind]),
+  )
+  const emailEnabled = enabledByProvider.get('email') === 'email'
+  const passkeyEnabled = enabledByProvider.get('passkey') === 'passkey'
+
+  let total = 0
+  for (const row of accounts) {
+    if (options.excludeAccountId && row.id === options.excludeAccountId)
+      continue
+    if (row.providerId === 'credential') {
+      if (emailEnabled) total += 1
+      continue
+    }
+    if (enabledByProvider.has(row.providerId)) total += 1
+  }
+  if (passkeyEnabled && !options.excludePasskey) total += passkeys.length
+  return total
+}
+
+/** 删除最后一个 Passkey 会让纯 Passkey 用户永久失去登录方式 */
+async function assertPasskeyDeleteAllowed(ctx: BeforeHookContext) {
+  const session = await getSessionFromCtx(ctx, { disableCookieCache: true })
+  if (!session) return
+  const remaining = await countUsableLoginMethods(session.user.id, {
+    excludePasskey: true,
+  })
+  if (remaining < 1) {
+    throw new APIError('FORBIDDEN', {
+      message: '至少保留一种登录方式，请先绑定其他账号或设置密码',
+    })
+  }
 }
 
 /**
@@ -200,6 +309,14 @@ const beforeGuard = createAuthMiddleware(async (ctx) => {
   }
   if (path.endsWith('/api-key/create')) {
     await assertApiKeyQuotaAvailable(ctx)
+    return
+  }
+  if (path.endsWith('/unlink-account')) {
+    await assertCredentialUnlinkAllowed(ctx)
+    return
+  }
+  if (path.endsWith('/passkey/delete-passkey')) {
+    await assertPasskeyDeleteAllowed(ctx)
   }
 })
 
@@ -325,10 +442,26 @@ async function buildAuth(): Promise<AuthInstance> {
             }
           }
         : undefined,
+      /**
+       * 密码重置是账号疑似泄露后的止损动作：只撤销 session 不够，
+       * 被窃会话新增的 API Key / Passkey 仍然可以继续登录。这里一并撤销。
+       * 已绑定的第三方账号不删（用户可能以 OAuth 为主登录方式），
+       * 但会话已全部失效，重新登录需要再次走 IdP。
+       */
+      onPasswordReset: async ({ user }: { user: { id: string } }) => {
+        await db.batch([
+          db
+            .delete(schema.apikey)
+            .where(eq(schema.apikey.referenceId, user.id)),
+          db.delete(schema.passkey).where(eq(schema.passkey.userId, user.id)),
+        ])
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
-      autoSignInAfterVerification: true,
+      // 关掉验证链接自动建会话：否则攻击者可把自己的验证链接发给受害者，
+      // 受害者点开就被登录进攻击者账号（登录 CSRF / 会话混淆）。
+      autoSignInAfterVerification: false,
       expiresIn: 60 * 60,
       sendVerificationEmail: async ({
         user,
@@ -338,8 +471,15 @@ async function buildAuth(): Promise<AuthInstance> {
         url: string
       }) => {
         const current = await getSiteSettings()
-        // 开关在请求时读取：管理员关闭后无需重建实例也会停止发信
-        if (!current.emailVerificationRequired) return
+        // 开关在请求时读取：管理员关闭后无需重建实例也会停止发信。
+        // 引导管理员是唯一例外：它必须验证后才能提权，而默认配置不要求验证，
+        // 这里若一起跳过，全新安装就永远拿不到第一个管理员。
+        if (
+          !current.emailVerificationRequired &&
+          !isBootstrapAdminCandidate(user.email)
+        ) {
+          return
+        }
         try {
           await sendVerificationEmail({
             siteName: current.siteName,
@@ -350,6 +490,11 @@ async function buildAuth(): Promise<AuthInstance> {
           // 发信失败不能阻断注册；用户可以稍后在验证页重新发送
           logError('[asms2] verification email failed:', error)
         }
+      },
+      afterEmailVerification: async () => {
+        // 不依赖 user.update 的 databaseHook 是否被内部适配器触发：
+        // 验证完成后直接尝试提权，失败不影响验证本身。
+        await promoteBootstrapAdmin().catch(() => undefined)
       },
     },
     account: {
@@ -395,11 +540,10 @@ async function buildAuth(): Promise<AuthInstance> {
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
-      // better-auth 默认 freshAge=1 天：会话创建超过 1 天后，list-sessions /
-      // revoke-session 等"新鲜会话"端点会返回 SESSION_NOT_FRESH。本站会话 30 天
-      // 有效且每天续期，但 createdAt 不变，导致登录满 1 天后设备列表必然 403。
-      // 改密码等敏感操作本身要求输入原密码，这里关闭新鲜度校验。
-      freshAge: 0,
+      // 新增 Passkey / 解绑账号等敏感端点要求会话足够新鲜。设备列表与
+      // 会话撤销改走项目自建的 server fn（按 userId 直查 session 表），
+      // 因此不再需要为了让设备列表可用而关闭全局新鲜度校验。
+      freshAge: 60 * 60 * 24,
       // 不做 cookie 级会话缓存:封禁/降权/密码重置必须立即生效。
       // 面板服务端函数每次都走 DB 校验,不用缓存换安全窗口。
       cookieCache: { enabled: false },
@@ -522,11 +666,8 @@ async function resolveAuth(taskEpoch: number): Promise<AuthInstance> {
   if (taskEpoch !== epoch) {
     return getAuth()
   }
-  if (cache && cache.version === version) {
-    lastCheckedAt = Date.now()
-    return cache.instance
-  }
-
+  // TTL 到期后无条件重建：版本号只是跨实例变更信号，漏 bump 时
+  // 不能把旧的登录方式配置（含已停用的 OAuth）无限期留在内存里。
   const instance = await buildAuth()
   if (taskEpoch !== epoch) {
     return getAuth()

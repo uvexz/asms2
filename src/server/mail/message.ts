@@ -7,8 +7,10 @@ import { AppError } from '#/server/errors'
 import { containsInsensitive } from '#/server/sql'
 import { parseAddress } from '#/lib/email-address'
 import { ftsMatchIds } from '#/server/mail/fts'
+import { publishUserEvent } from '#/server/events/bus'
 
 import { getMailboxOrThrow, visibleMailboxFilter } from './mailbox'
+import { parseStoredHeaders } from './content'
 
 export type MessageFolder = 'inbox' | 'sent' | 'trash' | 'spam' | 'archive'
 /** 存储 folder + 跨文件夹的虚拟视图 */
@@ -303,7 +305,13 @@ export async function getMessage(
     await db
       .select({
         message: message,
-        body: messageBody,
+        // 列表/详情不需要已废弃的 htmlRaw；headersJson 只在显式要求时返回，
+        // 避免每封邮件把大段原始头从库里拖出来。
+        body: {
+          htmlSanitized: messageBody.htmlSanitized,
+          textBody: messageBody.textBody,
+          headersJson: messageBody.headersJson,
+        },
         mailboxAddress: mailbox.address,
       })
       .from(message)
@@ -354,9 +362,7 @@ export async function getMessage(
     })),
     ...(options.includeHeaders
       ? {
-          headers: row.body?.headersJson
-            ? JSON.parse(row.body.headersJson)
-            : {},
+          headers: parseStoredHeaders(row.body?.headersJson),
         }
       : {}),
   }
@@ -379,6 +385,7 @@ export async function markRead(
     )
     .returning({ id: message.id })
   if (result.length === 0) throw new AppError('not_found', '邮件不存在', 404)
+  publishUserEvent(userId, { type: 'mail.changed', messageId })
 }
 
 export interface MessagePatch {
@@ -432,6 +439,10 @@ export async function updateMessage(
   if (result.length === 0) throw new AppError('not_found', '邮件不存在', 404)
 
   const affected = result[0]
+  publishUserEvent(userId, {
+    type: 'mail.changed',
+    messageId,
+  })
   const changesUnread =
     values.isRead !== undefined || values.folder !== undefined
   if (!changesUnread) {

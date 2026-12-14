@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNotNull, ne, sql } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 import { z } from 'zod'
 
@@ -9,17 +9,20 @@ import {
   auditLog,
   authProvider,
   passkey,
+  session as sessionTable,
   user as userTable,
 } from '#/db/schema'
 import { purgeUserAccount } from '#/server/account/purge'
 import {
   clientIp,
+  getFreshSession,
   requireUser,
   userAgent,
   verifyCurrentPassword,
 } from '#/server/auth/guards'
 import { accountKind, accountLabel } from '#/server/auth/provider-labels'
 import type { LoginAccountKind } from '#/server/auth/provider-labels'
+import { countUsableLoginMethods } from '#/server/auth'
 import { AppError, attempt } from '#/server/errors'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
@@ -81,8 +84,9 @@ export const listSsoAccountsFn = createServerFn({ method: 'GET' }).handler(
       const providerById = new Map(
         providers.map((row) => [row.providerId, row]),
       )
-      // 登录方式总数 = account 行 + Passkey；解绑后不能归零
-      const totalMethods = rows.length + passkeyCount
+      // 只统计「当前真正可用」的登录方式；被管理员停用的 provider 行
+      // 仍留在 account 表里，但不能再登录，不能算进剩余方式。
+      const usableMethods = await countUsableLoginMethods(user.id)
 
       const accounts: SsoAccountView[] = rows.map((row) => {
         // credential 对应 auth_provider 里的 email 行
@@ -99,7 +103,9 @@ export const listSsoAccountsFn = createServerFn({ method: 'GET' }).handler(
           linkedAt: row.createdAt.getTime(),
           // 认证方式被管理员删除后，account 行仍在，只是不能再用来登录
           enabled: provider ? Boolean(provider.enabled) : false,
-          removable: row.providerId !== 'credential' && totalMethods > 1,
+          removable:
+            row.providerId !== 'credential' &&
+            (provider?.enabled ? usableMethods - 1 >= 1 : usableMethods >= 1),
         }
       })
 
@@ -141,8 +147,10 @@ export const unlinkSsoAccountFn = createServerFn({ method: 'POST' })
         throw new AppError('validation_failed', '邮箱密码不能在这里解绑')
       }
 
-      const passkeyCount = await countPasskeys(user.id)
-      if (rows.length - 1 + passkeyCount < 1) {
+      const remaining = await countUsableLoginMethods(user.id, {
+        excludeAccountId: target.id,
+      })
+      if (remaining < 1) {
         throw new AppError(
           'conflict',
           '至少保留一种登录方式，请先绑定其他账号或添加 Passkey',
@@ -170,6 +178,119 @@ export const unlinkSsoAccountFn = createServerFn({ method: 'POST' })
       return { id: target.id }
     }),
   )
+
+/* ------------------------------------------------------------- 登录设备 */
+
+export interface SessionView {
+  id: string
+  ipAddress: string | null
+  userAgent: string | null
+  createdAt: number
+  updatedAt: number | null
+  expiresAt: number
+}
+
+/**
+ * 自建会话列表。
+ *
+ * 不走 Better Auth 的 `/list-sessions`：该端点要求「新鲜会话」
+ * （freshAge），而本站会话有效 30 天、每天续期但 `createdAt` 不变，
+ * 登录满 1 天后设备列表必然 403。这里直接按 `userId` 读 session 表，
+ * 不返回 token，撤销按 session id 走，权限仍由 `requireUser` 保证。
+ */
+export const listSessionsFn = createServerFn({ method: 'GET' }).handler(
+  async () =>
+    attempt(async () => {
+      const user = await requireUser()
+      let current: { session: { id: string } } | null = null
+      try {
+        current = await getFreshSession()
+      } catch {
+        current = null
+      }
+      const rows = await db
+        .select({
+          id: sessionTable.id,
+          ipAddress: sessionTable.ipAddress,
+          userAgent: sessionTable.userAgent,
+          createdAt: sessionTable.createdAt,
+          updatedAt: sessionTable.updatedAt,
+          expiresAt: sessionTable.expiresAt,
+        })
+        .from(sessionTable)
+        .where(
+          and(
+            eq(sessionTable.userId, user.id),
+            gt(sessionTable.expiresAt, new Date()),
+          ),
+        )
+        .orderBy(desc(sessionTable.createdAt))
+
+      return {
+        currentSessionId: current?.session.id ?? null,
+        rows: rows.map((row) => ({
+          id: row.id,
+          ipAddress: row.ipAddress,
+          userAgent: row.userAgent,
+          createdAt: row.createdAt.getTime(),
+          updatedAt: row.updatedAt.getTime(),
+          expiresAt: row.expiresAt.getTime(),
+        })) satisfies SessionView[],
+      }
+    }),
+)
+
+export const revokeSessionFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    z.object({ id: z.string().min(1).max(64) }).parse(data),
+  )
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireUser()
+      const current = (await getFreshSession().catch(() => null)) as {
+        session: { id: string }
+      } | null
+      if (current?.session.id === data.id) {
+        throw new AppError(
+          'validation_failed',
+          '不能在这里退出当前设备，请使用退出登录',
+        )
+      }
+      const removed = await db
+        .delete(sessionTable)
+        .where(
+          and(eq(sessionTable.id, data.id), eq(sessionTable.userId, user.id)),
+        )
+        .returning({ id: sessionTable.id })
+      if (removed.length === 0) {
+        throw new AppError('not_found', '会话不存在', 404)
+      }
+      return { id: data.id }
+    }),
+  )
+
+export const revokeOtherSessionsFn = createServerFn({
+  method: 'POST',
+}).handler(async () =>
+  attempt(async () => {
+    const user = await requireUser()
+    const current = (await getFreshSession().catch(() => null)) as {
+      session: { id: string }
+    } | null
+    const removed = await db
+      .delete(sessionTable)
+      .where(
+        and(
+          eq(sessionTable.userId, user.id),
+          current?.session.id
+            ? ne(sessionTable.id, current.session.id)
+            : undefined,
+        ),
+      )
+      .returning({ id: sessionTable.id })
+    return { revoked: removed.length }
+  }),
+)
 
 /* --------------------------------------------------------------- 注销账号 */
 

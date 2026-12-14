@@ -37,7 +37,7 @@
 
 ## 跑起来
 
-开发和构建用 Bun，生产跑 Node ≥ 20。
+开发和构建用 Bun，生产跑 Node ≥ 22.12（`@tanstack/react-start` 的 engines 要求）。
 
 ```bash
 bun install
@@ -48,7 +48,7 @@ bun run dev                  # http://localhost:3000
 
 必须换的三个是 `BETTER_AUTH_SECRET`、`SECRET_ENCRYPTION_KEY`、`CRON_SECRET`，生成命令写在 [`.env.example`](./.env.example) 里。`DATABASE_URL` 默认指向本地 SQLite，也可以填 Turso 地址（另外要给 `DATABASE_AUTH_TOKEN`）。
 
-注册完，`BOOTSTRAP_ADMIN_EMAIL` 那个账号在站内还没有管理员时会自动提权（只认这个邮箱，且账号必须完成邮箱验证，与站点是否开启验证无关）。部署后请尽快用它注册，提权完成后可以把这个变量清空。然后去 `/admin/providers` 填服务商 Key，`/admin/domains` 接域名。
+注册完，`BOOTSTRAP_ADMIN_EMAIL` 那个账号会收到一封验证邮件（即使站点未开启「必须验证邮箱」）。站内还没有管理员时，点击邮件里的链接完成验证才会自动提权（只认这个邮箱，未验证不提权）。部署后请尽快用它注册，提权完成后可以把这个变量清空。然后去 `/admin/providers` 填服务商 Key，`/admin/domains` 接域名。
 
 管理员顺手把 `admin@<域名>` 注册了：`postmaster`、`abuse`、`noreply` 这些保留前缀的来信会统一转投到它，不建的话这些信按 unrouted 处理。
 
@@ -72,18 +72,19 @@ TanStack Start（Vite + Nitro，`node-server`）· TanStack Router / Query · Re
 
 ## 文档
 
-| 文档                                           | 内容                                                                             |
-| ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| [docs/architecture.md](./docs/architecture.md) | 定位、模块、数据模型、权限、关键流程、前端与安全                                 |
-| [docs/levels.md](./docs/levels.md)             | 用户等级与配额能力、自动升级、升级码                                             |
-| [docs/deployment.md](./docs/deployment.md)     | 环境变量、Nginx、cron、备份、排障、上线清单                                      |
-| [docs/providers/](./docs/providers/)           | 服务商接入：Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop |
-| [docs/telegram.md](./docs/telegram.md)         | Telegram 机器人配置、命令、安全与排障                                            |
-| [docs/api.md](./docs/api.md)                   | 对外 REST API、错误码、限流                                                      |
-| [docs/database.md](./docs/database.md)         | 迁移流程、SQLite / Turso、字段约定                                               |
-| [docs/development.md](./docs/development.md)   | 目录、别名、命令、改动流程、质量门                                               |
-| [docs/status.md](./docs/status.md)             | 已完成、已验证链路、未实现、已知风险                                             |
-| [AGENTS.md](./AGENTS.md)                       | 项目硬性约定与 BoardUI 规则                                                      |
+| 文档                                                   | 内容                                                                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| [docs/architecture.md](./docs/architecture.md)         | 定位、模块、数据模型、权限、关键流程、前端与安全                                 |
+| [docs/levels.md](./docs/levels.md)                     | 用户等级与配额能力、自动升级、升级码                                             |
+| [docs/deployment.md](./docs/deployment.md)             | 环境变量、Nginx、cron、备份、排障、上线清单                                      |
+| [docs/providers/](./docs/providers/)                   | 服务商接入：Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop |
+| [docs/telegram.md](./docs/telegram.md)                 | Telegram 机器人配置、命令、安全与排障                                            |
+| [docs/api.md](./docs/api.md)                           | 对外 REST API、错误码、限流                                                      |
+| [docs/database.md](./docs/database.md)                 | 迁移流程、SQLite / Turso、字段约定                                               |
+| [docs/development.md](./docs/development.md)           | 目录、别名、命令、改动流程、质量门                                               |
+| [docs/status.md](./docs/status.md)                     | 已完成、已验证链路、未实现、已知风险                                             |
+| [docs/audits/](./docs/audits/2026-12-14-full-audit.md) | 2026-12-14 全量审计报告与修复记录                                                |
+| [AGENTS.md](./AGENTS.md)                               | 项目硬性约定与 BoardUI 规则                                                      |
 
 ## 还差什么
 
@@ -93,5 +94,5 @@ TanStack Start（Vite + Nitro，`node-server`）· TanStack Router / Query · Re
 - 附件默认只存元数据（文件名、大小）；管理员配好 S3 兼容存储后可在面板里下载，下载时才转存对象存储。
 - 会话线程与全文检索已实现：搜索 ≥3 字符时并入 FTS5 trigram，短词仍走主题/发件人 `LIKE`。
 - 管理员不能读取邮件正文；不提供代发，也不做邮箱共享。
-- 实时性靠轮询：邮件列表 20 秒、邮箱列表 60 秒，标签页切走就停。没上 SSE / WebSocket。界面只有中文。
+- 实时性：SSE（`/api/events`）；正常连接时列表 60 秒、邮箱 120 秒兜底轮询，断线恢复 20/60 秒并自动重连。事件总线是进程内的，多实例部署仍以轮询兜底。界面只有中文。
 - 改邮箱地址的验证流程还没写（找回密码已经有了）。

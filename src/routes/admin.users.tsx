@@ -122,7 +122,7 @@ function AdminUsers() {
     <div className="flex flex-col gap-5">
       <PageSection
         title="用户管理"
-        description="管理用户角色、封禁状态与个人配额（配额留空即沿用站点默认设置）"
+        description="管理用户角色、封禁状态与个人覆盖配额（留空即沿用用户等级，再回落到代码默认值）"
         actions={
           <div className="flex items-end gap-2">
             <Input
@@ -240,23 +240,28 @@ function UserCard({
 
   async function save() {
     setSaving(true)
-    const result = await adminUpdateUserFn({
-      data: {
-        id: row.id,
-        role: role as 'user' | 'admin',
-        banned,
-        mailboxLimit: mailboxLimit === '' ? null : Number(mailboxLimit),
-        sendLimit: sendLimit === '' ? null : Number(sendLimit),
-        levelId: levelId === '' ? null : levelId,
-      },
-    })
-    setSaving(false)
-    if (!result.ok) {
-      toast.error(result.error.message)
-      return
+    try {
+      const result = await adminUpdateUserFn({
+        data: {
+          id: row.id,
+          role: role as 'user' | 'admin',
+          banned,
+          mailboxLimit: mailboxLimit === '' ? null : Number(mailboxLimit),
+          sendLimit: sendLimit === '' ? null : Number(sendLimit),
+          levelId: levelId === '' ? null : levelId,
+        },
+      })
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+      toast.success('用户已更新')
+      onSaved()
+    } catch {
+      toast.error('保存失败，请检查网络后重试')
+    } finally {
+      setSaving(false)
     }
-    toast.success('用户已更新')
-    onSaved()
   }
 
   async function revokeSessions() {

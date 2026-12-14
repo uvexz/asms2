@@ -13,6 +13,7 @@ import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
 import { Input } from '#/components/base/input/input'
 import { Switch } from '#/components/base/switch/switch'
+import { AlertDialog } from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
@@ -44,6 +45,7 @@ function AdminTelegram() {
   const [token, setToken] = useState('')
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
 
   useEffect(() => {
     if (query.data) setEnabled(query.data.enabled)
@@ -272,7 +274,7 @@ function AdminTelegram() {
           <Button
             size="small"
             variant="ghost"
-            onClick={() => void save({ regenerateSecret: true })}
+            onClick={() => setConfirmReset(true)}
             disabled={saving}
           >
             重置 Webhook Secret
@@ -326,6 +328,20 @@ function AdminTelegram() {
           />
         </div>
       </PageSection>
+
+      <AlertDialog
+        isOpen={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="重置 Webhook Secret"
+        description="重置后旧回调地址立即失效，Telegram 推送会中断，直到重新注册 Webhook。确定继续吗？"
+        confirmLabel="重置"
+        cancelLabel="取消"
+        pendingLabel="处理中…"
+        onConfirm={async () => {
+          setConfirmReset(false)
+          await save({ regenerateSecret: true })
+        }}
+      />
     </div>
   )
 }

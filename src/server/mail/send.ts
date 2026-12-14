@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { and, desc, eq, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
@@ -18,7 +18,7 @@ import {
   messageBody,
   outboundRequest,
 } from '#/db/schema'
-import { AppError, safeErrorLog } from '#/server/errors'
+import { AppError, logError, safeErrorLog } from '#/server/errors'
 import { recordUserActivity } from '#/server/activity'
 import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilitiesById } from '#/server/levels'
@@ -723,6 +723,18 @@ async function dispatchSendMail(
         // 先解析服务商再扣配额：配置错误不应消耗当天额度。
         let resolved: Awaited<ReturnType<typeof getProviderById>>
         try {
+          // 同幂等键的请求可能在域名停发/换服务商之后才重试，不能沿用
+          // 存下来的 providerConfigId 直接发信；每次派发都重新校验域名策略。
+          const currentProvider = await resolveSendProviderForDomain(
+            box.domainId,
+          )
+          if (currentProvider.config.id !== claimed.providerConfigId) {
+            throw new AppError(
+              'conflict',
+              '域名的发信服务商已变更，请重新创建邮件',
+              409,
+            )
+          }
           resolved = await getProviderById(claimed.providerConfigId)
         } catch (error) {
           await db
@@ -786,14 +798,6 @@ async function dispatchSendMail(
           )
           providerMessageId = result.providerMessageId
         } catch (error) {
-          if (error instanceof ProviderError && !error.retryable) {
-            await failWithRefund(charged, user, safeError(error))
-            throw new AppError(
-              'provider_error',
-              `发送失败：${error.message}`,
-              502,
-            )
-          }
           // 429/408 表示服务商明确没有受理,可以退款并用同一幂等键重试;
           // 超时、5xx、网络错误可能已被受理,仍进入 uncertain 禁止自动重发。
           if (
@@ -809,6 +813,14 @@ async function dispatchSendMail(
               'provider_retryable',
               `服务商暂时限流,请稍后用相同幂等键重试:${error.message}`,
               503,
+            )
+          }
+          if (error instanceof ProviderError && !error.retryable) {
+            await failWithRefund(charged, user, safeError(error))
+            throw new AppError(
+              'provider_error',
+              `发送失败：${error.message}`,
+              502,
             )
           }
           // 超时、5xx、429、网络错误或适配器内部异常：结果未知，禁止自动重发。
@@ -1010,4 +1022,42 @@ export async function getOutboundRequestStatus(
     attempts: row.attempts,
     updatedAt: row.updatedAt.getTime(),
   }
+}
+
+/**
+ * sweep 恢复通道：把「服务商已受理、但本地邮件还没落库」的请求补完成。
+ *
+ * `finalizeAcceptedRequest` 不调用服务商，只按 payload 写 message/body/附件，
+ * 因此可以安全重放。`submitted` 是发送成功后写下的状态；如果进程在本地落库前
+ * 中断，这一行会一直停留，用户 Sent 里没有邮件但额度已扣。
+ */
+export async function recoverAcceptedSends(limit = 50): Promise<number> {
+  const cutoff = new Date(Date.now() - 60_000)
+  const rows = await db
+    .select()
+    .from(outboundRequest)
+    .where(
+      and(
+        or(
+          eq(outboundRequest.status, 'submitted'),
+          and(
+            eq(outboundRequest.status, 'uncertain'),
+            isNotNull(outboundRequest.providerMessageId),
+          ),
+        ),
+        lt(outboundRequest.updatedAt, cutoff),
+      ),
+    )
+    .limit(limit)
+
+  let recovered = 0
+  for (const row of rows) {
+    try {
+      await finalizeAcceptedRequest(row, row.idempotencyKey)
+      recovered += 1
+    } catch (error) {
+      logError('[send] recover accepted request failed:', error)
+    }
+  }
+  return recovered
 }

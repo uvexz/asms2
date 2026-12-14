@@ -1,5 +1,6 @@
 import {
   createCipheriv,
+  createHash,
   createDecipheriv,
   randomBytes,
   timingSafeEqual,
@@ -63,8 +64,8 @@ export function last4(secret: string): string {
 
 /** 常量时间比较，用于 cron / webhook 之类的共享密钥 */
 export function safeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a)
-  const bufB = Buffer.from(b)
-  if (bufA.length !== bufB.length) return false
+  // 先哈希再比较：输入长度不影响比较耗时，也不在长度不等时提前返回。
+  const bufA = createHash('sha256').update(a).digest()
+  const bufB = createHash('sha256').update(b).digest()
   return timingSafeEqual(bufA, bufB)
 }

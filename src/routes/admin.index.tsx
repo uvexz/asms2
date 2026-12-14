@@ -91,6 +91,13 @@ function AdminOverview() {
             <ProviderFailureBars providers={trends.data.providers} />
           </PageSection>
         </div>
+      ) : trends.isError ? (
+        <ErrorState
+          compact
+          error={trends.error}
+          title="趋势数据加载失败"
+          onRetry={() => void trends.refetch()}
+        />
       ) : null}
 
       <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-4 sm:p-5">
@@ -110,7 +117,7 @@ function AdminOverview() {
           </li>
           <li>
             4.
-            在「站点信息」中确认新用户注册、默认配额与别名邮箱有效期等运营规则。
+            在「站点信息」中确认新用户注册与别名邮箱有效期，在「用户等级」中配置配额与能力。
           </li>
         </ol>
       </div>

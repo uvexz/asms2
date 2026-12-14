@@ -30,7 +30,7 @@ function ToggleRow({
         <p className="text-body-regular text-text-primary">{label}</p>
         <p className="text-caption-1-regular text-text-tertiary">{hint}</p>
       </div>
-      <Switch isSelected={value} onChange={onChange} />
+      <Switch aria-label={label} isSelected={value} onChange={onChange} />
     </div>
   )
 }
@@ -363,4 +363,3 @@ export function LevelEditor({
     </Modal>
   )
 }
-

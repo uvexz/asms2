@@ -74,7 +74,12 @@ export function ApiKeyPanel() {
       // 限流参数是 server-only 字段,由服务端插件统一配置(120 次/分钟)
       const result = await apiKeyClient().create({ name: label })
       if (result.error || !result.data?.key) {
-        toast.error(result.error?.message ?? '创建失败')
+        const message = result.error?.message ?? '创建失败'
+        toast.error(
+          /SESSION_NOT_FRESH|fresh/i.test(message)
+            ? '当前登录已超过 24 小时，请退出后重新登录再创建 Key'
+            : message,
+        )
         return
       }
       const key = result.data.key

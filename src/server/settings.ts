@@ -72,11 +72,9 @@ export async function getSiteSettings(force = false): Promise<SiteSettings> {
   const task = (async () => {
     // 先读版本号：与缓存一致就只刷新时间戳，不必整行重载
     const version = (await getMeta(SETTINGS_VERSION_KEY)) ?? '0'
-    if (!force && cache && cache.version === version) {
-      cache.at = Date.now()
-      return cache.value
-    }
-
+    // TTL 已过期就重新读整行，不因版本号没变而无限期沿用旧值：
+    // 版本 bump 与配置写入不是同一事务，漏 bump（手工改库、进程中断）
+    // 会让安全开关永远停在旧值。单行查询成本可以接受。
     const row = await loadSiteSettings()
     // 只有当前代际未被 force/失效推进时才回填缓存，防止慢请求覆盖新配置
     if (taskEpoch === epoch) {

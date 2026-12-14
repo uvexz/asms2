@@ -19,10 +19,11 @@ import {
   webhookEvent,
 } from '#/db/schema'
 import { logError } from '#/server/errors'
-import { getSiteSettings, setMeta } from '#/server/settings'
+import { getMeta, getSiteSettings, setMeta } from '#/server/settings'
 import { runAutoUpgradeSweep } from '#/server/level-upgrade'
 import { getLevelsCache } from '#/server/levels-cache'
 import { refundSendQuota } from '#/server/mail/quota'
+import { recoverAcceptedSends } from '#/server/mail/send'
 import {
   softDeleteMailbox,
   sweepMailboxQuota,
@@ -51,22 +52,36 @@ const SWEEP_LAST_STATS_KEY = 'sweep:last_stats'
  * 租约写在 app_meta，值是过期时间（毫秒时间戳）；过期后其他实例可抢占，
  * 进程崩溃不会留下永久锁。
  */
-export async function acquireSweepLease(ttlMs = 60_000): Promise<boolean> {
+export async function acquireSweepLease(
+  ttlMs = 60_000,
+  owner = crypto.randomUUID(),
+): Promise<string | null> {
   const now = Date.now()
   const expires = now + Math.max(5_000, ttlMs)
+  const value = `${owner}|${expires}`
   const result = await db.run(sql`
     insert into app_meta (key, value, updated_at)
-    values (${SWEEP_LEASE_KEY}, ${String(expires)}, unixepoch())
+    values (${SWEEP_LEASE_KEY}, ${value}, unixepoch())
     on conflict(key) do update set
       value = excluded.value,
       updated_at = unixepoch()
-    where cast(app_meta.value as integer) < ${now}
+    where case
+      when instr(app_meta.value, '|') > 0
+        then cast(substr(app_meta.value, instr(app_meta.value, '|') + 1) as integer)
+      else cast(app_meta.value as integer)
+    end < ${now}
   `)
-  return Number(result.rowsAffected) > 0
+  return Number(result.rowsAffected) > 0 ? owner : null
 }
 
-export async function releaseSweepLease(): Promise<void> {
-  await setMeta(SWEEP_LEASE_KEY, '0')
+export async function releaseSweepLease(owner: string): Promise<void> {
+  // 只释放自己持有的租约：长时间 sweep 可能已过期并被其他实例接管，
+  // 无条件写 0 会把别人的锁清掉，导致第三个实例并发进入。
+  await db.run(sql`
+    update app_meta set value = '0', updated_at = unixepoch()
+    where key = ${SWEEP_LEASE_KEY}
+      and value like ${`${owner}|%`}
+  `)
 }
 
 export interface SweepStats {
@@ -150,6 +165,14 @@ export async function sweep(): Promise<SweepStats> {
       .from(mailbox)
       .where(inArray(mailbox.id, ids))
     for (const box of stale) {
+      // 本批删不完的邮箱先不墓碑化，下一分钟继续按过期邮箱清理；
+      // 否则剩余邮件要等 deleted mailbox 保留期（默认 30 天）才会被清。
+      const left = await db
+        .select({ id: message.id })
+        .from(message)
+        .where(eq(message.mailboxId, box.id))
+        .limit(1)
+      if (left.length > 0) continue
       await softDeleteMailbox({
         id: box.id,
         address: box.address,
@@ -310,6 +333,7 @@ export async function sweep(): Promise<SweepStats> {
         lt(outboundRequest.updatedAt, dispatchCutoff),
       ),
     )
+    .limit(500)
   for (const request of stuck) {
     await db
       .update(outboundRequest)
@@ -341,6 +365,7 @@ export async function sweep(): Promise<SweepStats> {
         eq(outboundRequest.quotaReserved, true),
       ),
     )
+    .limit(500)
   for (const request of refundable) {
     const won = await db
       .update(outboundRequest)
@@ -353,12 +378,24 @@ export async function sweep(): Promise<SweepStats> {
       )
       .returning({ id: outboundRequest.id })
     if (won.length === 0) continue
-    await refundSendQuota(request.userId, request.usageDate).catch(
-      (error: unknown) => {
-        logError('[sweep] refund failed:', error)
-      },
-    )
+    try {
+      await refundSendQuota(request.userId, request.usageDate)
+    } catch (error) {
+      // 退款失败时把资格放回，下一轮 sweep 继续重试；否则该请求
+      // 再也不会被选中，用户将永久少一封额度。
+      await db
+        .update(outboundRequest)
+        .set({ quotaReserved: true, updatedAt: new Date() })
+        .where(eq(outboundRequest.id, request.id))
+        .catch(() => undefined)
+      logError('[sweep] refund failed:', error)
+    }
   }
+
+  // 服务商已受理但本地尚未落库的请求（进程中断）补完成
+  await recoverAcceptedSends().catch((error: unknown) => {
+    logError('[sweep] recover accepted sends failed:', error)
+  })
 
   const requestRetentionCutoff = new Date(now - 7 * 24 * 3600 * 1000)
   await db.run(sql`
@@ -395,7 +432,13 @@ export async function sweep(): Promise<SweepStats> {
     chunk: 1_000,
   })
 
-  await ftsPurgeOrphans().catch(() => undefined)
+  // 孤儿 FTS 清理是全表 anti-join，每分钟跑一次在大库上很贵；
+  // 正常情况下 purgeMessages 已同步删索引，这里每小时兜底一次即可。
+  const lastFtsPurge = Number((await getMeta('sweep:last_fts_purge_at')) ?? 0)
+  if (now - lastFtsPurge > 60 * 60 * 1000) {
+    await ftsPurgeOrphans().catch(() => undefined)
+    await setMeta('sweep:last_fts_purge_at', String(now)).catch(() => undefined)
+  }
   await optimizePlanner()
   await sweepMailboxQuota()
 

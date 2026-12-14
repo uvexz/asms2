@@ -51,26 +51,31 @@ export function EditProviderModal({
       return
     }
     setSaving(true)
-    const result = await adminUpdateProviderFn({
-      data: {
-        id: provider.id,
-        label: label.trim(),
-        apiBaseUrl: apiBaseUrl.trim() || null,
-        accountId: accountId.trim() || null,
-        status,
-        isDefaultForSend: isDefault,
-        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
-      },
-    })
-    setSaving(false)
-    if (!result.ok) {
-      toast.error(result.error.message)
-      return
+    try {
+      const result = await adminUpdateProviderFn({
+        data: {
+          id: provider.id,
+          label: label.trim(),
+          apiBaseUrl: apiBaseUrl.trim() || null,
+          accountId: accountId.trim() || null,
+          status,
+          isDefaultForSend: isDefault,
+          ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+        },
+      })
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+      toast.success('服务商已更新')
+      setApiKey('')
+      onOpenChange(false)
+      onSaved()
+    } catch {
+      toast.error('保存失败，请检查网络后重试')
+    } finally {
+      setSaving(false)
     }
-    toast.success('服务商已更新')
-    setApiKey('')
-    onOpenChange(false)
-    onSaved()
   }
 
   return (

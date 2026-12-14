@@ -2,7 +2,11 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { authenticateApiKey } from '#/server/auth/api-key'
 import { AppError } from '#/server/errors'
-import { createMailbox, listMailboxes } from '#/server/mail/mailbox'
+import {
+  createMailbox,
+  getMailboxView,
+  listMailboxes,
+} from '#/server/mail/mailbox'
 import {
   apiCreateMailboxSchema,
   apiErrorResponse,
@@ -18,14 +22,16 @@ export const Route = createFileRoute('/api/v1/mailboxes')({
           const offset = Number(
             new URL(request.url).searchParams.get('offset') ?? 0,
           )
-          const rows = await listMailboxes(
-            user.id,
-            Number.isSafeInteger(offset) && offset > 0
-              ? Math.min(offset, 100_000)
-              : 0,
-          )
-          // Key 绑定单邮箱时只暴露该邮箱，避免枚举同账号下的其他地址
-          const data = scoped ? rows.filter((row) => row.id === scoped) : rows
+          // Key 绑定单邮箱时直接按 id 查，不能先分页再过滤：
+          // 绑定邮箱不在当前页时会返回空列表。
+          const data = scoped
+            ? [await getMailboxView(user.id, scoped)]
+            : await listMailboxes(
+                user.id,
+                Number.isSafeInteger(offset) && offset > 0
+                  ? Math.min(offset, 100_000)
+                  : 0,
+              )
           return Response.json({ ok: true, data })
         } catch (error) {
           return apiErrorResponse(error)

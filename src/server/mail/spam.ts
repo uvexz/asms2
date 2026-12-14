@@ -4,6 +4,9 @@ import { db } from '#/db/client'
 import { spamFilter } from '#/db/schema'
 import { decryptSecret, encryptSecret, last4 } from '#/server/crypto/secret-box'
 import { AppError, logError } from '#/server/errors'
+import { checkRateLimit } from '#/server/security/rate-limit'
+
+import { normalizeApiBaseUrl } from './provider-url'
 
 export type SpamAction = 'spam' | 'trash' | 'archive' | 'reject'
 
@@ -51,16 +54,13 @@ function defaultView(): SpamFilterView {
 
 function normalizeBaseUrl(input: string): string {
   const value = input.trim().replace(/\/+$/, '')
-  let url: URL
-  try {
-    url = new URL(value)
-  } catch {
+  // 与管理员配置的服务商地址共用同一套 SSRF 校验：生产环境强制 https，
+  // 拒绝本机 / 内网 / 链路本地地址与 URL 内嵌账号密码。
+  const normalized = normalizeApiBaseUrl(value)
+  if (!normalized) {
     throw new AppError('validation_failed', 'Base URL 不是合法的网址', 400)
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new AppError('validation_failed', 'Base URL 只支持 http / https', 400)
-  }
-  return value
+  return normalized
 }
 
 /** 拼出 TypeSafe System One 地址；允许用户直接填完整 endpoint 或带 /v1 的根地址 */
@@ -120,6 +120,31 @@ export async function saveSpamFilter(
 
   let apiKeyEnc = existing?.apiKeyEnc ?? null
   let apiKeyLast4 = existing?.apiKeyLast4 ?? null
+  // 更换目标地址时必须重新填写 Key：否则旧 Key 会被发往新主机，
+  // 用户改个 Base URL 就能把已保存的密钥送去任意地址。
+  const existingBaseUrl = existing?.baseUrl
+    ? (() => {
+        try {
+          return normalizeBaseUrl(existing.baseUrl)
+        } catch {
+          // 历史脏配置：按原值比较，允许用户通过重新保存修正
+          return existing.baseUrl
+        }
+      })()
+    : null
+  if (
+    baseUrl !== null &&
+    existingBaseUrl !== null &&
+    baseUrl !== existingBaseUrl &&
+    !input.apiKey?.trim() &&
+    !input.clearApiKey
+  ) {
+    throw new AppError(
+      'validation_failed',
+      '修改 Base URL 时请重新填写 API Key',
+      400,
+    )
+  }
   if (input.clearApiKey) {
     apiKeyEnc = null
     apiKeyLast4 = null
@@ -213,11 +238,6 @@ function readSpamProbability(payload: SystemOneResponse): number | null {
   return typeof answer.noul === 'number' ? answer.noul : null
 }
 
-function truncateError(text: string): string {
-  const trimmed = text.trim()
-  return trimmed.length > 200 ? `${trimmed.slice(0, 200)}…` : trimmed
-}
-
 /** 统一调用 System One；失败抛 AppError，由调用方决定放行还是报错 */
 async function callSystemOne(
   config: SpamModelConfig,
@@ -247,6 +267,8 @@ async function callSystemOne(
         },
       }),
       signal: AbortSignal.timeout(DECISION_TIMEOUT_MS),
+      // 不允许跟随跳转：否则公网地址 302 到内网仍然绕过校验
+      redirect: 'error',
     })
   } catch (error) {
     const timedOut =
@@ -263,11 +285,8 @@ async function callSystemOne(
 
   const raw = await response.text()
   if (!response.ok) {
-    throw new AppError(
-      'provider_error',
-      `决策模型返回 ${response.status}${raw ? `：${truncateError(raw)}` : ''}`,
-      502,
-    )
+    // 不把上游响应正文回显给调用方：混合内容/内网探测都可能经由错误信息外泄
+    throw new AppError('provider_error', `决策模型返回 ${response.status}`, 502)
   }
 
   let payload: SystemOneResponse
@@ -332,8 +351,10 @@ export async function decideSpamForUser(
   }
 
   try {
+    // 历史配置可能是在加入 SSRF 校验前保存的，调用前再校验一次
+    const baseUrl = normalizeBaseUrl(row.baseUrl)
     const { probability } = await callSystemOne(
-      { baseUrl: row.baseUrl, model: row.model, apiKey },
+      { baseUrl, model: row.model, apiKey },
       state,
     )
     return probability >= SPAM_PROBABILITY_THRESHOLD ? row.action : null
@@ -358,6 +379,11 @@ export async function testSpamFilter(
   userId: string,
   input: { baseUrl?: string; model?: string; apiKey?: string },
 ): Promise<SpamTestResult> {
+  const limit = checkRateLimit(`spam-test:${userId}`, 10, 60_000)
+  if (!limit.allowed) {
+    throw new AppError('rate_limited', '测试过于频繁，请稍后再试', 429)
+  }
+
   const row = (
     await db
       .select()

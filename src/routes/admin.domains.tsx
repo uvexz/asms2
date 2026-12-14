@@ -349,7 +349,7 @@ function AdminDomains() {
         title="删除域名"
         description={
           deleting
-            ? `确定删除「${deleting.hostname}」吗？若该域名下仍存在未删除的邮箱，系统将阻止删除以防数据丢失。`
+            ? `确定删除「${deleting.hostname}」吗？若该域名下仍存在邮箱记录（包括已删除但仍在保留期的邮箱），系统将阻止删除以防数据丢失。`
             : ''
         }
         confirmLabel="删除"

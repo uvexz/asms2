@@ -96,6 +96,8 @@ export const outboundRequest = sqliteTable(
   (table) => [
     index('outbound_request_user_idx').on(table.userId, table.createdAt),
     index('outbound_request_status_idx').on(table.status, table.updatedAt),
+    // sweep 对账：failed 但未退款的请求
+    index('outbound_request_refund_idx').on(table.status, table.quotaReserved),
   ],
 )
 

@@ -55,6 +55,12 @@ export const mailbox = sqliteTable(
     index('mailbox_domain_local_idx').on(table.domainId, table.localPart),
     index('mailbox_user_kind_idx').on(table.userId, table.kind, table.status),
     index('mailbox_sweep_idx').on(table.kind, table.status, table.expiresAt),
+    // 侧栏按创建时间倒序分页（kind 不参与过滤）
+    index('mailbox_user_created_idx').on(
+      table.userId,
+      table.createdAt,
+      table.id,
+    ),
     index('mailbox_user_kind_created_idx').on(
       table.userId,
       table.kind,
@@ -154,6 +160,20 @@ export const message = sqliteTable(
       .on(table.mailboxId, table.folder, table.isRead)
       .where(sql`is_read = 0`),
     index('message_direction_idx').on(table.direction),
+    // 星标 / 未读虚拟视图跨文件夹过滤，补 partial index
+    index('message_user_starred_idx')
+      .on(table.userId, table.receivedAt, table.id)
+      .where(sql`is_starred = 1 and folder <> 'trash'`),
+    index('message_user_unread_idx')
+      .on(table.userId, table.receivedAt, table.id)
+      .where(sql`is_read = 0 and folder <> 'trash'`),
+    // 会话折叠窗口按 (user, folder, 时间, 会话) 取数
+    index('message_user_folder_thread_idx').on(
+      table.userId,
+      table.folder,
+      table.receivedAt,
+      table.threadKey,
+    ),
     uniqueIndex('message_provider_uidx').on(
       table.providerConfigId,
       table.providerMessageId,

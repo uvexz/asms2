@@ -27,13 +27,20 @@ export async function authenticateApiKey(
     auth.api as unknown as {
       verifyApiKey: (input: { body: { key: string } }) => Promise<{
         valid?: boolean
-        error?: { message?: string }
+        error?: { message?: string; code?: string }
         key?: { referenceId?: string; metadata?: unknown }
       }>
     }
   ).verifyApiKey({ body: { key } })
 
   if (!result.valid || !result.key?.referenceId) {
+    if (result.error?.code === 'RATE_LIMITED') {
+      throw new AppError(
+        'rate_limited',
+        result.error.message ?? 'API Key 请求过于频繁',
+        429,
+      )
+    }
     throw new AppError(
       'unauthorized',
       result.error?.message ?? 'API Key 无效',

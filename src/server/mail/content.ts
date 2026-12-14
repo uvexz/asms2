@@ -199,6 +199,47 @@ export function makeSnippet(text: string | null | undefined, limit = 160) {
   return text.replace(/\s+/g, ' ').trim().slice(0, limit)
 }
 
+/**
+ * 安全序列化邮件头。
+ *
+ * 不能对 `JSON.stringify(headers)` 直接 `slice()`：截断可能切在字符串或键名
+ * 中间，落库后就是非法 JSON，导出 EML/MBOX 时 `JSON.parse` 会直接 500。
+ * 这里逐个键值截断，并在达到预算前停止，保证输出始终是合法 JSON。
+ */
+export function serializeHeaders(
+  headers: Record<string, string>,
+  maxChars = 20_000,
+): string {
+  const output: Record<string, string> = {}
+  let size = 2
+  for (const [rawKey, rawValue] of Object.entries(headers)) {
+    const key = rawKey.slice(0, 200)
+    const value = String(rawValue)
+      .replace(/[\r\n]+/g, ' ')
+      .slice(0, 4_000)
+    const entrySize =
+      JSON.stringify(key).length + JSON.stringify(value).length + 4
+    if (size + entrySize > maxChars) break
+    output[key] = value
+    size += entrySize
+  }
+  return JSON.stringify(output)
+}
+
+/** 读取历史 headersJson；损坏/截断的数据按空对象处理，不影响正文与导出 */
+export function parseStoredHeaders(
+  raw: string | null | undefined,
+): Record<string, string> {
+  if (!raw) return {}
+  try {
+    const value = JSON.parse(raw) as unknown
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+    return value as Record<string, string>
+  } catch {
+    return {}
+  }
+}
+
 export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')

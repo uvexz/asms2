@@ -76,13 +76,10 @@ export async function recordOversizeWebhook(input: {
     if (!row || !row.endpoint.enabled) return
     if (input.providerKind && input.providerKind !== row.config.kind) return
 
-    const hint =
-      input.headers['svix-id'] ??
-      input.headers['x-webhook-id'] ??
-      input.headers['x-request-id'] ??
-      input.headers['date'] ??
-      String(Date.now())
-    const providerEventId = `oversize:${hint}:${input.contentLength}`.slice(
+    // 未验签的请求不能拿攻击者可控 header 生成无限唯一键：按端点 + 5 分钟
+    // 桶合并，只留一条「超限」痕迹，避免写放大与日志噪音。
+    const bucket = Math.floor(Date.now() / (5 * 60_000))
+    const providerEventId = `oversize:${row.endpoint.id}:${bucket}`.slice(
       0,
       200,
     )

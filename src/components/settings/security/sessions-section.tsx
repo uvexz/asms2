@@ -6,20 +6,17 @@ import { Chip } from '#/components/base/badges/chip'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { PageSection } from '#/components/application/ui/page-section'
-import { authClient } from '#/lib/auth-client'
-import { formatDateTime } from '#/lib/api'
+import { ErrorState } from '#/components/application/errors/error-state'
+import { formatDateTime, unwrap } from '#/lib/api'
+import {
+  listSessionsFn,
+  revokeOtherSessionsFn,
+  revokeSessionFn,
+} from '#/server/fns/account'
 
 /* ------------------------------------------------------------- sessions ui */
 
-interface SessionRow {
-  id: string
-  token: string
-  userAgent?: string | null
-  ipAddress?: string | null
-  createdAt: string | Date
-  updatedAt?: string | Date | null
-  expiresAt: string | Date
-}
+import type { SessionView } from '#/server/fns/account'
 
 /** 把 UA 压成人能读的设备名；识别不出就截断原文，避免长串撑爆列表 */
 function describeDevice(userAgent: string | null | undefined): string {
@@ -51,29 +48,22 @@ function describeDevice(userAgent: string | null | undefined): string {
 }
 
 export function SessionsSection() {
-  const [rows, setRows] = useState<SessionRow[]>([])
+  const [rows, setRows] = useState<SessionView[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<unknown>(null)
   const [revoking, setRevoking] = useState<string | null>(null)
   const [revokingOthers, setRevokingOthers] = useState(false)
   const [currentId, setCurrentId] = useState<string | null>(null)
 
   async function load() {
     setLoading(true)
+    setLoadError(null)
     try {
-      const [result, current] = await Promise.all([
-        authClient.listSessions(),
-        authClient.getSession().catch(() => null),
-      ])
-      if (result.error) {
-        toast.error(result.error.message ?? '读取登录设备失败')
-        return
-      }
-      setRows(result.data)
-      const currentSession = current as {
-        data?: { session?: { id?: string } }
-      } | null
-      setCurrentId(currentSession?.data?.session?.id ?? null)
-    } catch {
+      const result = unwrap(await listSessionsFn())
+      setRows(result.rows)
+      setCurrentId(result.currentSessionId)
+    } catch (error) {
+      setLoadError(error)
       toast.error('读取登录设备失败，请检查网络后重试')
     } finally {
       setLoading(false)
@@ -84,15 +74,11 @@ export function SessionsSection() {
     void load()
   }, [])
 
-  async function revoke(token: string) {
+  async function revoke(id: string) {
     if (revoking) return
-    setRevoking(token)
+    setRevoking(id)
     try {
-      const { error } = await authClient.revokeSession({ token })
-      if (error) {
-        toast.error(error.message ?? '退出该设备失败')
-        return
-      }
+      unwrap(await revokeSessionFn({ data: { id } }))
       toast.success('该设备已下线')
       await load()
     } catch {
@@ -106,11 +92,7 @@ export function SessionsSection() {
     if (revokingOthers) return
     setRevokingOthers(true)
     try {
-      const { error } = await authClient.revokeOtherSessions()
-      if (error) {
-        toast.error(error.message ?? '操作失败')
-        return
-      }
+      unwrap(await revokeOtherSessionsFn())
       toast.success('其他设备已全部下线')
       await load()
     } catch {
@@ -140,6 +122,13 @@ export function SessionsSection() {
         <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
           <Spinner className="size-4" /> 加载中…
         </div>
+      ) : loadError ? (
+        <ErrorState
+          compact
+          error={loadError}
+          title="读取登录设备失败"
+          onRetry={() => void load()}
+        />
       ) : rows.length === 0 ? (
         <p className="text-caption-1-regular text-text-tertiary">
           没有读取到有效会话。
@@ -160,16 +149,16 @@ export function SessionsSection() {
                 </span>
                 <span className="text-caption-1-regular text-text-tertiary">
                   {row.ipAddress ? `${row.ipAddress} · ` : ''}
-                  登录于 {formatDateTime(new Date(row.createdAt).getTime())}
+                  登录于 {formatDateTime(row.createdAt)}
                 </span>
               </div>
               <Button
                 size="small"
                 variant="ghost"
-                onClick={() => void revoke(row.token)}
-                disabled={revoking === row.token || row.id === currentId}
+                onClick={() => void revoke(row.id)}
+                disabled={revoking === row.id || row.id === currentId}
               >
-                {revoking === row.token ? '处理中…' : '退出'}
+                {revoking === row.id ? '处理中…' : '退出'}
               </Button>
             </div>
           ))}

@@ -8,42 +8,49 @@ import { userLevel } from './level'
  * 字段名一旦变动会直接影响会话与登录，改动前先跑 `npx @better-auth/cli generate` 对照。
  */
 
-export const user = sqliteTable('user', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: integer('email_verified', { mode: 'boolean' })
-    .default(false)
-    .notNull(),
-  image: text('image'),
-  createdAt: integer('created_at', { mode: 'timestamp' })
-    .default(sql`(unixepoch())`)
-    .notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp' })
-    .default(sql`(unixepoch())`)
-    .notNull(),
+export const user = sqliteTable(
+  'user',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: integer('email_verified', { mode: 'boolean' })
+      .default(false)
+      .notNull(),
+    image: text('image'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .default(sql`(unixepoch())`)
+      .notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .default(sql`(unixepoch())`)
+      .notNull(),
 
-  // admin plugin
-  role: text('role').default('user'),
-  banned: integer('banned', { mode: 'boolean' }).default(false),
-  banReason: text('ban_reason'),
-  banExpires: integer('ban_expires', { mode: 'timestamp' }),
+    // admin plugin
+    role: text('role').default('user'),
+    banned: integer('banned', { mode: 'boolean' }).default(false),
+    banReason: text('ban_reason'),
+    banExpires: integer('ban_expires', { mode: 'timestamp' }),
 
-  // 站点配额覆盖值（NULL 表示跟随等级 / site_settings）
-  mailboxLimit: integer('mailbox_limit'),
-  sendLimit: integer('send_limit'),
+    // 站点配额覆盖值（NULL 表示跟随等级 / site_settings）
+    mailboxLimit: integer('mailbox_limit'),
+    sendLimit: integer('send_limit'),
 
-  // 用户等级；NULL 表示未分配等级，回落 site_settings 兜底
-  levelId: text('level_id').references(() => userLevel.id, {
-    onDelete: 'set null',
-  }),
-  /**
-   * 进入当前等级的时间，自动升级的计时起点。
-   * NULL 表示沿用 created_at（注册即获得等级、迁移回填未覆盖到的存量行）。
-   * 管理员改级、升级码兑换、自动升级都会重置为当时时刻。
-   */
-  levelSince: integer('level_since', { mode: 'timestamp' }),
-})
+    // 用户等级；NULL 表示未分配等级，回落 site_settings 兜底
+    levelId: text('level_id').references(() => userLevel.id, {
+      onDelete: 'set null',
+    }),
+    /**
+     * 进入当前等级的时间，自动升级的计时起点。
+     * NULL 表示沿用 created_at（注册即获得等级、迁移回填未覆盖到的存量行）。
+     * 管理员改级、升级码兑换、自动升级都会重置为当时时刻。
+     */
+    levelSince: integer('level_since', { mode: 'timestamp' }),
+  },
+  (table) => [
+    // 自动升级 sweep 与等级人数统计按 level_id 过滤
+    index('user_level_id_idx').on(table.levelId, table.levelSince),
+  ],
+)
 
 export const session = sqliteTable(
   'session',

@@ -57,7 +57,11 @@ export async function requestJson<T>(params: {
       {
         code: parsed?.code ?? `http_${response.status}`,
         httpStatus: response.status,
-        retryable: response.status === 429 || response.status >= 500,
+        // 408 表示服务商明确未受理，可以安全地用同一幂等键重试
+        retryable:
+          response.status === 408 ||
+          response.status === 429 ||
+          response.status >= 500,
       },
     )
   }
@@ -101,7 +105,10 @@ export async function downloadBinary(params: {
     throw new ProviderError(`${params.label} 返回 HTTP ${response.status}`, {
       code: `http_${response.status}`,
       httpStatus: response.status,
-      retryable: response.status === 429 || response.status >= 500,
+      retryable:
+        response.status === 408 ||
+        response.status === 429 ||
+        response.status >= 500,
     })
   }
   const declared = Number(response.headers.get('content-length') ?? 0)

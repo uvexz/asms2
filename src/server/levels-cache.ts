@@ -60,11 +60,8 @@ export async function getLevelsCache(force = false): Promise<LevelsCache> {
 
   const taskEpoch = epoch
   const task = (async () => {
-    const version = (await getMeta(LEVELS_VERSION_KEY)) ?? '0'
-    if (!force && cache && cache.version === version) {
-      cache.at = Date.now()
-      return cache
-    }
+    // TTL 到期即重读：版本号漏 bump 时不能无限期沿用旧能力
+    // （发信开关、域名白名单、附件权限都挂在这里）。
     const loaded = await loadCache()
     if (taskEpoch === epoch) cache = loaded
     return loaded

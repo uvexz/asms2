@@ -18,14 +18,17 @@ export const Route = createFileRoute('/api/cron/sweep')({
           return new Response('unauthorized', { status: 401 })
         }
 
-        if (!(await acquireSweepLease())) {
+        // 5 分钟租约：sweep 处理积压时可能超过 1 分钟，短租约会让其他实例
+        // 中途接管；释放带 owner token，过期后接管也不会误清。
+        const lease = await acquireSweepLease(5 * 60_000)
+        if (!lease) {
           return Response.json({ ok: true, skipped: 'already_running' })
         }
         try {
           const stats = await sweep()
           return Response.json({ ok: true, stats })
         } finally {
-          await releaseSweepLease().catch(() => undefined)
+          await releaseSweepLease(lease).catch(() => undefined)
         }
       },
       GET: async () =>

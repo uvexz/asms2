@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  getRouteApi,
+  useNavigate,
+} from '@tanstack/react-router'
 import {
   useInfiniteQuery,
   useQuery,
@@ -40,6 +44,13 @@ import { listUncertainSendsFn, removeMailboxFn } from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { pageHead } from '#/lib/page-title'
 
+const rootApi = getRouteApi('__root__')
+
+function formatTtl(minutes: number): string {
+  if (minutes % 60 === 0) return `${minutes / 60} 小时`
+  return `${minutes} 分钟`
+}
+
 export const Route = createFileRoute('/settings/mailbox')({
   head: pageHead('邮箱管理 · 个人设置'),
   component: MailboxSettingsPage,
@@ -62,6 +73,7 @@ function statusText(item: MailboxView) {
 }
 
 function MailboxSettingsPage() {
+  const { site } = rootApi.useLoaderData()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const query = useInfiniteQuery(mailboxesInfiniteQuery())
@@ -302,7 +314,7 @@ function MailboxSettingsPage() {
 
       <PageSection
         title={`别名邮箱（${temp.length}）`}
-        description="创建后 1 小时内收到任意邮件即永久保留，否则自动失效"
+        description={`创建后 ${formatTtl(site.tempTtlMinutes)} 内收到任意邮件即永久保留，否则自动失效`}
       >
         {renderList(temp, '还没有别名邮箱')}
       </PageSection>

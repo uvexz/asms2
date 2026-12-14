@@ -87,7 +87,9 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
         if (document.visibilityState === 'hidden') return
         void refreshFirstPage()
       },
-      sseConnected ? 300_000 : POLL_INTERVAL,
+      // SSE 是进程内总线，多实例部署时可能不是同一实例；保留 60 秒兜底，
+      // 而不是把刷新间隔拉到 5 分钟。
+      sseConnected ? 60_000 : POLL_INTERVAL,
     )
     return () => clearInterval(timer)
   }, [refreshFirstPage, sseConnected])

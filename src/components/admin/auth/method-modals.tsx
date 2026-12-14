@@ -90,26 +90,31 @@ export function AddMethodModal({
     }
 
     setSaving(true)
-    const result = await adminCreateLoginMethodFn({
-      data: {
-        kind: selected,
-        providerId: isOidc ? providerId.trim() : undefined,
-        displayName: displayName.trim() || undefined,
-        clientId: isOAuth(selected) ? clientId.trim() : null,
-        clientSecret: isOAuth(selected) ? secret.trim() : undefined,
-        issuer: isOidc ? issuer.trim() : null,
-        scopes: scopes.trim() || null,
-      },
-    })
-    setSaving(false)
-    if (!result.ok) {
-      toast.error(result.error.message)
-      return
+    try {
+      const result = await adminCreateLoginMethodFn({
+        data: {
+          kind: selected,
+          providerId: isOidc ? providerId.trim() : undefined,
+          displayName: displayName.trim() || undefined,
+          clientId: isOAuth(selected) ? clientId.trim() : null,
+          clientSecret: isOAuth(selected) ? secret.trim() : undefined,
+          issuer: isOidc ? issuer.trim() : null,
+          scopes: scopes.trim() || null,
+        },
+      })
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+      toast.success('登录方式已添加')
+      reset()
+      onOpenChange(false)
+      onCreated()
+    } catch {
+      toast.error('保存失败，请检查网络后重试')
+    } finally {
+      setSaving(false)
     }
-    toast.success('登录方式已添加')
-    reset()
-    onOpenChange(false)
-    onCreated()
   }
 
   return (

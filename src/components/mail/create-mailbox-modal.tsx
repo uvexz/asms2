@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { RiAddLine, RiRefreshLine } from '@remixicon/react'
@@ -18,6 +18,7 @@ import {
 import { Select, SelectItem } from '#/components/base/select/select'
 import { toast } from '#/components/base/toast/toast'
 import { Spinner } from '#/components/base/spinner/spinner'
+import { ErrorState } from '#/components/application/errors/error-state'
 import { createMailboxFn } from '#/server/fns/mail'
 import { domainsQuery, prependMailboxToCaches, quotaQuery } from '#/lib/api'
 import { LEVEL_DEFAULTS, PREFIX_MAX_LENGTH } from '#/lib/limits'
@@ -54,6 +55,10 @@ export function CreateMailboxModal({
     quota.data?.tempPrefixMin ?? LEVEL_DEFAULTS.tempPrefixMin
   const permanentPrefixMin =
     quota.data?.permanentPrefixMin ?? LEVEL_DEFAULTS.permanentPrefixMin
+  // effect 只应在打开弹窗/切换类型时初始化，不应因为配额异步返回
+  // 就覆盖用户已经输入的前缀与已选域名。
+  const tempPrefixMinRef = useRef(tempPrefixMin)
+  tempPrefixMinRef.current = tempPrefixMin
 
   const domains = useQuery({ ...domainsQuery(kind), enabled: isOpen })
 
@@ -67,7 +72,7 @@ export function CreateMailboxModal({
     try {
       setPrefix(
         randomNameLocalPart({
-          minLength: tempPrefixMin,
+          minLength: tempPrefixMinRef.current,
           maxLength: PREFIX_MAX_LENGTH,
         }),
       )
@@ -75,7 +80,7 @@ export function CreateMailboxModal({
       setPrefix('')
     }
     setDomainId(null)
-  }, [kind, isOpen, tempPrefixMin])
+  }, [kind, isOpen])
 
   const selectedDomain = useMemo(() => {
     const list = domains.data ?? []
@@ -208,7 +213,17 @@ export function CreateMailboxModal({
                 <Spinner className="size-4" /> 正在读取可用域名…
               </div>
             ) : null}
-            {!domains.isLoading && (domains.data ?? []).length === 0 ? (
+            {domains.isError ? (
+              <ErrorState
+                compact
+                error={domains.error}
+                title="读取可用域名失败"
+                onRetry={() => void domains.refetch()}
+              />
+            ) : null}
+            {!domains.isLoading &&
+            !domains.isError &&
+            (domains.data ?? []).length === 0 ? (
               <p className="rounded-lg bg-background-tertiary-default p-3 text-caption-1-regular text-text-secondary">
                 当前暂无可用于新建此类邮箱的域名，请联系站点管理员配置。
               </p>

@@ -30,11 +30,19 @@ import { Input } from '#/components/base/input/input'
 import { Modal, ModalBody } from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
 import {
+  ScrollFade,
+  useScrollFade,
+} from '#/components/foundations/scroll-fade/scroll-fade'
+import {
   applyTheme,
   useThemeMode,
 } from '#/components/application/theme/theme-toggle'
 import { mailboxesInfiniteQuery } from '#/lib/api'
-import { CREATE_MAILBOX_EVENT, OPEN_COMPOSE_EVENT } from '#/lib/ui-events'
+import {
+  requestMailIntent,
+  OPEN_COMPOSE_EVENT,
+  CREATE_MAILBOX_EVENT,
+} from '#/lib/ui-events'
 import { cx } from '#/utils/cx'
 
 const rootApi = getRouteApi('__root__')
@@ -69,6 +77,7 @@ const FOLDER_COMMANDS: {
 ]
 
 export function CommandPalette() {
+  const fade = useScrollFade()
   const navigate = useNavigate()
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -108,6 +117,17 @@ export function CommandPalette() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        // 弹窗内（例如写信的 Markdown 编辑器用同一个快捷键插入链接）不抢焦点；
+        // 命令面板自己打开时仍允许再按一次关闭。
+        const target = event.target as HTMLElement | null
+        const inDialog = Boolean(target?.closest('[role="dialog"]'))
+        if (!open && inDialog) return
+        if (
+          !open &&
+          target?.closest('input, textarea, [contenteditable="true"]')
+        ) {
+          return
+        }
         event.preventDefault()
         setOpen((current) => !current)
       }
@@ -146,11 +166,12 @@ export function CommandPalette() {
       icon: RiMailLine,
       keywords: 'compose new mail 新邮件',
       run: () => {
-        if (!pathname.startsWith('/mail')) go('/mail')
-        setTimeout(
-          () => window.dispatchEvent(new CustomEvent(OPEN_COMPOSE_EVENT)),
-          80,
-        )
+        if (pathname.startsWith('/mail')) {
+          window.dispatchEvent(new CustomEvent(OPEN_COMPOSE_EVENT))
+        } else {
+          requestMailIntent('compose')
+          go('/mail')
+        }
       },
     })
     result.push({
@@ -161,11 +182,12 @@ export function CommandPalette() {
       icon: RiAddLine,
       keywords: 'create mailbox alias 别名',
       run: () => {
-        if (!pathname.startsWith('/mail')) go('/mail')
-        setTimeout(
-          () => window.dispatchEvent(new CustomEvent(CREATE_MAILBOX_EVENT)),
-          80,
-        )
+        if (pathname.startsWith('/mail')) {
+          window.dispatchEvent(new CustomEvent(CREATE_MAILBOX_EVENT))
+        } else {
+          requestMailIntent('create-mailbox')
+          go('/mail')
+        }
       },
     })
     result.push({
@@ -283,6 +305,28 @@ export function CommandPalette() {
     setActive(0)
   }, [query])
 
+  // 虚拟焦点：读屏依赖 aria-activedescendant，而不是背景色
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input || !open) return
+    const activeId = filtered[active]?.id
+    if (activeId) {
+      input.setAttribute('aria-activedescendant', `command-option-${activeId}`)
+    } else {
+      input.removeAttribute('aria-activedescendant')
+    }
+  }, [open, filtered, active])
+
+  // 键盘移动选中项时保持可见，并让读屏知道当前项
+  useEffect(() => {
+    if (!open) return
+    const id = filtered[active]?.id
+    if (!id) return
+    document
+      .getElementById(`command-option-${id}`)
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [open, active, filtered])
+
   function run(command: Command | undefined) {
     if (!command) return
     setOpen(false)
@@ -343,65 +387,69 @@ export function CommandPalette() {
               <Spinner className="size-4" /> 正在读取邮箱…
             </div>
           ) : null}
-          <div
-            id="command-palette-list"
-            role="listbox"
-            aria-label="命令"
-            className="max-h-[55vh] overflow-y-auto overscroll-contain"
-          >
-            {filtered.length === 0 ? (
-              <p className="px-3 py-6 text-center text-caption-1-regular text-text-tertiary">
-                没有匹配的命令
-              </p>
-            ) : null}
-            {grouped.map(([group, items]) => (
-              <div key={group} className="flex flex-col gap-0.5 py-1">
-                <p className="px-3 py-1 text-caption-2-semibold tracking-wide text-text-tertiary uppercase">
-                  {group}
+          <div className="relative">
+            <div
+              id="command-palette-list"
+              role="listbox"
+              aria-label="命令"
+              onScroll={fade.onScroll}
+              className="max-h-[55vh] overflow-y-auto overscroll-contain"
+            >
+              {filtered.length === 0 ? (
+                <p className="px-3 py-6 text-center text-caption-1-regular text-text-tertiary">
+                  没有匹配的命令
                 </p>
-                {items.map((command) => {
-                  const index = filtered.indexOf(command)
-                  const Icon = command.icon
-                  return (
-                    <button
-                      key={command.id}
-                      id={`command-option-${command.id}`}
-                      type="button"
-                      role="option"
-                      aria-selected={index === active}
-                      onMouseEnter={() => setActive(index)}
-                      onClick={() => run(command)}
-                      className={cx(
-                        'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start outline-none',
-                        index === active
-                          ? 'bg-background-secondary-hover'
-                          : 'hover:bg-background-secondary-hover',
-                      )}
-                    >
-                      <Icon
-                        className="size-4 shrink-0 text-foreground-icon-quaternary"
-                        aria-hidden
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-body-regular text-text-primary">
-                          {command.label}
+              ) : null}
+              {grouped.map(([group, items]) => (
+                <div key={group} className="flex flex-col gap-0.5 py-1">
+                  <p className="px-3 py-1 text-caption-2-semibold tracking-wide text-text-tertiary uppercase">
+                    {group}
+                  </p>
+                  {items.map((command) => {
+                    const index = filtered.indexOf(command)
+                    const Icon = command.icon
+                    return (
+                      <button
+                        key={command.id}
+                        id={`command-option-${command.id}`}
+                        type="button"
+                        role="option"
+                        aria-selected={index === active}
+                        onMouseEnter={() => setActive(index)}
+                        onClick={() => run(command)}
+                        className={cx(
+                          'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring',
+                          index === active
+                            ? 'bg-background-secondary-hover'
+                            : 'hover:bg-background-secondary-hover',
+                        )}
+                      >
+                        <Icon
+                          className="size-4 shrink-0 text-foreground-icon-quaternary"
+                          aria-hidden
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-body-regular text-text-primary">
+                            {command.label}
+                          </span>
+                          {command.hint ? (
+                            <span className="block truncate text-caption-1-regular text-text-tertiary">
+                              {command.hint}
+                            </span>
+                          ) : null}
                         </span>
-                        {command.hint ? (
-                          <span className="block truncate text-caption-1-regular text-text-tertiary">
-                            {command.hint}
+                        {index === active ? (
+                          <span className="shrink-0 text-caption-1-regular text-text-tertiary">
+                            ↵
                           </span>
                         ) : null}
-                      </span>
-                      {index === active ? (
-                        <span className="shrink-0 text-caption-1-regular text-text-tertiary">
-                          ↵
-                        </span>
-                      ) : null}
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+            <ScrollFade progress={fade.progress} />
           </div>
           <div className="flex items-center justify-between border-t border-separator-border px-2 pt-2 text-caption-1-regular text-text-tertiary">
             <span>↑↓ 选择 · ↵ 执行 · Esc 关闭</span>

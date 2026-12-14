@@ -99,7 +99,10 @@ export function NavShell({
                 ) : null}
               </SidebarNav>
             </div>
-            <ScrollFade progress={fade.progress} />
+            <ScrollFade
+              progress={fade.progress}
+              surfaceClassName="from-background-secondary-default"
+            />
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-3">
             <span className="text-caption-1-regular text-text-tertiary">

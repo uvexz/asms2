@@ -1,6 +1,6 @@
 # 实现状态
 
-最后更新：2026-12-10
+最后更新：2026-12-14
 
 ## 1. 已完成
 
@@ -40,13 +40,12 @@
 
 ## 3. 未实现
 
-| 项                   | 说明                                                                                                |
-| -------------------- | --------------------------------------------------------------------------------------------------- |
-| 管理员读信 UI        | 不提供；`admin_can_read_mail` 列仅因 SQLite 迁移约束保留，已废弃                                    |
-| 邮箱变更验证         | 改地址要走的验证流程没做。找回密码已经有了（`/forgot-password`、`/reset-password`，走系统邮件通道） |
-| SSE / WebSocket      | 当前列表 20s 轮询                                                                                   |
-| Telegram 发信 / 群组 | 机器人可查看邮件、创建/删除别名邮箱(不含发信),只支持私聊                                            |
-| i18n                 | 仅中文，BoardUI 内置文案用字典翻译                                                                  |
+| 项            | 说明                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| 管理员读信 UI | 不提供；`admin_can_read_mail` 列仅因 SQLite 迁移约束保留，已废弃                                    |
+| 邮箱变更验证  | 改地址要走的验证流程没做。找回密码已经有了（`/forgot-password`、`/reset-password`，走系统邮件通道） |
+| Telegram 群组 | 只支持私聊；回复推送已支持发信                                                                      |
+| i18n          | 仅中文，BoardUI 内置文案用字典翻译                                                                  |
 
 ## 4. 已知风险与运维注意
 
@@ -85,7 +84,7 @@
 - 主邮箱：按用户总量算配额，删掉后地址冷却 30 天。
 - 域名：一域一商，新建权限按域名、按类型各管各的。
 - 权限：管理员默认读不到正文、不能代发，也不做邮箱共享。
-- 实时性：列表 20 秒轮询，暂时不上 SSE。
+- 实时性：SSE + 轮询兜底；多实例部署时事件总线不跨实例，靠轮询收敛。
 - 前端：只做中文，写信支持 Markdown（工具栏 + 预览），纯文本模式按空行转段落。
 - Telegram：Webhook 接入（固定路径 + Secret 请求头）、绑定码 10 分钟一次性、只支持私聊、推送 best-effort。允许在 TG 里删别名邮箱，主邮箱和邮件不删。
 
@@ -203,7 +202,7 @@
 
 无新迁移；SSE 使用进程内事件总线，未加 `user_event` 表。
 
-- **SSE**：`GET /api/events` 走会话鉴权，每用户最多 3 条、全局 500 条连接，20s 心跳，`Last-Event-ID` 尽力重放；`ingestInbound`、发件 finalize、投递状态回写、邮箱创建/删除发布事件；前端 `useMailEvents` 只做 query 失效，SSE 正常时列表/邮箱轮询降为 5 分钟，断线恢复原间隔。`/api/health` 返回 `sse` 与连接数；`SSE_ENABLED=0` 可关闭。
+- **SSE**：`GET /api/events` 走会话鉴权，每用户最多 3 条、全局 500 条连接，20s 心跳，`Last-Event-ID` 尽力重放；`ingestInbound`、发件 finalize、投递状态回写、邮箱创建/删除发布事件；前端 `useMailEvents` 只做 query 失效，SSE 正常时列表/邮箱轮询降为 60/120 秒，断线恢复原间隔。`/api/health` 返回 `sse` 状态；`SSE_ENABLED=0` 可关闭。
 - **页面拆分**：`settings.security` 拆为 44 行路由壳 + 5 个 Section；`message-reader` 拆出 toolbar/header/body/attachments/thread 与 `reader-utils`；`admin.providers` 拆出 5 个 Modal + 常量（路由 505 行）；`admin.auth` 拆出 modals/domain panel/callback/constants（路由 337 行）；`admin.levels` 拆出 card/editor/picker/form（路由 171 行）；landing exhibits 拆为 shared + 5 文件；api-docs 拆出 parts。
 - **验证**：`tsc` / `eslint` / `prettier` / `vitest`（27 文件 230 用例）/ `build` 全绿；`/api/events` 未登录实测 401，`/api/health` 返回 sse enabled。浏览器端 SSE 实时刷新、多标签/断线重连尚未做自动化验收；多实例实时仍走轮询兜底。
 
@@ -237,3 +236,14 @@
 - **管理端**：等级编辑器改为「前缀最短长度 × 2 + 允许发信 / 发送附件 / 接收附件」；等级卡片与个人设置等级页同步展示；写信弹窗按等级禁用发送或添加附件并给出提示。
 - **升级路径**：`allow_send` / `allow_send_attachments` 的开关变化计入提升/降级提示，不再出现冷却与最长前缀条目。
 - **验证**：`tsc` / `eslint` / `prettier` / `vitest` / `build` 全绿；新增等级关闭发信、关闭发送附件两条发信测试，以及最短长度可设为 1 / 2 的能力解析用例。浏览器端等级编辑与写信弹窗未做自动化验收。
+
+## 21. 2026-12-14 全量审计修复
+
+完整报告见 [audits/2026-12-14-full-audit.md](./audits/2026-12-14-full-audit.md)。需要发布时执行 `db:migrate`（0032 性能索引）。
+
+- **引导管理员**：验证邮件对 `BOOTSTRAP_ADMIN_EMAIL` 候选账号无条件发送，修复默认配置下永远无法提权的问题；`/verify-email` 对该账号开放重发入口。
+- **安全**：用户级反垃圾 Base URL 复用 SSRF 校验并禁止跳转/回显响应体；修改 Base URL 必须重填 Key；账号注销显式删除 `spam_filter`；拦截 Better Auth 通用 `/unlink-account` 对 credential 的解绑；恢复敏感端点会话新鲜度（设备列表改走自建 server fn）；密码重置撤销 API Key 与 Passkey；地址冷却期按墓碑自身类型计算。
+- **发件**：每次派发重新校验域名/服务商；408 归为可重试；sweep 退款失败回滚资格；新增 `submitted`/`uncertain` 恢复通道。
+- **数据与缓存**：邮件头按字段截断后序列化；SSE 重连带 `Last-Event-ID`、不再永久放弃；补齐 send/mailbox/mail.changed 的失效；设置/等级/认证缓存在 TTL 到期后强制重载；sweep 租约加 owner token 并每小时才做一次 FTS 孤儿清理。
+- **UI/UX**：写信 Tab 不再截获焦点；修复 `⌘K` 冲突与命令面板跨路由丢失；发送晚返回不再关闭新窗口、网络错误进入待确认；管理端高风险操作加确认与 pending 复位；Switch 补可访问名称；暗色次级/三级文本对比度提升；创建邮箱错误态、命令面板滚动淡出、主区域 landmark 等。
+- **运维/测试**：生产环境启动校验必需变量与占位值；CI 用 production 构建并冒烟启动 Node 产物；移除 `db:push`/`db:pull`；seed-demo 拒绝远程库；purge-orphans 远程库需 `--yes`；新增注销、SSRF、租约回归测试与性能索引。

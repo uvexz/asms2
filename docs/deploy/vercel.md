@@ -38,15 +38,16 @@ bun run db:migrate
 4. 在 **Environment Variables** 里填下表的变量,先只勾 Production,预览环境单独处理。
 5. 部署。
 
-| 变量                    | 值                                            |
-| ----------------------- | --------------------------------------------- |
-| `DATABASE_URL`          | `libsql://asms2-xxx.turso.io`                 |
-| `DATABASE_AUTH_TOKEN`   | Turso token                                   |
-| `BETTER_AUTH_SECRET`    | `openssl rand -base64 32`                     |
-| `BETTER_AUTH_URL`       | `https://mail.example.com`,必须与正式域名一致 |
-| `SECRET_ENCRYPTION_KEY` | `openssl rand -base64 32`,32 字节 base64      |
-| `CRON_SECRET`           | `openssl rand -hex 16`                        |
-| `BOOTSTRAP_ADMIN_EMAIL` | 首个管理员邮箱,提权后可删掉该变量             |
+| 变量                    | 值                                                             |
+| ----------------------- | -------------------------------------------------------------- |
+| `DATABASE_URL`          | `libsql://asms2-xxx.turso.io`                                  |
+| `DATABASE_AUTH_TOKEN`   | Turso token                                                    |
+| `BETTER_AUTH_SECRET`    | `openssl rand -base64 32`                                      |
+| `BETTER_AUTH_URL`       | `https://mail.example.com`,必须与正式域名一致                  |
+| `TRUSTED_PROXIES`       | 平台回源网段；缺失会让限流退化成全站共享桶（见 deployment.md） |
+| `SECRET_ENCRYPTION_KEY` | `openssl rand -base64 32`,32 字节 base64                       |
+| `CRON_SECRET`           | `openssl rand -hex 16`                                         |
+| `BOOTSTRAP_ADMIN_EMAIL` | 首个管理员邮箱,提权后可删掉该变量                              |
 
 `BETTER_AUTH_URL` 在函数运行时读取,但登录、OAuth 回调、Passkey 都依赖它,**必须在第一次打开页面前就配好**。预览部署的域名每次都不一样,直接共用 Production 的 `BETTER_AUTH_URL` 会导致登录后立刻掉线;要测预览环境,给它单独建一个 Turso 库(或用 Turso 的分支库)并把该环境的 `BETTER_AUTH_URL` 指到固定的预览域名。
 

@@ -8,6 +8,7 @@ import { Input } from '#/components/base/input/input'
 import { Switch } from '#/components/base/switch/switch'
 import { toast } from '#/components/base/toast/toast'
 import { PageSection } from '#/components/application/ui/page-section'
+import { Spinner } from '#/components/base/spinner/spinner'
 import { authClient } from '#/lib/auth-client'
 import { loginConfigQuery } from '#/lib/api'
 
@@ -26,6 +27,16 @@ export function PasswordSection() {
   const [confirm, setConfirm] = useState('')
   const [revokeOthers, setRevokeOthers] = useState(true)
   const [saving, setSaving] = useState(false)
+
+  if (authQuery.isLoading) {
+    return (
+      <PageSection title="密码" description="正在读取站点登录方式">
+        <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
+          <Spinner className="size-4" /> 加载中…
+        </div>
+      </PageSection>
+    )
+  }
 
   if (!emailEnabled) {
     return (

@@ -225,6 +225,13 @@
       "when": 1797218267535,
       "tag": "0031_real_warstar",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797257240977,
+      "tag": "0032_strange_ogun",
+      "breakpoints": true
     }
   ]
 }

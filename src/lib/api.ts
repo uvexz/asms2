@@ -334,24 +334,58 @@ export function patchMessageCaches(
   id: string,
   patch: MessagePatch,
 ) {
-  client.setQueriesData<InfiniteData<MessagePage>>(
-    { queryKey: queryKeys.messages.all },
-    (old) => {
+  // 逐个查询处理：星标/未读虚拟视图在字段变化后要移除条目，而
+  // setQueriesData 的 updater 拿不到 queryKey，无法判断当前是哪个视图。
+  for (const query of client
+    .getQueryCache()
+    .findAll({ queryKey: queryKeys.messages.all })) {
+    const filters = query.queryKey[1] as MessageListFilters | undefined
+    client.setQueryData<InfiniteData<MessagePage>>(query.queryKey, (old) => {
       if (!old) return old
+      const patched = old.pages.map((page) => ({
+        ...page,
+        items: page.items.map((item) =>
+          item.id === id ? { ...item, ...patch } : item,
+        ),
+      }))
+      // 从「星标 / 未读」视图里移除已经不再满足条件的条目
+      const filtered =
+        filters?.folder === 'starred' && patch.isStarred === false
+          ? patched.map((page) => ({
+              ...page,
+              items: page.items.filter((item) => item.id !== id),
+            }))
+          : filters?.folder === 'unread' && patch.isRead === true
+            ? patched.map((page) => ({
+                ...page,
+                items: page.items.filter((item) => item.id !== id),
+              }))
+            : patched
+
+      // 线程未读态按当前缓存重新计算；服务端下一轮轮询仍会校正
+      const unreadByThread = new Map<string, boolean>()
+      for (const page of filtered) {
+        for (const item of page.items) {
+          if (!item.threadKey) continue
+          if (!item.isRead) unreadByThread.set(item.threadKey, true)
+        }
+      }
       return {
         ...old,
-        pages: old.pages.map((page) => {
-          if (!page.items.some((item) => item.id === id)) return page
-          return {
-            ...page,
-            items: page.items.map((item) =>
-              item.id === id ? { ...item, ...patch } : item,
-            ),
-          }
-        }),
+        pages: filtered.map((page) => ({
+          ...page,
+          items: page.items.map((item) =>
+            item.threadKey
+              ? {
+                  ...item,
+                  threadUnread: unreadByThread.get(item.threadKey) ?? false,
+                }
+              : item,
+          ),
+        })),
       }
-    },
-  )
+    })
+  }
 
   client.setQueryData<MessageDetail>(queryKeys.message.detail(id), (old) =>
     old ? { ...old, ...patch } : old,
