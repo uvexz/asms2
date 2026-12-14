@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RiRobot2Line, RiSaveLine } from '@remixicon/react'
+import {
+  RiExternalLinkLine,
+  RiRobot2Line,
+  RiSaveLine,
+  RiTestTubeLine,
+} from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
@@ -16,8 +21,14 @@ import { BlocklistSection } from '#/components/settings/spam/blocklist-section'
 import { queryKeys } from '#/lib/query-keys'
 import { unwrap } from '#/lib/api'
 import { pageHead } from '#/lib/page-title'
-import { getSpamFilterFn, saveSpamFilterFn } from '#/server/fns/mail'
-import type { SpamAction } from '#/server/mail/spam'
+import { SPAM_PROVIDER_PRESETS } from '#/lib/spam-providers'
+import type { SpamProviderPreset } from '#/lib/spam-providers'
+import {
+  getSpamFilterFn,
+  saveSpamFilterFn,
+  testSpamFilterFn,
+} from '#/server/fns/mail'
+import type { SpamAction, SpamTestResult } from '#/server/mail/spam'
 
 export const Route = createFileRoute('/settings/spam')({
   head: pageHead('反垃圾 · 个人设置'),
@@ -44,6 +55,7 @@ function SpamPage() {
   const [model, setModel] = useState('jev-latest')
   const [apiKey, setApiKey] = useState('')
   const [action, setAction] = useState<SpamAction>('spam')
+  const [testResult, setTestResult] = useState<SpamTestResult | null>(null)
 
   useEffect(() => {
     if (!query.data) return
@@ -72,6 +84,24 @@ function SpamPage() {
     onError: (error: Error) => toast.error(error.message),
   })
 
+  const testMutation = useMutation({
+    mutationFn: async (input: {
+      baseUrl?: string
+      model?: string
+      apiKey?: string
+    }) => unwrap(await testSpamFilterFn({ data: input })),
+    onSuccess: (result) => {
+      setTestResult(result)
+      toast.success(
+        `测试成功：垃圾邮件概率 ${(result.probability * 100).toFixed(1)}%`,
+      )
+    },
+    onError: (error: Error) => {
+      setTestResult(null)
+      toast.error(error.message)
+    },
+  })
+
   const view = query.data
   const hasApiKey = view?.hasApiKey ?? false
 
@@ -97,6 +127,34 @@ function SpamPage() {
       action,
       apiKey: apiKey.trim() || undefined,
     })
+  }
+
+  function runTest() {
+    if (!baseUrl.trim()) {
+      toast.error('请先填写 Base URL')
+      return
+    }
+    if (!model.trim()) {
+      toast.error('请先填写模型名称')
+      return
+    }
+    if (!apiKey.trim() && !hasApiKey) {
+      toast.error('请先填写 API Key')
+      return
+    }
+    setTestResult(null)
+    testMutation.mutate({
+      baseUrl: baseUrl.trim(),
+      model: model.trim(),
+      apiKey: apiKey.trim() || undefined,
+    })
+  }
+
+  function applyPreset(preset: SpamProviderPreset) {
+    setBaseUrl(preset.baseUrl)
+    setModel(preset.model)
+    setTestResult(null)
+    toast.success(`已填入 ${preset.name} 的配置，补上 API Key 后即可测试`)
   }
 
   if (query.isLoading) {
@@ -195,7 +253,7 @@ function SpamPage() {
             。「拒收」无法向发件人退信，邮件会被直接丢弃并只保留一条系统墓碑记录；其余方式会保留邮件原文，只是改变落地文件夹。
           </p>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               leadingIcon={RiSaveLine}
               onClick={submit}
@@ -203,7 +261,83 @@ function SpamPage() {
             >
               {saveMutation.isPending ? '保存中…' : '保存设置'}
             </Button>
+            <Button
+              variant="secondary"
+              leadingIcon={RiTestTubeLine}
+              onClick={runTest}
+              disabled={testMutation.isPending}
+            >
+              {testMutation.isPending ? '测试中…' : '测试模型'}
+            </Button>
           </div>
+
+          {testResult ? (
+            <div className="rounded-xl border border-border-button-default bg-background-secondary-default px-3 py-2 text-caption-1-regular text-text-secondary">
+              测试结果：垃圾邮件概率{' '}
+              <span className="font-medium text-text-primary tabular-nums">
+                {(testResult.probability * 100).toFixed(1)}%
+              </span>
+              ，判定为
+              <span className="font-medium text-text-primary">
+                {testResult.spam ? '垃圾邮件' : '正常邮件'}
+              </span>
+              （模型 {testResult.model}）
+            </div>
+          ) : null}
+        </div>
+      </PageSection>
+
+      <PageSection
+        title="推荐免费提供商"
+        description="以下服务均兼容 System One API，可直接使用；点击「使用此配置」会自动填入 Base URL 与模型"
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          {SPAM_PROVIDER_PRESETS.map((preset) => (
+            <div
+              key={preset.id}
+              className="flex flex-col gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-body-medium text-text-primary">
+                  {preset.name}
+                </span>
+                <Chip color="lime">免费</Chip>
+              </div>
+              <p className="text-caption-1-regular text-text-tertiary">
+                {preset.description}
+              </p>
+              <p className="text-caption-1-regular text-text-secondary">
+                {preset.freeNote}
+              </p>
+              <div className="flex flex-col gap-0.5 break-all text-caption-1-regular text-text-tertiary">
+                <span>
+                  Base URL：<code dir="ltr">{preset.baseUrl}</code>
+                </span>
+                <span>
+                  模型：<code dir="ltr">{preset.model}</code>
+                </span>
+              </div>
+              <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                <Button
+                  size="small"
+                  variant="secondary"
+                  leadingIcon={RiExternalLinkLine}
+                  onClick={() =>
+                    window.open(
+                      preset.signupUrl,
+                      '_blank',
+                      'noopener,noreferrer',
+                    )
+                  }
+                >
+                  获取 Key
+                </Button>
+                <Button size="small" onClick={() => applyPreset(preset)}>
+                  使用此配置
+                </Button>
+              </div>
+            </div>
+          ))}
         </div>
       </PageSection>
 

@@ -13,6 +13,7 @@ import {
   removeInboundRuleSchema,
   saveSpamFilterSchema,
   sendSchema,
+  testSpamFilterSchema,
   updateMessageSchema,
 } from '#/server/mail/validation'
 import {
@@ -47,7 +48,11 @@ import {
   listUncertainSends,
   sendMail,
 } from '#/server/mail/send'
-import { getSpamFilterView, saveSpamFilter } from '#/server/mail/spam'
+import {
+  getSpamFilterView,
+  saveSpamFilter,
+  testSpamFilter,
+} from '#/server/mail/spam'
 import { getAutoUpgradeStatus } from '#/server/level-upgrade'
 import { listUpgradePaths, resolveUserCapabilitiesById } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
@@ -311,5 +316,14 @@ export const saveSpamFilterFn = createServerFn({ method: 'POST' })
     attempt(async () => {
       const user = await requireVerifiedUser()
       return saveSpamFilter(user.id, data)
+    }),
+  )
+
+export const testSpamFilterFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => testSpamFilterSchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return testSpamFilter(user.id, data)
     }),
   )

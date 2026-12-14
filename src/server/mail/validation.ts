@@ -260,3 +260,10 @@ export const saveSpamFilterSchema = z.object({
   apiKey: z.string().trim().max(400).optional(),
   clearApiKey: z.boolean().optional(),
 })
+
+/** 测试模型：允许直接用当前表单值，apiKey 留空则复用已保存的 Key */
+export const testSpamFilterSchema = z.object({
+  baseUrl: z.string().trim().max(500).optional(),
+  model: z.string().trim().max(120).optional(),
+  apiKey: z.string().trim().max(400).optional(),
+})

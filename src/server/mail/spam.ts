@@ -184,14 +184,112 @@ export async function saveSpamFilter(
 }
 
 interface SystemOneResponse {
+  model?: unknown
   answers?: Record<string, { type?: string; noul?: unknown }>
 }
 
-/** 读取 answers.spam.noul；格式不符返回 null，由调用方按非垃圾处理 */
+export interface SpamTestResult {
+  model: string
+  probability: number
+  spam: boolean
+}
+
+interface SpamModelConfig {
+  baseUrl: string
+  model: string
+  apiKey: string
+}
+
+interface SpamState {
+  from: string
+  subject: string
+  text: string
+}
+
+/** 读取 answers.spam.noul；格式不符返回 null */
 function readSpamProbability(payload: SystemOneResponse): number | null {
   const answer = payload.answers?.spam
   if (!answer || answer.type !== 'noul') return null
   return typeof answer.noul === 'number' ? answer.noul : null
+}
+
+function truncateError(text: string): string {
+  const trimmed = text.trim()
+  return trimmed.length > 200 ? `${trimmed.slice(0, 200)}…` : trimmed
+}
+
+/** 统一调用 System One；失败抛 AppError，由调用方决定放行还是报错 */
+async function callSystemOne(
+  config: SpamModelConfig,
+  state: SpamState,
+): Promise<{ model: string; probability: number }> {
+  let response: Response
+  try {
+    response = await fetch(resolveSystemOneEndpoint(config.baseUrl), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: config.model,
+        state,
+        questions: {
+          spam: {
+            type: 'noul',
+            instructions:
+              '这封邮件是否为垃圾邮件（包含广告推广、钓鱼、诈骗、恶意链接或批量营销）？',
+            criteria: {
+              true: '广告推广、钓鱼、诈骗、恶意链接或批量营销等垃圾邮件',
+              false: '正常私人往来、事务通知、账单、验证码等非垃圾邮件',
+            },
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(DECISION_TIMEOUT_MS),
+    })
+  } catch (error) {
+    const timedOut =
+      error instanceof Error &&
+      (error.name === 'TimeoutError' || error.name === 'AbortError')
+    throw new AppError(
+      'provider_error',
+      timedOut
+        ? `决策模型请求超时（${DECISION_TIMEOUT_MS / 1000} 秒）`
+        : '无法连接决策模型，请检查 Base URL 和网络',
+      502,
+    )
+  }
+
+  const raw = await response.text()
+  if (!response.ok) {
+    throw new AppError(
+      'provider_error',
+      `决策模型返回 ${response.status}${raw ? `：${truncateError(raw)}` : ''}`,
+      502,
+    )
+  }
+
+  let payload: SystemOneResponse
+  try {
+    payload = JSON.parse(raw) as SystemOneResponse
+  } catch {
+    throw new AppError('provider_error', '决策模型返回的不是合法 JSON', 502)
+  }
+
+  const probability = readSpamProbability(payload)
+  if (probability === null) {
+    throw new AppError(
+      'provider_error',
+      '决策模型返回中缺少 answers.spam.noul',
+      502,
+    )
+  }
+
+  return {
+    model: typeof payload.model === 'string' ? payload.model : config.model,
+    probability,
+  }
 }
 
 /**
@@ -227,53 +325,79 @@ export async function decideSpamForUser(
     return null
   }
 
-  const state = {
+  const state: SpamState = {
     from: input.fromName ? `${input.fromName} <${input.from}>` : input.from,
     subject: input.subject,
     text: input.text.slice(0, MAX_DECISION_TEXT_CHARS),
   }
 
   try {
-    const response = await fetch(resolveSystemOneEndpoint(row.baseUrl), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: row.model,
-        state,
-        questions: {
-          spam: {
-            type: 'noul',
-            instructions:
-              '这封邮件是否为垃圾邮件（包含广告推广、钓鱼、诈骗、恶意链接或批量营销）？',
-            criteria: {
-              true: '广告推广、钓鱼、诈骗、恶意链接或批量营销等垃圾邮件',
-              false: '正常私人往来、事务通知、账单、验证码等非垃圾邮件',
-            },
-          },
-        },
-      }),
-      signal: AbortSignal.timeout(DECISION_TIMEOUT_MS),
-    })
-
-    if (!response.ok) {
-      logError(
-        '[spam] 决策模型返回异常状态:',
-        new Error(`${response.status} ${response.statusText}`),
-      )
-      return null
-    }
-
-    const probability = readSpamProbability(
-      (await response.json()) as SystemOneResponse,
+    const { probability } = await callSystemOne(
+      { baseUrl: row.baseUrl, model: row.model, apiKey },
+      state,
     )
-    if (probability === null) return null
-
     return probability >= SPAM_PROBABILITY_THRESHOLD ? row.action : null
   } catch (error) {
     logError('[spam] 决策模型请求失败:', error)
     return null
+  }
+}
+
+/** 设置页「测试模型」用的固定样本：明显的垃圾邮件 */
+const TEST_STATE: SpamState = {
+  from: 'promo@example.com',
+  subject: '限时优惠：立即领取大奖',
+  text: '恭喜您获得抽奖资格！点击链接立即领取 100% 中奖的丰厚奖品，数量有限，机不可失。',
+}
+
+/**
+ * 用当前表单值（或已保存的配置）发起一次真实判定。
+ * 与收件链路不同，这里把错误抛给前端，方便用户看到具体失败原因。
+ */
+export async function testSpamFilter(
+  userId: string,
+  input: { baseUrl?: string; model?: string; apiKey?: string },
+): Promise<SpamTestResult> {
+  const row = (
+    await db
+      .select()
+      .from(spamFilter)
+      .where(eq(spamFilter.userId, userId))
+      .limit(1)
+  ).at(0)
+
+  const baseUrlRaw = input.baseUrl?.trim() || row?.baseUrl || ''
+  const model = input.model?.trim() || row?.model || ''
+  if (!baseUrlRaw) {
+    throw new AppError('validation_failed', '请先填写 Base URL', 400)
+  }
+  if (!model) {
+    throw new AppError('validation_failed', '请先填写模型名称', 400)
+  }
+
+  let apiKey = input.apiKey?.trim() || ''
+  if (!apiKey && row?.apiKeyEnc) {
+    try {
+      apiKey = decryptSecret(row.apiKeyEnc)
+    } catch (error) {
+      logError('[spam] 解密 API Key 失败:', error)
+      throw new AppError(
+        'internal',
+        '已保存的 API Key 无法解密，请重新填写',
+        500,
+      )
+    }
+  }
+  if (!apiKey) {
+    throw new AppError('validation_failed', '请先填写 API Key', 400)
+  }
+
+  const baseUrl = normalizeBaseUrl(baseUrlRaw)
+  const result = await callSystemOne({ baseUrl, model, apiKey }, TEST_STATE)
+
+  return {
+    model: result.model,
+    probability: result.probability,
+    spam: result.probability >= SPAM_PROBABILITY_THRESHOLD,
   }
 }
