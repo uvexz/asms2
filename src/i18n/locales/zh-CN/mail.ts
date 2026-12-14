@@ -1,6 +1,7 @@
 import type { MailResource } from '../en/mail'
 
 export const mail = {
+  title: '邮箱',
   navLabel: '导航',
   folders: {
     inbox: '收件箱',

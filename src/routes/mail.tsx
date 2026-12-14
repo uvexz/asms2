@@ -75,7 +75,7 @@ export const Route = createFileRoute('/mail')({
         : context.queryClient.infiniteQuery(messages),
     ])
   },
-  head: pageHead('邮箱'),
+  head: pageHead('mail:title'),
   errorComponent: RouteErrorState,
   component: MailLayout,
 })

@@ -1,4 +1,5 @@
 export const mail = {
+  title: 'Mail',
   navLabel: 'Navigation',
   folders: {
     inbox: 'Inbox',
