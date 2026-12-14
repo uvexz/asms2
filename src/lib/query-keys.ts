@@ -24,6 +24,7 @@ export interface AdminMailboxFilters {
 
 export const queryKeys = {
   session: ['session'] as const,
+  locale: ['locale'] as const,
   publicSite: ['public-site'] as const,
   publicLoginConfig: ['public-login-config'] as const,
   mailboxes: ['mailboxes'] as const,

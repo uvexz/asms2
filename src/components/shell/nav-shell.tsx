@@ -1,7 +1,9 @@
 import type { ComponentType, ReactNode } from 'react'
 import { useRouterState } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 
 import { ThemeToggle } from '#/components/application/theme/theme-toggle'
+import { LocaleSwitcher } from '#/components/application/i18n/locale-switcher'
 import { AppShell } from '#/components/shell/app-shell'
 import {
   ScrollFade,
@@ -55,6 +57,7 @@ export function NavShell({
     select: (state) => state.location.pathname,
   })
   const fade = useScrollFade()
+  const { t } = useTranslation()
 
   return (
     <AppShell
@@ -104,11 +107,19 @@ export function NavShell({
               surfaceClassName="from-background-secondary-default"
             />
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-3">
-            <span className="text-caption-1-regular text-text-tertiary">
-              主题
-            </span>
-            <ThemeToggle appearance="segmented" size="small" />
+          <div className="flex flex-col gap-2 border-t border-separator-border pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-caption-1-regular text-text-tertiary">
+                {t('nav.theme')}
+              </span>
+              <ThemeToggle appearance="segmented" size="small" />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-caption-1-regular text-text-tertiary">
+                {t('nav.language')}
+              </span>
+              <LocaleSwitcher />
+            </div>
           </div>
         </div>
       )}

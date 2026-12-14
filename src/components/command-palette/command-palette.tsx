@@ -6,6 +6,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   RiAddLine,
   RiArchiveLine,
@@ -62,18 +63,49 @@ interface Command {
   run: () => void
 }
 
+type FolderKey =
+  'inbox' | 'starred' | 'unread' | 'sent' | 'archive' | 'spam' | 'trash'
+
 const FOLDER_COMMANDS: {
-  label: string
-  folder: string
+  labelKey: string
+  folder: FolderKey
   icon: IconComponent
 }[] = [
-  { label: '收件箱', folder: 'inbox', icon: RiInboxLine },
-  { label: '星标', folder: 'starred', icon: RiStarLine },
-  { label: '未读', folder: 'unread', icon: RiMailUnreadLine },
-  { label: '已发送', folder: 'sent', icon: RiMailSendLine },
-  { label: '归档', folder: 'archive', icon: RiArchiveLine },
-  { label: '垃圾邮件', folder: 'spam', icon: RiSpam2Line },
-  { label: '回收站', folder: 'trash', icon: RiDeleteBinLine },
+  {
+    labelKey: 'commandPalette.folders.inbox',
+    folder: 'inbox',
+    icon: RiInboxLine,
+  },
+  {
+    labelKey: 'commandPalette.folders.starred',
+    folder: 'starred',
+    icon: RiStarLine,
+  },
+  {
+    labelKey: 'commandPalette.folders.unread',
+    folder: 'unread',
+    icon: RiMailUnreadLine,
+  },
+  {
+    labelKey: 'commandPalette.folders.sent',
+    folder: 'sent',
+    icon: RiMailSendLine,
+  },
+  {
+    labelKey: 'commandPalette.folders.archive',
+    folder: 'archive',
+    icon: RiArchiveLine,
+  },
+  {
+    labelKey: 'commandPalette.folders.spam',
+    folder: 'spam',
+    icon: RiSpam2Line,
+  },
+  {
+    labelKey: 'commandPalette.folders.trash',
+    folder: 'trash',
+    icon: RiDeleteBinLine,
+  },
 ]
 
 export function CommandPalette() {
@@ -84,6 +116,7 @@ export function CommandPalette() {
   })
   const { session } = rootApi.useRouteContext()
   const theme = useThemeMode()
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -160,9 +193,9 @@ export function CommandPalette() {
 
     result.push({
       id: 'compose',
-      label: '写信',
-      hint: '打开写信窗口',
-      group: '动作',
+      label: t('commandPalette.actions.compose'),
+      hint: t('commandPalette.actions.composeHint'),
+      group: t('commandPalette.groups.actions'),
       icon: RiMailLine,
       keywords: 'compose new mail 新邮件',
       run: () => {
@@ -176,9 +209,9 @@ export function CommandPalette() {
     })
     result.push({
       id: 'create-mailbox',
-      label: '新建邮箱',
-      hint: '主邮箱或别名邮箱',
-      group: '动作',
+      label: t('commandPalette.actions.createMailbox'),
+      hint: t('commandPalette.actions.createMailboxHint'),
+      group: t('commandPalette.groups.actions'),
       icon: RiAddLine,
       keywords: 'create mailbox alias 别名',
       run: () => {
@@ -192,8 +225,11 @@ export function CommandPalette() {
     })
     result.push({
       id: 'theme',
-      label: theme === 'dark' ? '切换到浅色模式' : '切换到深色模式',
-      group: '动作',
+      label:
+        theme === 'dark'
+          ? t('commandPalette.actions.switchToLight')
+          : t('commandPalette.actions.switchToDark'),
+      group: t('commandPalette.groups.actions'),
       icon: theme === 'dark' ? RiSunLine : RiMoonLine,
       keywords: 'theme dark light 主题 深色 浅色',
       run: () => applyTheme(theme === 'dark' ? 'light' : 'dark'),
@@ -202,8 +238,8 @@ export function CommandPalette() {
     for (const item of FOLDER_COMMANDS) {
       result.push({
         id: `folder-${item.folder}`,
-        label: item.label,
-        group: '导航',
+        label: t(item.labelKey as never),
+        group: t('commandPalette.groups.navigation'),
         icon: item.icon,
         keywords: `folder ${item.folder}`,
         run: () => go('/mail', { folder: item.folder }),
@@ -212,24 +248,27 @@ export function CommandPalette() {
 
     if (session?.role === 'admin') {
       const adminRoutes: { label: string; to: string }[] = [
-        { label: '管理概览', to: '/admin' },
-        { label: '站点设置', to: '/admin/site' },
-        { label: '域名管理', to: '/admin/domains' },
-        { label: '发信服务', to: '/admin/providers' },
-        { label: '登录设置', to: '/admin/auth' },
-        { label: '用户管理', to: '/admin/users' },
-        { label: '用户等级', to: '/admin/levels' },
-        { label: '升级码', to: '/admin/upgrade-codes' },
-        { label: '邮箱管理', to: '/admin/mailboxes' },
-        { label: '附件存储', to: '/admin/storage' },
-        { label: '系统日志', to: '/admin/logs' },
-        { label: 'Telegram', to: '/admin/telegram' },
+        { label: t('commandPalette.admin.overview'), to: '/admin' },
+        { label: t('commandPalette.admin.site'), to: '/admin/site' },
+        { label: t('commandPalette.admin.domains'), to: '/admin/domains' },
+        { label: t('commandPalette.admin.providers'), to: '/admin/providers' },
+        { label: t('commandPalette.admin.auth'), to: '/admin/auth' },
+        { label: t('commandPalette.admin.users'), to: '/admin/users' },
+        { label: t('commandPalette.admin.levels'), to: '/admin/levels' },
+        {
+          label: t('commandPalette.admin.upgradeCodes'),
+          to: '/admin/upgrade-codes',
+        },
+        { label: t('commandPalette.admin.mailboxes'), to: '/admin/mailboxes' },
+        { label: t('commandPalette.admin.storage'), to: '/admin/storage' },
+        { label: t('commandPalette.admin.logs'), to: '/admin/logs' },
+        { label: t('commandPalette.admin.telegram'), to: '/admin/telegram' },
       ]
       for (const item of adminRoutes) {
         result.push({
           id: `admin-${item.to}`,
           label: item.label,
-          group: '管理',
+          group: t('commandPalette.groups.admin'),
           icon: RiSettings3Line,
           keywords: `admin ${item.to}`,
           run: () => go(item.to),
@@ -239,19 +278,47 @@ export function CommandPalette() {
 
     const settingsRoutes: { label: string; to: string; icon: IconComponent }[] =
       [
-        { label: '个人资料', to: '/settings/profile', icon: RiSettings3Line },
-        { label: '用户等级', to: '/settings/level', icon: RiStarLine },
-        { label: '密码与安全', to: '/settings/security', icon: RiKey2Line },
-        { label: '邮箱管理', to: '/settings/mailbox', icon: RiMailLine },
-        { label: '收件规则', to: '/settings/rules', icon: RiForbidLine },
-        { label: '反垃圾', to: '/settings/spam', icon: RiSpam2Line },
-        { label: 'API 访问', to: '/settings/api', icon: RiKey2Line },
+        {
+          label: t('commandPalette.settings.profile'),
+          to: '/settings/profile',
+          icon: RiSettings3Line,
+        },
+        {
+          label: t('commandPalette.settings.level'),
+          to: '/settings/level',
+          icon: RiStarLine,
+        },
+        {
+          label: t('commandPalette.settings.security'),
+          to: '/settings/security',
+          icon: RiKey2Line,
+        },
+        {
+          label: t('commandPalette.settings.mailbox'),
+          to: '/settings/mailbox',
+          icon: RiMailLine,
+        },
+        {
+          label: t('commandPalette.settings.rules'),
+          to: '/settings/rules',
+          icon: RiForbidLine,
+        },
+        {
+          label: t('commandPalette.settings.spam'),
+          to: '/settings/spam',
+          icon: RiSpam2Line,
+        },
+        {
+          label: t('commandPalette.settings.api'),
+          to: '/settings/api',
+          icon: RiKey2Line,
+        },
       ]
     for (const item of settingsRoutes) {
       result.push({
         id: `settings-${item.to}`,
         label: item.label,
-        group: '设置',
+        group: t('commandPalette.groups.settings'),
         icon: item.icon,
         keywords: `settings ${item.to}`,
         run: () => go(item.to),
@@ -262,8 +329,11 @@ export function CommandPalette() {
       result.push({
         id: `mailbox-${item.id}`,
         label: item.address,
-        hint: item.kind === 'temp' ? '别名邮箱' : '主邮箱',
-        group: '邮箱',
+        hint:
+          item.kind === 'temp'
+            ? t('commandPalette.mailboxKind.temp')
+            : t('commandPalette.mailboxKind.permanent'),
+        group: t('commandPalette.groups.mailboxes'),
         icon: RiMailLine,
         keywords: `mailbox ${item.address}`,
         run: () => go('/mail', { folder: 'inbox', mailboxId: item.id }),
@@ -271,16 +341,16 @@ export function CommandPalette() {
     }
 
     return result
-  }, [mailboxItems, navigate, pathname, session?.role, theme])
+  }, [mailboxItems, navigate, pathname, session?.role, theme, t])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const searchCommand: Command | null = q
       ? {
           id: 'search-mail',
-          label: `在邮件中搜索 “${query.trim()}”`,
-          hint: '主题、发件人与正文',
-          group: '搜索',
+          label: t('commandPalette.searchMail', { query: query.trim() }),
+          hint: t('commandPalette.searchMailHint'),
+          group: t('commandPalette.groups.search'),
           icon: RiSearchLine,
           run: () =>
             navigate({
@@ -299,7 +369,7 @@ export function CommandPalette() {
       : commands
 
     return [...(searchCommand ? [searchCommand] : []), ...matches].slice(0, 24)
-  }, [commands, navigate, query])
+  }, [commands, navigate, query, t])
 
   useEffect(() => {
     setActive(0)
@@ -361,22 +431,22 @@ export function CommandPalette() {
       <IconButton
         size="small"
         icon={RiCommandLine}
-        aria-label="打开命令面板"
-        title="命令面板（⌘K）"
+        aria-label={t('commandPalette.open')}
+        title={`${t('commandPalette.title')} (⌘K)`}
         onClick={() => setOpen(true)}
       />
       <Modal
         isOpen={open}
         onOpenChange={setOpen}
         size="lg"
-        aria-label="命令面板"
+        aria-label={t('commandPalette.title')}
         overlayClassName="items-start pt-[10vh] sm:pt-[12vh]"
       >
         <ModalBody className="gap-2 px-3 py-3">
           <Input
             ref={inputRef}
-            aria-label="搜索命令"
-            placeholder="输入命令、邮箱或邮件关键词…"
+            aria-label={t('commandPalette.searchCommands')}
+            placeholder={t('commandPalette.searchPlaceholder')}
             leadingIcon={RiSearchLine}
             value={query}
             onChange={setQuery}
@@ -384,20 +454,21 @@ export function CommandPalette() {
           />
           {mailboxes.isLoading && open ? (
             <div className="flex items-center gap-2 px-2 text-caption-1-regular text-text-tertiary">
-              <Spinner className="size-4" /> 正在读取邮箱…
+              <Spinner className="size-4" />{' '}
+              {t('commandPalette.loadingMailboxes')}
             </div>
           ) : null}
           <div className="relative">
             <div
               id="command-palette-list"
               role="listbox"
-              aria-label="命令"
+              aria-label={t('commandPalette.listLabel')}
               onScroll={fade.onScroll}
               className="max-h-[55vh] overflow-y-auto overscroll-contain"
             >
               {filtered.length === 0 ? (
                 <p className="px-3 py-6 text-center text-caption-1-regular text-text-tertiary">
-                  没有匹配的命令
+                  {t('commandPalette.noMatch')}
                 </p>
               ) : null}
               {grouped.map(([group, items]) => (
@@ -452,7 +523,7 @@ export function CommandPalette() {
             <ScrollFade progress={fade.progress} />
           </div>
           <div className="flex items-center justify-between border-t border-separator-border px-2 pt-2 text-caption-1-regular text-text-tertiary">
-            <span>↑↓ 选择 · ↵ 执行 · Esc 关闭</span>
+            <span>{t('commandPalette.footer')}</span>
             <span>⌘K</span>
           </div>
         </ModalBody>

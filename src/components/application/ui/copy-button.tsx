@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { RiCheckLine, RiFileCopyLine } from '@remixicon/react'
+import { useTranslation } from 'react-i18next'
 
 import { Button } from '#/components/base/buttons/button'
 import { toast } from '#/components/base/toast/toast'
 
 export function CopyButton({
   text,
-  label = '复制',
-  copiedLabel = '已复制',
-  successMessage = '已复制',
+  label,
+  copiedLabel,
+  successMessage,
   size = 'small',
   variant = 'secondary',
   className,
@@ -23,16 +24,17 @@ export function CopyButton({
   className?: string
   disabled?: boolean
 }) {
+  const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
-      toast.success(successMessage)
+      toast.success(successMessage ?? t('actions.copied'))
       setTimeout(() => setCopied(false), 1_500)
     } catch {
-      toast.error('复制失败,请手动选择')
+      toast.error(t('actions.copyFailed'))
     }
   }
 
@@ -45,7 +47,7 @@ export function CopyButton({
       onClick={() => void copy()}
       disabled={disabled}
     >
-      {copied ? copiedLabel : label}
+      {copied ? (copiedLabel ?? t('actions.copied')) : (label ?? t('actions.copy'))}
     </Button>
   )
 }

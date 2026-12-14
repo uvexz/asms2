@@ -1,4 +1,5 @@
 import { RiErrorWarningLine, RiShieldCheckLine } from '@remixicon/react'
+import { useTranslation } from 'react-i18next'
 
 import { Spinner } from '#/components/base/spinner/spinner'
 import type { PowStatus } from '#/lib/pow-client'
@@ -19,6 +20,7 @@ export function PowHint({
   status: PowStatus
   onRetry: () => void
 }) {
+  const { t } = useTranslation(['auth', 'common'])
   if (status === 'idle' || status === 'disabled') return null
 
   const failed = status === 'error'
@@ -37,7 +39,7 @@ export function PowHint({
       {status === 'solving' ? (
         <>
           <Spinner size="xs" aria-hidden />
-          <span>正在进行安全校验…</span>
+          <span>{t('pow.solving')}</span>
         </>
       ) : status === 'ready' ? (
         <>
@@ -45,18 +47,18 @@ export function PowHint({
             className="size-3.5 text-foreground-icon-tertiary"
             aria-hidden
           />
-          <span>已通过安全校验</span>
+          <span>{t('pow.ready')}</span>
         </>
       ) : (
         <>
           <RiErrorWarningLine className="size-3.5" aria-hidden />
-          <span>安全校验失败</span>
+          <span>{t('pow.failed')}</span>
           <button
             type="button"
             onClick={onRetry}
             className="pointer-events-auto rounded-sm underline underline-offset-2 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
-            重试
+            {t('common:actions.retry')}
           </button>
         </>
       )}

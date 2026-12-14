@@ -7,6 +7,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   RiArrowDownSLine,
   RiFileTextLine,
@@ -107,6 +108,7 @@ export function SidebarAccount() {
   const navigate = useNavigate()
   const router = useRouter()
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
@@ -124,7 +126,7 @@ export function SidebarAccount() {
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
             <p className="truncate text-body-medium text-text-primary">
-              {session?.name ?? '未登录'}
+              {session?.name ?? t('nav.notSignedIn')}
             </p>
             {session?.levelName ? (
               // 等级标签：caption 尺寸 + py-0 让它在昵称行内不撑高行距；
@@ -133,7 +135,7 @@ export function SidebarAccount() {
                 variant="caption"
                 color="purple"
                 className="shrink-0 py-0"
-                title={`用户等级：${session.levelName}`}
+                title={t('nav.levelTooltip', { level: session.levelName })}
               >
                 {session.levelName}
               </Chip>
@@ -146,25 +148,29 @@ export function SidebarAccount() {
       </div>
       <Dropdown>
         <DropdownTrigger
-          aria-label="账户菜单"
+          aria-label={t('nav.accountMenu')}
           className="rounded-lg p-1.5 text-foreground-icon-secondary hover:bg-background-secondary-hover"
         >
           <RiArrowDownSLine className="size-4" aria-hidden />
         </DropdownTrigger>
-        <DropdownPopover aria-label="账户菜单" placement="bottom end">
+        <DropdownPopover
+          aria-label={t('nav.accountMenu')}
+          placement="bottom end"
+        >
           <DropdownItem
             onSelect={() => {
               void navigate({ to: '/settings/profile' })
             }}
           >
-            <RiSettings4Line className="size-4" aria-hidden /> 个人设置
+            <RiSettings4Line className="size-4" aria-hidden />{' '}
+            {t('nav.settings')}
           </DropdownItem>
           <DropdownItem
             onSelect={() => {
               void navigate({ to: '/settings/api' })
             }}
           >
-            <RiKey2Line className="size-4" aria-hidden /> API 访问
+            <RiKey2Line className="size-4" aria-hidden /> {t('nav.api')}
           </DropdownItem>
           {session?.role === 'admin' ? (
             inAdmin ? (
@@ -173,7 +179,8 @@ export function SidebarAccount() {
                   void navigate({ to: '/mail', search: { folder: 'inbox' } })
                 }}
               >
-                <RiMailLine className="size-4" aria-hidden /> 返回邮箱
+                <RiMailLine className="size-4" aria-hidden />{' '}
+                {t('nav.backToMail')}
               </DropdownItem>
             ) : (
               <DropdownItem
@@ -181,7 +188,8 @@ export function SidebarAccount() {
                   void navigate({ to: '/admin' })
                 }}
               >
-                <RiShieldKeyholeLine className="size-4" aria-hidden /> 管理后台
+                <RiShieldKeyholeLine className="size-4" aria-hidden />{' '}
+                {t('nav.admin')}
               </DropdownItem>
             )
           ) : null}
@@ -191,14 +199,15 @@ export function SidebarAccount() {
               void navigate({ to: '/terms' })
             }}
           >
-            <RiFileTextLine className="size-4" aria-hidden /> 服务条款
+            <RiFileTextLine className="size-4" aria-hidden /> {t('nav.terms')}
           </DropdownItem>
           <DropdownItem
             onSelect={() => {
               void navigate({ to: '/privacy' })
             }}
           >
-            <RiShieldCheckLine className="size-4" aria-hidden /> 隐私政策
+            <RiShieldCheckLine className="size-4" aria-hidden />{' '}
+            {t('nav.privacy')}
           </DropdownItem>
           <DropdownDivider />
           <DropdownItem
@@ -206,7 +215,8 @@ export function SidebarAccount() {
               void performSignOut({ queryClient, router, navigate })
             }}
           >
-            <RiLogoutBoxRLine className="size-4" aria-hidden /> 退出登录
+            <RiLogoutBoxRLine className="size-4" aria-hidden />{' '}
+            {t('nav.signOut')}
           </DropdownItem>
         </DropdownPopover>
       </Dropdown>

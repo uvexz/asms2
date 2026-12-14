@@ -6,9 +6,15 @@ import { isBootstrapAdminCandidate } from '#/server/auth'
 import { createPowChallenge } from '#/server/auth/pow'
 import { findLevel, getLevelsCache } from '#/server/levels'
 import { getPublicSiteConfig, getSiteSettings } from '#/server/settings'
+import { getServerLocale } from '#/i18n/server'
 
 export const getPublicSiteFn = createServerFn({ method: 'GET' }).handler(
   async () => getPublicSiteConfig(),
+)
+
+/** 当前请求的语言：cookie 优先，其次 Accept-Language，最后默认 */
+export const getLocaleFn = createServerFn({ method: 'GET' }).handler(async () =>
+  getServerLocale(),
 )
 
 export const getPublicLoginConfigFn = createServerFn({

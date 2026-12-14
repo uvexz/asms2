@@ -4,6 +4,7 @@ import { customAlphabet } from 'nanoid'
 import { db } from '#/db/client'
 import { telegramBindCode, telegramLink, user } from '#/db/schema'
 import { recordUserActivity } from '#/server/activity'
+import { normalizeLocale } from '#/i18n/config'
 import type { TgUser } from './api'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
@@ -107,6 +108,7 @@ export async function bindChat(params: {
     tgUserId: String(tgUser.id),
     tgUsername: tgUser.username ?? null,
     tgFirstName: tgUser.first_name,
+    locale: normalizeLocale(tgUser.language_code),
     updatedAt: new Date(),
   }
 

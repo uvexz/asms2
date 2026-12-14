@@ -14,22 +14,34 @@ export type ErrorCode =
   | 'not_implemented'
   | 'internal'
 
+export interface AppErrorI18n {
+  /** 客户端翻译键，例：`errors:mailboxNotFound` */
+  key: string
+  params?: Record<string, string | number>
+}
+
 export class AppError extends Error {
   code: ErrorCode
   status: number
   details?: unknown
+  /** 面向用户的翻译键；短信文案仍保留在 message 里作为日志兜底 */
+  key?: string
+  params?: Record<string, string | number>
 
   constructor(
     code: ErrorCode,
     message: string,
     status = 400,
     details?: unknown,
+    i18n?: AppErrorI18n,
   ) {
     super(message)
     this.name = 'AppError'
     this.code = code
     this.status = status
     this.details = details
+    this.key = i18n?.key
+    this.params = i18n?.params
   }
 }
 
@@ -88,7 +100,15 @@ export function logError(context: string, error: unknown): void {
 
 export type Result<T> =
   | { ok: true; data: T }
-  | { ok: false; error: { code: ErrorCode; message: string } }
+  | {
+      ok: false
+      error: {
+        code: ErrorCode
+        message: string
+        key?: string
+        params?: Record<string, string | number>
+      }
+    }
 
 /** 把 service 抛出的预期错误收敛成可序列化结果，避免 RPC 层丢错误码 */
 export async function attempt<T>(fn: () => Promise<T>): Promise<Result<T>> {
@@ -98,14 +118,23 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<Result<T>> {
     if (error instanceof AppError) {
       return {
         ok: false,
-        error: { code: error.code, message: error.message },
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.key ? { key: error.key } : {}),
+          ...(error.params ? { params: error.params } : {}),
+        },
       }
     }
     // 非预期错误可能含 SQL / 内部路径，只写日志，对外统一文案
     logError('[asms2] unhandled error:', error)
     return {
       ok: false,
-      error: { code: 'internal', message: '服务器内部错误，请稍后重试' },
+      error: {
+        code: 'internal',
+        message: '服务器内部错误，请稍后重试',
+        key: 'errors:internal',
+      },
     }
   }
 }

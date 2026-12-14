@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
 import { useTemplateCopy } from "#/components/foundations/template-copy/template-copy";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
@@ -237,6 +238,7 @@ export function ThemeToggle({
   transitionDuration = THEME_TRANSITION_DURATION,
 }: ThemeToggleProps) {
   const localize = useTemplateCopy();
+  const { t } = useTranslation();
   const theme = useThemeMode();
   const dark = theme === "dark";
   const switchRef = useRef<HTMLLabelElement | null>(null);
@@ -257,14 +259,14 @@ export function ThemeToggle({
     const small = size === "small" && !glass;
     const sidebarSurface = appearance === "sidebar-segmented";
     const options = [
-      { mode: "light" as const, label: "切换到浅色模式", Icon: RiSunLine },
-      { mode: "dark" as const, label: "切换到深色模式", Icon: RiMoonLine },
+      { mode: "light" as const, label: t("theme.switchToLight"), Icon: RiSunLine },
+      { mode: "dark" as const, label: t("theme.switchToDark"), Icon: RiMoonLine },
     ];
 
     return localize((
       <div
         role="group"
-        aria-label="外观主题"
+        aria-label={t("theme.appearance")}
         className={cx(
           "relative inline-flex w-fit items-center gap-1 rounded-full p-1",
           // Mobile: 2px padding + 28px segments = 32px tall, matching the
@@ -306,7 +308,7 @@ export function ThemeToggle({
               type="button"
               aria-label={label}
               aria-pressed={selected}
-              title={mode === "light" ? "浅色模式" : "深色模式"}
+              title={mode === "light" ? t("theme.light") : t("theme.dark")}
               onClick={(event) => {
                 if (selected) return;
                 const pointerOrigin =
@@ -349,9 +351,9 @@ export function ThemeToggle({
     return localize((
       <button
         type="button"
-        aria-label={dark ? "切换到浅色模式" : "切换到深色模式"}
+        aria-label={dark ? t("theme.switchToLight") : t("theme.switchToDark")}
         aria-pressed={dark}
-        title={dark ? "浅色模式" : "深色模式"}
+        title={dark ? t("theme.light") : t("theme.dark")}
         onClick={(event) => {
           const pointerOrigin =
             event.clientX === 0 && event.clientY === 0
@@ -392,7 +394,7 @@ export function ThemeToggle({
           duration: transitionDuration,
         });
       }}
-      aria-label="深色模式"
+      aria-label={t("theme.darkMode")}
       className={({ isFocusVisible }) =>
         cx(
           "flex w-full cursor-pointer items-center justify-between rounded-2lg p-2",
@@ -406,7 +408,7 @@ export function ThemeToggle({
         <>
           <span className="flex min-w-0 items-center gap-2">
             <RiMoonLine className="size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />
-            <span className="text-body-medium text-text-secondary">深色模式</span>
+            <span className="text-body-medium text-text-secondary">{t("theme.darkMode")}</span>
           </span>
           <SwitchTrack state={state} size="sm" shape="pill" />
         </>

@@ -53,6 +53,8 @@ export const telegramLink = sqliteTable(
     tgUserId: text('tg_user_id'),
     tgUsername: text('tg_username'),
     tgFirstName: text('tg_first_name'),
+    /** 绑定时的界面语言，用于主动推送选语言 */
+    locale: text('locale'),
     notifyEnabled: integer('notify_enabled', { mode: 'boolean' })
       .notNull()
       .default(true),

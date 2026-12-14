@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { RiArrowLeftLine, RiMailSendLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -14,7 +15,7 @@ import { loginConfigQuery } from '#/lib/api'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/forgot-password')({
-  head: pageHead('找回密码'),
+  head: pageHead('auth:forgot.title'),
   loader: ({ context }) => context.queryClient.query(loginConfigQuery),
   component: ForgotPasswordPage,
 })
@@ -27,13 +28,14 @@ function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const pow = usePowHeaders()
+  const { t } = useTranslation('auth')
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
     const address = email.trim()
     if (!address) {
-      toast.error('请输入邮箱地址')
+      toast.error(t('forgot.enterEmail'))
       return
     }
     setLoading(true)
@@ -44,13 +46,13 @@ function ForgotPasswordPage() {
         fetchOptions: { headers: await pow.getHeaders() },
       })
       if (error) {
-        toast.error(error.message ?? '发送失败，请稍后再试')
+        toast.error(t('forgot.sendFailed'))
         return
       }
       // 无论邮箱是否存在都展示同样的结果，避免枚举账号
       setSentTo(address)
     } catch {
-      toast.error('发送失败，请检查网络后重试')
+      toast.error(t('forgot.networkFailed'))
     } finally {
       setLoading(false)
     }
@@ -68,18 +70,13 @@ function ForgotPasswordPage() {
         {sentTo ? (
           <>
             <h1 className="mt-4 text-title-2-medium text-text-primary">
-              查看你的邮箱
+              {t('forgot.checkInbox')}
             </h1>
             <p className="mt-2 text-body-regular text-text-secondary">
-              如果{' '}
-              <span className="text-body-medium text-text-primary">
-                {sentTo}
-              </span>{' '}
-              已注册，我们会发送一封重置密码邮件。点击邮件里的链接即可设置新密码。
+              {t('forgot.ifRegistered', { email: sentTo })}
             </p>
             <p className="mt-2 text-caption-1-regular text-text-tertiary">
-              没收到？检查一下垃圾邮件，或确认邮箱地址是否输入正确。链接 1
-              小时内有效，只能使用一次。
+              {t('forgot.notReceived')}
             </p>
             <div className="mt-6 flex flex-col gap-2">
               <Button
@@ -87,64 +84,64 @@ function ForgotPasswordPage() {
                 className="w-full justify-center"
                 onClick={() => setSentTo(null)}
               >
-                使用其他邮箱重试
+                {t('forgot.retryOther')}
               </Button>
               <Link
                 to="/login"
                 className="text-center text-body-regular text-accent-600 hover:underline"
               >
-                返回登录
+                {t('forgot.backToLogin')}
               </Link>
             </div>
           </>
         ) : !emailEnabled ? (
           <>
             <h1 className="mt-4 text-title-2-medium text-text-primary">
-              暂不支持找回密码
+              {t('forgot.disabledTitle')}
             </h1>
             <p className="mt-2 text-body-regular text-text-secondary">
-              本站未开启邮箱密码登录，请返回使用其他已启用的方式登录；如有问题请联系管理员。
+              {t('forgot.disabledDescription')}
             </p>
             <Link
               to="/login"
               className="mt-6 inline-flex items-center gap-1 text-body-regular text-accent-600 hover:underline"
             >
               <RiArrowLeftLine className="size-4" aria-hidden />
-              返回登录
+              {t('forgot.backToLogin')}
             </Link>
           </>
         ) : !canSend ? (
           <>
             <h1 className="mt-4 text-title-2-medium text-text-primary">
-              暂无法发送重置邮件
+              {t('forgot.cannotSendTitle')}
             </h1>
             <p className="mt-2 text-body-regular text-text-secondary">
-              系统发信功能尚未就绪，暂时无法发出重置密码邮件。
+              {t('forgot.cannotSendDescription')}
             </p>
             <p className="mt-2 text-caption-1-regular text-text-tertiary">
-              请联系站点管理员处理后再试。
+              {t('forgot.contactAdmin')}
             </p>
             <Link
               to="/login"
               className="mt-6 inline-flex items-center gap-1 text-body-regular text-accent-600 hover:underline"
             >
               <RiArrowLeftLine className="size-4" aria-hidden />
-              返回登录
+              {t('forgot.backToLogin')}
             </Link>
           </>
         ) : (
           <>
             <h1 className="mt-4 text-title-2-medium text-text-primary">
-              找回密码
+              {t('forgot.title')}
             </h1>
             <p className="mt-2 text-body-regular text-text-secondary">
-              输入注册时使用的邮箱地址，我们会发送一封重置密码邮件。
+              {t('forgot.emailHelp')}
             </p>
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
               <Input
                 name="email"
                 type="email"
-                label="邮箱"
+                label={t('forgot.email')}
                 placeholder="you@company.com"
                 autoComplete="email"
                 autoCorrect="off"
@@ -159,7 +156,7 @@ function ForgotPasswordPage() {
                 leadingIcon={RiMailSendLine}
                 disabled={loading}
               >
-                {loading ? '发送中…' : '发送重置邮件'}
+                {loading ? t('forgot.sending') : t('forgot.send')}
               </Button>
               <PowHint status={pow.status} onRetry={pow.retry} />
             </form>
@@ -168,7 +165,7 @@ function ForgotPasswordPage() {
               className="mt-6 inline-flex items-center gap-1 text-body-regular text-accent-600 hover:underline"
             >
               <RiArrowLeftLine className="size-4" aria-hidden />
-              返回登录
+              {t('forgot.backToLogin')}
             </Link>
           </>
         )}

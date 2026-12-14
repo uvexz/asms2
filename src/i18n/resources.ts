@@ -1,0 +1,69 @@
+import { common as enCommon } from './locales/en/common'
+import { errors as enErrors } from './locales/en/errors'
+import { auth as enAuth } from './locales/en/auth'
+import { settings as enSettings } from './locales/en/settings'
+import { email as enEmail } from './locales/en/email'
+import { telegram as enTelegram } from './locales/en/telegram'
+import { admin as enAdmin } from './locales/en/admin'
+import { common as zhCNCommon } from './locales/zh-CN/common'
+import { errors as zhCNErrors } from './locales/zh-CN/errors'
+import { auth as zhCNAuth } from './locales/zh-CN/auth'
+import { settings as zhCNSettings } from './locales/zh-CN/settings'
+import { email as zhCNEmail } from './locales/zh-CN/email'
+import { telegram as zhCNTelegram } from './locales/zh-CN/telegram'
+import { admin as zhCNAAdmin } from './locales/zh-CN/admin'
+import { common as zhTWCommon } from './locales/zh-TW/common'
+import { errors as zhTWErrors } from './locales/zh-TW/errors'
+import { auth as zhTWAuth } from './locales/zh-TW/auth'
+import { settings as zhTWSettings } from './locales/zh-TW/settings'
+import { email as zhTWEmail } from './locales/zh-TW/email'
+import { telegram as zhTWTelegram } from './locales/zh-TW/telegram'
+import { admin as zhTWAdmin } from './locales/zh-TW/admin'
+
+export const NAMESPACES = [
+  'common',
+  'errors',
+  'auth',
+  'settings',
+  'email',
+  'telegram',
+  'admin',
+] as const
+
+export type Namespace = (typeof NAMESPACES)[number]
+
+export const enResources = {
+  common: enCommon,
+  errors: enErrors,
+  auth: enAuth,
+  settings: enSettings,
+  email: enEmail,
+  telegram: enTelegram,
+  admin: enAdmin,
+}
+
+export const zhCNResources = {
+  common: zhCNCommon,
+  errors: zhCNErrors,
+  auth: zhCNAuth,
+  settings: zhCNSettings,
+  email: zhCNEmail,
+  telegram: zhCNTelegram,
+  admin: zhCNAAdmin,
+}
+
+export const zhTWResources = {
+  common: zhTWCommon,
+  errors: zhTWErrors,
+  auth: zhTWAuth,
+  settings: zhTWSettings,
+  email: zhTWEmail,
+  telegram: zhTWTelegram,
+  admin: zhTWAdmin,
+}
+
+export const resources = {
+  en: enResources,
+  'zh-CN': zhCNResources,
+  'zh-TW': zhTWResources,
+}

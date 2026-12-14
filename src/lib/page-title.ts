@@ -1,3 +1,7 @@
+import { DEFAULT_LOCALE, normalizeLocale } from '#/i18n/config'
+import type { Locale } from '#/i18n/config'
+import { translateForLocale } from '#/i18n'
+
 /**
  * 页面标题统一带上站点名。
  *
@@ -13,34 +17,47 @@ type HeadMatch = {
   loaderData?: unknown
 }
 
+function rootMatch(matches: ReadonlyArray<HeadMatch>): HeadMatch | undefined {
+  return matches.find((match) => match.routeId === '__root__') ?? matches.at(0)
+}
+
 export function siteNameFromMatches(matches: ReadonlyArray<HeadMatch>): string {
-  const root =
-    matches.find((match) => match.routeId === '__root__') ?? matches.at(0)
   const site = (
-    root?.loaderData as { site?: { siteName?: string } } | null | undefined
+    rootMatch(matches)?.loaderData as
+      { site?: { siteName?: string } } | null | undefined
   )?.site
   return site?.siteName?.trim() || FALLBACK_SITE_NAME
 }
 
+export function localeFromMatches(matches: ReadonlyArray<HeadMatch>): Locale {
+  const locale = (
+    rootMatch(matches)?.loaderData as
+      { locale?: string | null } | null | undefined
+  )?.locale
+  return locale ? normalizeLocale(locale) : DEFAULT_LOCALE
+}
+
 /**
  * 生成 `页面名 · 站点名` 形式的标题；重复调用不会叠加站点名。
+ * `titleKey` 是翻译键（如 `mail:title`），按当前 locale 解析。
  */
 export function pageTitle(
-  title: string,
+  titleKey: string,
   matches: ReadonlyArray<HeadMatch>,
 ): string {
   const siteName = siteNameFromMatches(matches)
-  const trimmed = title.trim()
-  if (!trimmed) return siteName
+  const locale = localeFromMatches(matches)
+  const trimmed = translateForLocale(locale, titleKey).trim()
+  if (!trimmed || trimmed === titleKey) return siteName
   if (trimmed === siteName || trimmed.endsWith(` · ${siteName}`)) {
     return trimmed
   }
   return `${trimmed} · ${siteName}`
 }
 
-/** 供路由 `head` 直接使用的工厂：`head: pageHead('登录')`。 */
-export function pageHead(title: string) {
+/** 供路由 `head` 直接使用的工厂：`head: pageHead('auth:login.title')`。 */
+export function pageHead(titleKey: string) {
   return ({ matches }: { matches: ReadonlyArray<HeadMatch> }) => ({
-    meta: [{ title: pageTitle(title, matches) }],
+    meta: [{ title: pageTitle(titleKey, matches) }],
   })
 }

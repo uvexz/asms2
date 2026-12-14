@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { AlertDialog } from '#/components/base/modal/modal'
 
@@ -9,9 +10,9 @@ export function ConfirmDeleteDialog({
   title,
   description,
   onConfirm,
-  confirmLabel = '删除',
-  cancelLabel = '取消',
-  pendingLabel = '处理中…',
+  confirmLabel,
+  cancelLabel,
+  pendingLabel,
 }: {
   isOpen: boolean
   onOpenChange: (open: boolean) => void
@@ -22,15 +23,16 @@ export function ConfirmDeleteDialog({
   cancelLabel?: string
   pendingLabel?: string
 }) {
+  const { t } = useTranslation()
   return (
     <AlertDialog
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      confirmLabel={confirmLabel}
-      cancelLabel={cancelLabel}
-      pendingLabel={pendingLabel}
+      confirmLabel={confirmLabel ?? t('actions.delete')}
+      cancelLabel={cancelLabel ?? t('actions.cancel')}
+      pendingLabel={pendingLabel ?? t('actions.processing')}
       onConfirm={onConfirm}
     />
   )

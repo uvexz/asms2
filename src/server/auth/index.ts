@@ -35,6 +35,7 @@ import {
 import { ipAddressOptions } from './client-ip'
 import { findUserByEmailIdentity } from './email-identity'
 import { sendPasswordResetEmail, sendVerificationEmail } from './mailer'
+import { getServerLocale } from '#/i18n/server'
 import { powCaptcha } from './pow'
 
 export type AuthInstance = ReturnType<typeof betterAuth>
@@ -435,6 +436,7 @@ async function buildAuth(): Promise<AuthInstance> {
                 siteName: current.siteName,
                 to: user.email,
                 url,
+                locale: getServerLocale(),
               })
             } catch (error) {
               // 发信失败不能把账号是否存在暴露给请求方，只记录日志
@@ -485,6 +487,7 @@ async function buildAuth(): Promise<AuthInstance> {
             siteName: current.siteName,
             to: user.email,
             url,
+            locale: getServerLocale(),
           })
         } catch (error) {
           // 发信失败不能阻断注册；用户可以稍后在验证页重新发送

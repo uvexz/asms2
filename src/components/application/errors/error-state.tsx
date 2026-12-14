@@ -1,13 +1,11 @@
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { RiErrorWarningLine, RiRefreshLine } from '@remixicon/react'
+import { useTranslation } from 'react-i18next'
 
 import { Button, ButtonLink } from '#/components/base/buttons/button'
 import { cx } from '#/utils/cx'
-import {
-  errorMessageOf,
-  isNotFoundError,
-  isUnauthorizedError,
-} from '#/lib/query-error'
+import { isNotFoundError, isUnauthorizedError } from '#/lib/query-error'
+import { localizeError } from '#/i18n/errors'
 
 interface ErrorStateProps {
   error: unknown
@@ -24,22 +22,23 @@ interface ErrorStateProps {
 export function ErrorState({
   error,
   onRetry,
-  title = '加载失败',
+  title,
   compact = false,
   className,
 }: ErrorStateProps) {
+  const { t } = useTranslation()
   const unauthorized = isUnauthorizedError(error)
   const notFound = isNotFoundError(error)
   const heading = unauthorized
-    ? '登录状态已失效'
+    ? t('errorsUi.sessionExpired')
     : notFound
-      ? '内容不存在'
-      : title
+      ? t('errorsUi.contentMissing')
+      : (title ?? t('errorsUi.loadFailed'))
   const message = unauthorized
-    ? '请重新登录后再试。'
+    ? t('errorsUi.sessionExpiredHint')
     : notFound
-      ? '你要查看的内容可能已被删除，或当前账号暂无权限访问。'
-      : errorMessageOf(error)
+      ? t('errorsUi.contentMissingHint')
+      : localizeError(t, error)
 
   return (
     <div
@@ -61,7 +60,7 @@ export function ErrorState({
       <div className="mt-1 flex items-center gap-2">
         {unauthorized ? (
           <ButtonLink href="/login" size="small">
-            去登录
+            {t('errorsUi.goSignIn')}
           </ButtonLink>
         ) : null}
         {onRetry ? (
@@ -71,7 +70,7 @@ export function ErrorState({
             leadingIcon={RiRefreshLine}
             onClick={onRetry}
           >
-            重试
+            {t('actions.retry')}
           </Button>
         ) : null}
       </div>
@@ -81,13 +80,14 @@ export function ErrorState({
 
 /** 路由级错误边界：挂在 errorComponent 上 */
 export function RouteErrorState({ error, reset }: ErrorComponentProps) {
+  const { t } = useTranslation()
   const unauthorized = isUnauthorizedError(error)
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center bg-background-full px-6">
       <div className="w-full max-w-md rounded-3xl border border-border-button-default bg-background-primary-default">
         <ErrorState
           error={error}
-          title="页面加载失败"
+          title={t('errorsUi.pageLoadFailed')}
           onRetry={unauthorized ? undefined : reset}
         />
       </div>

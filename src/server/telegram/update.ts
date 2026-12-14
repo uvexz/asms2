@@ -14,6 +14,10 @@ import type { SessionUser } from '#/server/auth/guards'
 import { resolveUserCapabilitiesById } from '#/server/levels'
 import { sendMail } from '#/server/mail/send'
 import { AppError } from '#/server/errors'
+import { normalizeLocale } from '#/i18n/config'
+import type { Locale } from '#/i18n/config'
+import { getServerLocale, getServerT } from '#/i18n/server'
+import type { ServerT } from '#/i18n/server'
 import { PREFIX_MAX_LENGTH } from '#/lib/limits'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 import { escapeHtml, sanitizedHtmlToText } from '#/server/mail/content'
@@ -45,7 +49,6 @@ import { getTelegramRuntime, recordTelegramError } from './config'
 import type { TelegramRuntime } from './config'
 import {
   formatRemaining,
-  KIND_LABEL,
   renderInboxPreview,
   renderMailboxList,
   renderMessageDetail,
@@ -68,17 +71,59 @@ const UPDATE_ERROR_MAX_LENGTH = 500
 /** 不需要账号可用即可执行的命令：查看帮助、查看 chat_id、解绑 */
 const ALWAYS_ALLOWED_COMMANDS = new Set(['help', 'id', 'unbind'])
 
+/** 推送推送/命令的语言：优先 Telegram 用户语言，其次绑定记录，最后请求上下文 */
+function resolveLocale(
+  tgUser?: TgUser | null,
+  link?: { locale?: string | null } | null,
+): Locale {
+  if (tgUser?.language_code) return normalizeLocale(tgUser.language_code)
+  if (link?.locale) return normalizeLocale(link.locale)
+  return getServerLocale()
+}
+
+function errorText(t: ServerT, error: AppError): string {
+  if (error.key) {
+    return t(error.key, error.params)
+  }
+  return t(`errors:${error.code}`)
+}
+
+function helpText(t: ServerT): string {
+  return [
+    `<b>${t('telegram:commands.helpTitle')}</b>`,
+    t('telegram:commands.helpStart'),
+    t('telegram:commands.helpBind'),
+    t('telegram:commands.helpUnbind'),
+    t('telegram:commands.helpNew'),
+    t('telegram:commands.helpList'),
+    t('telegram:commands.helpId'),
+    t('telegram:commands.helpHelp'),
+    '',
+    t('telegram:commands.helpFooter'),
+  ].join('\n')
+}
+
+function mainKeyboard(t: ServerT): InlineKeyboard {
+  return [
+    [
+      { text: t('telegram:commands.newAlias'), callback_data: 'new:temp' },
+      { text: t('telegram:commands.myMailboxes'), callback_data: 'l:0' },
+    ],
+  ]
+}
+
 /**
  * 账号被封禁、或站点要求验证邮箱而账号未验证时，机器人只允许解绑。
  * 网页端会话在封禁时会被撤销，Telegram 绑定不会，所以这里必须再拦一次。
  */
 async function blockedReason(
   link: TelegramLinkWithUser | null,
+  t: ServerT,
 ): Promise<string | null> {
   if (!link) return null
-  if (link.userBanned) return '该账号已被停用，机器人暂不可用。'
+  if (link.userBanned) return t('telegram:status.blockedBanned')
   if (!(await isEmailVerificationSatisfied(link.userEmailVerified))) {
-    return '请先在网页完成邮箱验证，再使用机器人。'
+    return t('telegram:status.blockedVerify')
   }
   return null
 }
@@ -172,13 +217,11 @@ async function handleMessage(runtime: TelegramRuntime, message: TgMessage) {
   const from = message.from
   if (!from || from.is_bot) return
   const chatId = String(message.chat.id)
+  const locale = resolveLocale(from)
+  const t = getServerT(locale)
 
   if (message.chat.type !== 'private') {
-    await reply(
-      runtime,
-      chatId,
-      '请在私聊中使用本机器人，群组里不处理邮件内容。',
-    )
+    await reply(runtime, chatId, t('telegram:status.privateOnly'))
     return
   }
 
@@ -188,24 +231,25 @@ async function handleMessage(runtime: TelegramRuntime, message: TgMessage) {
       chatId,
       message,
       message.reply_to_message,
+      locale,
     )
     if (handled) return
   }
 
   const text = message.text?.trim()
   if (!text) {
-    await reply(runtime, chatId, '只支持文字命令，发送 /help 查看用法。')
+    await reply(runtime, chatId, t('telegram:status.textOnly'))
     return
   }
   if (!text.startsWith('/')) {
-    await reply(runtime, chatId, '发送 /help 查看可用命令。')
+    await reply(runtime, chatId, t('telegram:status.helpHint'))
     return
   }
 
   const [rawCommand, ...args] = text.split(/\s+/)
   const command = rawCommand.slice(1).split('@')[0].toLowerCase()
   const link = await getLinkByChat(chatId)
-  const blocked = await blockedReason(link)
+  const blocked = await blockedReason(link, t)
   if (blocked && !ALWAYS_ALLOWED_COMMANDS.has(command)) {
     await reply(runtime, chatId, blocked)
     return
@@ -214,55 +258,64 @@ async function handleMessage(runtime: TelegramRuntime, message: TgMessage) {
   switch (command) {
     case 'start':
       if (args[0]) {
-        await handleBind(runtime, chatId, args[0], link, from)
+        await handleBind(runtime, chatId, args[0], link, from, locale)
       } else {
-        await handleStart(runtime, chatId, Boolean(link))
+        await handleStart(runtime, chatId, Boolean(link), locale)
       }
       return
 
     case 'help':
-      await reply(runtime, chatId, HELP_TEXT, MAIN_KEYBOARD)
+      await reply(runtime, chatId, helpText(t), mainKeyboard(t))
       return
 
     case 'bind':
       if (!args[0]) {
-        await reply(
-          runtime,
-          chatId,
-          '用法：/bind <绑定码>\n绑定码在网页「个人设置 → Telegram 通知」生成。',
-        )
+        await reply(runtime, chatId, t('telegram:commands.bindUsage'))
         return
       }
-      await handleBind(runtime, chatId, args[0], link, from)
+      await handleBind(runtime, chatId, args[0], link, from, locale)
       return
 
     case 'unbind':
       if (!link) {
-        await reply(runtime, chatId, '当前会话尚未绑定账号。')
+        await reply(runtime, chatId, t('telegram:status.needBind'))
         return
       }
-      await reply(
-        runtime,
-        chatId,
-        '确认解除当前会话与站内账号的绑定？解绑后不再接收新邮件推送。',
-        [[{ text: '确认解绑', callback_data: 'unbind:yes' }]],
-      )
+      await reply(runtime, chatId, t('telegram:commands.unbindConfirm'), [
+        [
+          {
+            text: t('telegram:commands.unbindYes'),
+            callback_data: 'unbind:yes',
+          },
+        ],
+      ])
       return
 
     case 'new':
-      await handleNew(runtime, chatId, link, args[0])
+      await handleNew(runtime, chatId, link, args[0], locale)
       return
 
     case 'list':
-      await handleList(runtime, chatId, link)
+      await handleList(runtime, chatId, link, locale)
       return
 
     case 'id':
-      await reply(runtime, chatId, `当前会话 chat_id：<code>${chatId}</code>`)
+      await reply(
+        runtime,
+        chatId,
+        t('telegram:commands.currentChatId', { chatId }),
+      )
       return
 
     default:
-      await reply(runtime, chatId, `未知命令 /${command}\n\n${HELP_TEXT}`)
+      await reply(
+        runtime,
+        chatId,
+        t('telegram:commands.unknown', {
+          command,
+          help: helpText(t),
+        }),
+      )
   }
 }
 
@@ -270,12 +323,9 @@ async function handleMessage(runtime: TelegramRuntime, message: TgMessage) {
 
 const MAX_REPLY_LENGTH = 10_000
 
-const NOT_PUSH_TEXT =
-  '只能回复机器人推送的新邮件通知：对那条通知点「回复」后输入文字即可回信。'
-
 /** 回复时主题加 Re: 前缀，已有 Re:/回复: 的不再重复 */
-export function replySubject(subject: string | null): string {
-  const s = subject?.trim() || '(无主题)'
+export function replySubject(subject: string | null, t: ServerT): string {
+  const s = subject?.trim() || t('telegram:labels.noSubject')
   return /^(re|回复)\s*[:：]/i.test(s) ? s : `Re: ${s}`
 }
 
@@ -317,16 +367,18 @@ async function handleReply(
   chatId: string,
   message: TgMessage,
   replyTo: TgMessage,
+  locale: Locale,
 ): Promise<boolean> {
+  const t = getServerT(locale)
   const raw = message.text ?? ''
   if (raw.trim().startsWith('/')) return false
 
   const link = await getLinkByChat(chatId)
   if (!link) {
-    await reply(runtime, chatId, NEED_BIND_TEXT)
+    await reply(runtime, chatId, t('telegram:status.needBind'))
     return true
   }
-  const blocked = await blockedReason(link)
+  const blocked = await blockedReason(link, t)
   if (blocked) {
     await reply(runtime, chatId, blocked)
     return true
@@ -345,17 +397,21 @@ async function handleReply(
       .limit(1)
   ).at(0)
   if (!push) {
-    await reply(runtime, chatId, NOT_PUSH_TEXT)
+    await reply(runtime, chatId, t('telegram:status.notPush'))
     return true
   }
 
   const body = raw.trim()
   if (!body) {
-    await reply(runtime, chatId, '回信只支持文字，图片、文件、贴纸等暂不支持。')
+    await reply(runtime, chatId, t('telegram:status.replyTextOnly'))
     return true
   }
   if (raw.length > MAX_REPLY_LENGTH) {
-    await reply(runtime, chatId, `回信内容过长，最多 ${MAX_REPLY_LENGTH} 字。`)
+    await reply(
+      runtime,
+      chatId,
+      t('telegram:status.replyTooLong', { max: MAX_REPLY_LENGTH }),
+    )
     return true
   }
 
@@ -382,11 +438,11 @@ async function handleReply(
     push.userId !== link.userId ||
     original.direction !== 'inbound'
   ) {
-    await reply(runtime, chatId, '找不到可回复的原邮件。')
+    await reply(runtime, chatId, t('telegram:status.notFoundReply'))
     return true
   }
   if (original.mailboxStatus !== 'active') {
-    await reply(runtime, chatId, '原收件邮箱已不可用，无法回信。')
+    await reply(runtime, chatId, t('telegram:status.mailboxUnavailable'))
     return true
   }
 
@@ -398,7 +454,7 @@ async function handleReply(
       .limit(1)
   ).at(0)
   if (!row) {
-    await reply(runtime, chatId, NEED_BIND_TEXT)
+    await reply(runtime, chatId, t('telegram:status.needBind'))
     return true
   }
   const sessionUser: SessionUser = {
@@ -418,7 +474,7 @@ async function handleReply(
     const result = await sendMail(sessionUser, {
       fromMailboxId: original.mailboxId,
       to,
-      subject: replySubject(original.subject),
+      subject: replySubject(original.subject, t),
       text: raw,
       inReplyTo: original.id,
       idempotencyKey: telegramReplyKey(chatId, message.message_id),
@@ -427,14 +483,20 @@ async function handleReply(
       runtime,
       chatId,
       [
-        result.replayed ? '该回复已发送过，未重复发送。' : '回信已发送',
-        `收件人：<code>${escapeHtml(result.to.join(', '))}</code>`,
-        `主题：${escapeHtml(result.subject)}`,
+        result.replayed
+          ? t('telegram:status.alreadySent')
+          : t('telegram:status.sent'),
+        `${t('telegram:labels.to')}：<code>${escapeHtml(result.to.join(', '))}</code>`,
+        `${t('telegram:labels.subject')}：${escapeHtml(result.subject)}`,
       ].join('\n'),
     )
   } catch (error) {
     if (error instanceof AppError) {
-      await reply(runtime, chatId, `回信失败：${escapeHtml(error.message)}`)
+      await reply(
+        runtime,
+        chatId,
+        t('telegram:status.replyFailed', { reason: escapeHtml(error.message) }),
+      )
       return true
     }
     throw error
@@ -442,56 +504,24 @@ async function handleReply(
   return true
 }
 
-const HELP_TEXT = [
-  '<b>可用命令</b>',
-  '/start 查看菜单与绑定状态',
-  '/bind &lt;码&gt; 绑定站内账号',
-  '/unbind 解除绑定',
-  '/new [前缀] 创建别名邮箱（不填前缀则随机）',
-  '/list 查看我的邮箱与未读',
-  '/id 查看当前会话 chat_id',
-  '/help 查看本说明',
-  '',
-  '收到新邮件会主动推送，点「查看正文」可直接阅读；',
-  '对推送消息点「回复」并输入文字，即可回信给发件人。',
-].join('\n')
-
-const MAIN_KEYBOARD: InlineKeyboard = [
-  [
-    { text: '新建别名邮箱', callback_data: 'new:temp' },
-    { text: '我的邮箱', callback_data: 'l:0' },
-  ],
-]
-
 async function handleStart(
   runtime: TelegramRuntime,
   chatId: string,
   bound: boolean,
+  locale: Locale,
 ) {
+  const t = getServerT(locale)
   if (bound) {
     await reply(
       runtime,
       chatId,
-      '已绑定站内账号，新邮件会推送到这里。\n\n' + HELP_TEXT,
-      MAIN_KEYBOARD,
+      t('telegram:commands.startBound', { help: helpText(t) }),
+      mainKeyboard(t),
     )
     return
   }
 
-  await reply(
-    runtime,
-    chatId,
-    [
-      '欢迎使用 asms2 邮件助手。',
-      '',
-      '绑定步骤：',
-      '1. 打开网页「个人设置 → Telegram 通知」',
-      '2. 点「生成绑定码」',
-      '3. 回来发送 /bind 绑定码',
-      '',
-      '绑定后可以在这里收新邮件提醒、创建别名邮箱。',
-    ].join('\n'),
-  )
+  await reply(runtime, chatId, t('telegram:commands.startWelcome'))
 }
 
 async function handleBind(
@@ -500,23 +530,17 @@ async function handleBind(
   code: string,
   existing: Awaited<ReturnType<typeof getLinkByChat>>,
   tgUser: TgUser,
+  locale: Locale,
 ) {
+  const t = getServerT(locale)
   if (existing) {
-    await reply(
-      runtime,
-      chatId,
-      '当前会话已经绑定了账号，如需换绑请先 /unbind。',
-    )
+    await reply(runtime, chatId, t('telegram:commands.bindAlready'))
     return
   }
 
   const userId = await consumeBindCode(code)
   if (!userId) {
-    await reply(
-      runtime,
-      chatId,
-      '绑定码无效或已过期。请到网页重新生成（10 分钟内有效）。',
-    )
+    await reply(runtime, chatId, t('telegram:commands.bindInvalid'))
     return
   }
 
@@ -524,12 +548,12 @@ async function handleBind(
   if (!result.ok) {
     const reason =
       result.reason === 'chat_taken'
-        ? '该 Telegram 会话已绑定其他账号，请先在原账号解绑。'
+        ? t('telegram:commands.bindChatTaken')
         : result.reason === 'link_limit'
-          ? `一个账号最多绑定 ${MAX_LINKS_PER_USER} 个 Telegram 会话。`
+          ? t('telegram:commands.bindLinkLimit', { max: MAX_LINKS_PER_USER })
           : result.reason === 'user_banned'
-            ? '该账号已被停用，无法绑定。'
-            : '账号不存在或已被删除。'
+            ? t('telegram:commands.bindUserBanned')
+            : t('telegram:commands.bindUserMissing')
     await reply(runtime, chatId, reason)
     return
   }
@@ -538,12 +562,11 @@ async function handleBind(
     runtime,
     chatId,
     [
-      `绑定成功：<b>${escapeHtml(result.email)}</b>`,
-      '新邮件会推送到这里。',
+      t('telegram:commands.bindSuccess', { email: escapeHtml(result.email) }),
       '',
-      HELP_TEXT,
+      helpText(t),
     ].join('\n'),
-    MAIN_KEYBOARD,
+    mainKeyboard(t),
   )
 }
 
@@ -552,9 +575,11 @@ async function handleNew(
   chatId: string,
   link: Awaited<ReturnType<typeof getLinkByChat>>,
   prefix: string | undefined,
+  locale: Locale,
 ) {
+  const t = getServerT(locale)
   if (!link) {
-    await reply(runtime, chatId, NEED_BIND_TEXT)
+    await reply(runtime, chatId, t('telegram:status.needBind'))
     return
   }
 
@@ -573,25 +598,35 @@ async function handleNew(
       kind: 'temp',
       localPart,
     })
-    const remaining = formatRemaining(box.expiresAt)
+    const remaining = formatRemaining(box.expiresAt, locale)
     await reply(
       runtime,
       chatId,
       [
-        '别名邮箱已创建',
+        t('telegram:commands.newCreated'),
         `<code>${escapeHtml(box.address)}</code>`,
         remaining
-          ? `${remaining}，期间收到任意邮件即永久保留。`
-          : '期间收到任意邮件即永久保留。',
+          ? t('telegram:commands.newRemainingPeriod', { remaining })
+          : t('telegram:commands.newRetained'),
       ].join('\n'),
       [
-        [{ text: '查看收件', callback_data: `b:${box.id}` }],
-        [{ text: '再建一个', callback_data: 'new:temp' }],
+        [
+          {
+            text: t('telegram:commands.newViewInbox'),
+            callback_data: `b:${box.id}`,
+          },
+        ],
+        [
+          {
+            text: t('telegram:commands.newCreateAnother'),
+            callback_data: 'new:temp',
+          },
+        ],
       ],
     )
   } catch (error) {
     if (error instanceof AppError) {
-      await reply(runtime, chatId, error.message)
+      await reply(runtime, chatId, errorText(t, error))
       return
     }
     throw error
@@ -602,25 +637,26 @@ async function handleList(
   runtime: TelegramRuntime,
   chatId: string,
   link: Awaited<ReturnType<typeof getLinkByChat>>,
+  locale: Locale,
 ) {
+  const t = getServerT(locale)
   if (!link) {
-    await reply(runtime, chatId, NEED_BIND_TEXT)
+    await reply(runtime, chatId, t('telegram:status.needBind'))
     return
   }
 
   const items = await listMailboxes(link.userId)
-  await reply(runtime, chatId, renderMailboxList(items), mailboxKeyboard(items))
+  await reply(
+    runtime,
+    chatId,
+    renderMailboxList(items, locale),
+    mailboxKeyboard(items, t),
+  )
 }
-
-const NEED_BIND_TEXT = [
-  '当前会话还没有绑定账号。',
-  '',
-  '打开网页「个人设置 → Telegram 通知」生成绑定码，然后发送：',
-  '/bind 绑定码',
-].join('\n')
 
 function mailboxKeyboard(
   items: Awaited<ReturnType<typeof listMailboxes>>,
+  t: ServerT,
 ): InlineKeyboard {
   const keyboard: InlineKeyboard = items
     .slice(0, MAX_LISTED_MAILBOXES)
@@ -633,7 +669,9 @@ function mailboxKeyboard(
         callback_data: `b:${item.id}`,
       },
     ])
-  keyboard.push([{ text: '新建别名邮箱', callback_data: 'new:temp' }])
+  keyboard.push([
+    { text: t('telegram:commands.newAlias'), callback_data: 'new:temp' },
+  ])
   return keyboard
 }
 
@@ -652,11 +690,14 @@ async function handleCallback(
     return
   }
 
+  const earlyLocale = resolveLocale(query.from)
+  const earlyT = getServerT(earlyLocale)
+
   if (query.message?.chat.type !== 'private') {
     await answerCallbackQuery(
       runtime.token,
       query.id,
-      '请在私聊中使用本机器人，群组里不处理邮件内容。',
+      earlyT('telegram:status.privateOnly'),
     )
     return
   }
@@ -668,28 +709,44 @@ async function handleCallback(
   if (action === 'r') {
     const link = await getLinkByChat(chatId)
     if (!link) {
-      await answerCallbackQuery(runtime.token, query.id, '请先绑定账号')
+      await answerCallbackQuery(
+        runtime.token,
+        query.id,
+        earlyT('telegram:status.bindFirst'),
+      )
       return
     }
-    const blockedRead = await blockedReason(link)
+    const t = getServerT(resolveLocale(query.from, link))
+    const blockedRead = await blockedReason(link, t)
     if (blockedRead) {
       await answerCallbackQuery(runtime.token, query.id, blockedRead)
       return
     }
     await markRead(link.userId, arg, true)
-    await answerCallbackQuery(runtime.token, query.id, '已标记已读')
+    await answerCallbackQuery(
+      runtime.token,
+      query.id,
+      t('telegram:status.markedRead'),
+    )
     return
   }
 
   await answerCallbackQuery(runtime.token, query.id)
 
   const link = await getLinkByChat(chatId)
+  const locale = resolveLocale(query.from, link)
+  const t = getServerT(locale)
   if (!link) {
-    await replaceMessage(runtime, chatId, messageId, NEED_BIND_TEXT)
+    await replaceMessage(
+      runtime,
+      chatId,
+      messageId,
+      t('telegram:status.needBind'),
+    )
     return
   }
 
-  const blocked = await blockedReason(link)
+  const blocked = await blockedReason(link, t)
   if (blocked && action !== 'unbind') {
     await replaceMessage(runtime, chatId, messageId, blocked)
     return
@@ -697,41 +754,45 @@ async function handleCallback(
 
   switch (action) {
     case 'b':
-      await guard(runtime, chatId, messageId, () =>
-        showMailbox(runtime, chatId, messageId, link.userId, arg),
+      await guard(runtime, chatId, messageId, t, () =>
+        showMailbox(runtime, chatId, messageId, link.userId, arg, locale),
       )
       return
 
     case 'd':
-      await guard(runtime, chatId, messageId, () =>
-        showMessage(runtime, chatId, messageId, link.userId, arg),
+      await guard(runtime, chatId, messageId, t, () =>
+        showMessage(runtime, chatId, messageId, link.userId, arg, locale),
       )
       return
 
     case 'l':
-      await handleList(runtime, chatId, link)
+      await handleList(runtime, chatId, link, locale)
       return
 
     case 'new':
-      await handleNew(runtime, chatId, link, undefined)
+      await handleNew(runtime, chatId, link, undefined, locale)
       return
 
     case 'rm':
-      await guard(runtime, chatId, messageId, () =>
-        confirmRemove(runtime, chatId, messageId, link.userId, arg),
+      await guard(runtime, chatId, messageId, t, () =>
+        confirmRemove(runtime, chatId, messageId, link.userId, arg, locale),
       )
       return
 
     case 'rmy':
-      await guard(runtime, chatId, messageId, () =>
-        doRemove(runtime, chatId, messageId, link.userId, arg),
+      await guard(runtime, chatId, messageId, t, () =>
+        doRemove(runtime, chatId, messageId, link.userId, arg, locale),
       )
       return
 
     case 'rmn':
-      await replaceMessage(runtime, chatId, messageId, '已取消删除。', [
-        [{ text: '返回邮箱列表', callback_data: 'l:0' }],
-      ])
+      await replaceMessage(
+        runtime,
+        chatId,
+        messageId,
+        t('telegram:status.cancelled'),
+        [[{ text: t('telegram:commands.backToList'), callback_data: 'l:0' }]],
+      )
       return
 
     case 'unbind':
@@ -741,7 +802,7 @@ async function handleCallback(
           runtime,
           chatId,
           messageId,
-          '已解除绑定。重新绑定请到网页生成新的绑定码。',
+          t('telegram:status.unbound'),
         )
       }
       return
@@ -751,7 +812,7 @@ async function handleCallback(
         runtime,
         chatId,
         messageId,
-        '操作已失效，发送 /help 重新开始。',
+        t('telegram:status.expiredAction'),
       )
   }
 }
@@ -762,7 +823,9 @@ async function showMailbox(
   messageId: number | undefined,
   userId: string,
   mailboxId: string,
+  locale: Locale,
 ) {
+  const t = getServerT(locale)
   const box = await getMailboxOrThrow(userId, mailboxId, { allowExpired: true })
   const settings = await getSiteSettings()
   const { items } = await listMessages(userId, {
@@ -776,9 +839,14 @@ async function showMailbox(
       address: box.address,
       items,
       timezone: settings.timezone,
+      locale,
     }),
     box.kind === 'temp'
-      ? `\n<i>${KIND_LABEL.temp} · ${box.expiresAt ? formatRemaining(box.expiresAt.getTime()) : '已永久保留'}</i>`
+      ? `\n<i>${escapeHtml(t('telegram:kind.temp'))} · ${
+          box.expiresAt
+            ? escapeHtml(formatRemaining(box.expiresAt.getTime(), locale))
+            : escapeHtml(t('telegram:inbox.retained'))
+        }</i>`
       : '',
   ]
     .filter(Boolean)
@@ -787,15 +855,22 @@ async function showMailbox(
   const keyboard: InlineKeyboard = items.map((item) => [
     {
       text: truncateText(
-        `${item.isRead ? '' : '● '}${item.subject?.trim() || '(无主题)'} — ${item.fromAddress}`,
+        `${item.isRead ? '' : '● '}${item.subject?.trim() || t('telegram:labels.noSubject')} — ${item.fromAddress}`,
         58,
       ),
       callback_data: `d:${item.id}`,
     },
   ])
-  keyboard.push([{ text: '返回邮箱列表', callback_data: 'l:0' }])
+  keyboard.push([
+    { text: t('telegram:commands.backToList'), callback_data: 'l:0' },
+  ])
   if (box.kind === 'temp') {
-    keyboard.push([{ text: '删除该别名邮箱', callback_data: `rm:${box.id}` }])
+    keyboard.push([
+      {
+        text: t('telegram:commands.deleteAlias'),
+        callback_data: `rm:${box.id}`,
+      },
+    ])
   }
 
   await replaceMessage(runtime, chatId, messageId, text, keyboard)
@@ -807,7 +882,9 @@ async function showMessage(
   messageId: number | undefined,
   userId: string,
   targetMessageId: string,
+  locale: Locale,
 ) {
+  const t = getServerT(locale)
   const detail = await getMessage(userId, targetMessageId)
   await markRead(userId, targetMessageId, true)
 
@@ -824,6 +901,7 @@ async function showMessage(
     timezone: settings.timezone,
     body,
     attachmentCount: detail.attachmentCount,
+    locale,
   })
 
   const keyboard: InlineKeyboard = []
@@ -834,12 +912,18 @@ async function showMessage(
   ).replace(/\/$/, '')
   if (siteUrl) {
     keyboard.push([
-      { text: '在网页中打开', url: `${siteUrl}/mail/${targetMessageId}` },
+      {
+        text: t('telegram:commands.openInWeb'),
+        url: `${siteUrl}/mail/${targetMessageId}`,
+      },
     ])
   }
   keyboard.push([
-    { text: '返回该邮箱', callback_data: `b:${detail.mailboxId}` },
-    { text: '邮箱列表', callback_data: 'l:0' },
+    {
+      text: t('telegram:commands.openMailbox'),
+      callback_data: `b:${detail.mailboxId}`,
+    },
+    { text: t('telegram:commands.myMailboxes'), callback_data: 'l:0' },
   ])
 
   await replaceMessage(runtime, chatId, messageId, text, keyboard)
@@ -851,14 +935,16 @@ async function confirmRemove(
   messageId: number | undefined,
   userId: string,
   mailboxId: string,
+  locale: Locale,
 ) {
+  const t = getServerT(locale)
   const box = await getMailboxOrThrow(userId, mailboxId, { allowExpired: true })
   if (box.kind !== 'temp') {
     await replaceMessage(
       runtime,
       chatId,
       messageId,
-      '只有别名邮箱可以在 Telegram 里删除，主邮箱请到网页操作。',
+      t('telegram:commands.removeOnlyTemp'),
     )
     return
   }
@@ -867,11 +953,17 @@ async function confirmRemove(
     runtime,
     chatId,
     messageId,
-    `确认删除 <code>${escapeHtml(box.address)}</code>？\n删除后地址会进入冷却期，无法立即重新注册。`,
+    t('telegram:commands.removeConfirm', { address: escapeHtml(box.address) }),
     [
       [
-        { text: '确认删除', callback_data: `rmy:${box.id}` },
-        { text: '取消', callback_data: 'rmn:0' },
+        {
+          text: t('telegram:commands.removeConfirmYes'),
+          callback_data: `rmy:${box.id}`,
+        },
+        {
+          text: t('telegram:commands.removeCancel'),
+          callback_data: 'rmn:0',
+        },
       ],
     ],
   )
@@ -883,14 +975,16 @@ async function doRemove(
   messageId: number | undefined,
   userId: string,
   mailboxId: string,
+  locale: Locale,
 ) {
+  const t = getServerT(locale)
   const box = await getMailboxOrThrow(userId, mailboxId, { allowExpired: true })
   if (box.kind !== 'temp') {
     await replaceMessage(
       runtime,
       chatId,
       messageId,
-      '只有别名邮箱可以在这里删除。',
+      t('telegram:commands.removeOnlyTempHere'),
     )
     return
   }
@@ -900,8 +994,8 @@ async function doRemove(
     runtime,
     chatId,
     messageId,
-    `已删除 <code>${escapeHtml(box.address)}</code>。`,
-    [[{ text: '返回邮箱列表', callback_data: 'l:0' }]],
+    t('telegram:commands.removeDeleted', { address: escapeHtml(box.address) }),
+    [[{ text: t('telegram:commands.backToList'), callback_data: 'l:0' }]],
   )
 }
 
@@ -912,14 +1006,15 @@ async function guard(
   runtime: TelegramRuntime,
   chatId: string,
   messageId: number | undefined,
+  t: ServerT,
   run: () => Promise<void>,
 ) {
   try {
     await run()
   } catch (error) {
     if (error instanceof AppError) {
-      await replaceMessage(runtime, chatId, messageId, error.message, [
-        [{ text: '返回邮箱列表', callback_data: 'l:0' }],
+      await replaceMessage(runtime, chatId, messageId, errorText(t, error), [
+        [{ text: t('telegram:commands.backToList'), callback_data: 'l:0' }],
       ])
       return
     }

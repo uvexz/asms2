@@ -4,6 +4,7 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   RiForbidLine,
   RiKey2Line,
@@ -21,16 +22,6 @@ import type { NavShellItem } from '#/components/shell/nav-shell'
 import { SidebarNavButton } from '#/components/shell/sidebar'
 import { pageHead } from '#/lib/page-title'
 
-const NAV: NavShellItem[] = [
-  { to: '/settings/profile', label: '个人资料', icon: RiUser3Line },
-  { to: '/settings/level', label: '用户等级', icon: RiVipCrownLine },
-  { to: '/settings/security', label: '密码与安全', icon: RiShieldKeyholeLine },
-  { to: '/settings/mailbox', label: '邮箱管理', icon: RiMailSettingsLine },
-  { to: '/settings/rules', label: '收件规则', icon: RiForbidLine },
-  { to: '/settings/spam', label: '反垃圾', icon: RiSpam2Line },
-  { to: '/settings/api', label: 'API 访问', icon: RiKey2Line },
-]
-
 export const Route = createFileRoute('/settings')({
   beforeLoad: ({ context }) => {
     if (!context.session) {
@@ -43,25 +34,44 @@ export const Route = createFileRoute('/settings')({
       throw redirect({ to: '/verify-email' })
     }
   },
-  head: pageHead('个人设置'),
+  head: pageHead('settings:nav.title'),
   component: SettingsLayout,
 })
 
 function SettingsLayout() {
   const navigate = useNavigate()
+  const { t } = useTranslation('settings')
+
+  const nav: NavShellItem[] = [
+    { to: '/settings/profile', label: t('nav.profile'), icon: RiUser3Line },
+    { to: '/settings/level', label: t('nav.level'), icon: RiVipCrownLine },
+    {
+      to: '/settings/security',
+      label: t('nav.security'),
+      icon: RiShieldKeyholeLine,
+    },
+    {
+      to: '/settings/mailbox',
+      label: t('nav.mailbox'),
+      icon: RiMailSettingsLine,
+    },
+    { to: '/settings/rules', label: t('nav.rules'), icon: RiForbidLine },
+    { to: '/settings/spam', label: t('nav.spam'), icon: RiSpam2Line },
+    { to: '/settings/api', label: t('nav.api'), icon: RiKey2Line },
+  ]
 
   return (
     <NavShell
-      navLabel="设置导航"
-      title="个人设置"
-      items={NAV}
+      navLabel={t('nav.label')}
+      title={t('nav.title')}
+      items={nav}
       contentClassName="mx-auto w-full max-w-4xl"
       headerActions={
         <IconButton
           className="lg:hidden"
           size="small"
           icon={RiMailLine}
-          aria-label="返回邮箱"
+          aria-label={t('nav.backToMail')}
           onClick={() =>
             void navigate({ to: '/mail', search: { folder: 'inbox' } })
           }
@@ -70,7 +80,7 @@ function SettingsLayout() {
       navFooter={(closeNav) => (
         <SidebarNavButton
           icon={RiMailLine}
-          label="返回邮箱"
+          label={t('nav.backToMail')}
           active={false}
           onClick={() => {
             closeNav()

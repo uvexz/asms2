@@ -16,17 +16,31 @@ import {
   getPublicLoginConfigFn,
   getPublicSiteFn,
   getSessionFn,
+  getLocaleFn,
 } from '#/server/fns/site'
 
 import { MAILBOX_LIST_LIMIT } from '#/lib/limits'
 import { queryKeys } from '#/lib/query-keys'
 import type { MailFolder, MessageListFilters } from '#/lib/query-keys'
+import { DEFAULT_LOCALE } from '#/i18n/config'
+import { translateForLocale } from '#/i18n'
 
 export type { MailFolder, MessageListFilters }
 
-export function unwrapError(error: { code: ErrorCode; message: string }) {
-  const wrapped = new Error(error.message) as Error & { code?: string }
+export function unwrapError(error: {
+  code: ErrorCode
+  message: string
+  key?: string
+  params?: Record<string, string | number>
+}) {
+  const wrapped = new Error(error.message) as Error & {
+    code?: string
+    key?: string
+    params?: Record<string, string | number>
+  }
   wrapped.code = error.code
+  if (error.key) wrapped.key = error.key
+  if (error.params) wrapped.params = error.params
   return wrapped
 }
 
@@ -50,6 +64,13 @@ export const publicSiteQuery = queryOptions({
   queryKey: queryKeys.publicSite,
   queryFn: () => getPublicSiteFn(),
   staleTime: 30_000,
+})
+
+/** 当前语言：只在切换语言时更新缓存，其余时间不再请求 */
+export const localeQuery = queryOptions({
+  queryKey: queryKeys.locale,
+  queryFn: () => getLocaleFn(),
+  staleTime: Number.POSITIVE_INFINITY,
 })
 
 /** 登录方式配置只给登录/注册/设置页用，不再塞进根 loader */
@@ -423,26 +444,32 @@ export function clearUserCaches(client: QueryClient) {
   })
 }
 
-export function formatTime(ms: number): string {
+export function formatTime(
+  ms: number,
+  locale: string = DEFAULT_LOCALE,
+): string {
   const date = new Date(ms)
   const now = new Date()
   const sameDay = date.toDateString() === now.toDateString()
   if (sameDay) {
-    return date.toLocaleTimeString('zh-CN', {
+    return date.toLocaleTimeString(locale, {
       hour: '2-digit',
       minute: '2-digit',
     })
   }
   const sameYear = date.getFullYear() === now.getFullYear()
-  return date.toLocaleDateString('zh-CN', {
+  return date.toLocaleDateString(locale, {
     month: '2-digit',
     day: '2-digit',
     ...(sameYear ? {} : { year: '2-digit' }),
   })
 }
 
-export function formatDateTime(ms: number): string {
-  return new Date(ms).toLocaleString('zh-CN', {
+export function formatDateTime(
+  ms: number,
+  locale: string = DEFAULT_LOCALE,
+): string {
+  return new Date(ms).toLocaleString(locale, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -457,14 +484,22 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-export function remainingLabel(expiresAt: number | null): string {
+export function remainingLabel(
+  expiresAt: number | null,
+  locale: string = DEFAULT_LOCALE,
+): string {
   if (!expiresAt) return ''
   const diff = expiresAt - Date.now()
-  if (diff <= 0) return '已失效'
+  if (diff <= 0) return translateForLocale(locale, 'common:time.expired')
   const minutes = Math.floor(diff / 60_000)
   if (minutes >= 60) {
     const hours = Math.floor(minutes / 60)
-    return `${hours} 小时 ${minutes % 60} 分`
+    return translateForLocale(locale, 'common:time.hours', {
+      hours,
+      minutes: minutes % 60,
+    })
   }
-  return `${Math.max(minutes, 1)} 分钟`
+  return translateForLocale(locale, 'common:time.minutes', {
+    count: Math.max(minutes, 1),
+  })
 }

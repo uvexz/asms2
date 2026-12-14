@@ -232,6 +232,13 @@
       "when": 1797257240977,
       "tag": "0032_strange_ogun",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797262563295,
+      "tag": "0033_aspiring_mercury",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,7 @@ import { AdminShell } from '#/components/admin/admin-shell'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin')({
-  head: pageHead('管理后台'),
+  head: pageHead('admin:nav.title'),
   beforeLoad: ({ context }) => {
     if (!context.session) throw redirect({ to: '/login' })
     if (context.session.role !== 'admin') throw notFound()

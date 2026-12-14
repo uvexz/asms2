@@ -2,16 +2,20 @@ import {
   HeadContent,
   Scripts,
   createRootRouteWithContext,
+  getRouteApi,
   useRouter,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
+import { I18nextProvider } from 'react-i18next'
 
 import { DirectionProvider } from '#/components/foundations/direction/direction'
 import { Toaster } from '#/components/base/toast/toast'
 import { RouteErrorState } from '#/components/application/errors/error-state'
 import { THEME_INIT_SCRIPT } from '#/components/application/theme/theme-init'
-import { publicSiteQuery, sessionQuery } from '#/lib/api'
+import { localeQuery, publicSiteQuery, sessionQuery } from '#/lib/api'
+import { DEFAULT_LOCALE } from '#/i18n/config'
+import { getI18n, translateForLocale } from '#/i18n'
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 
@@ -22,6 +26,8 @@ import type { QueryClient } from '@tanstack/react-query'
 interface MyRouterContext {
   queryClient: QueryClient
 }
+
+const rootApi = getRouteApi('__root__')
 
 /** /public 下的默认图标套装；站点配置了 faviconUrl 时会被覆盖 */
 const DEFAULT_ICON_LINKS = [
@@ -43,16 +49,23 @@ const DEFAULT_ICON_LINKS = [
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   beforeLoad: async ({ context }) => {
     // 每次导航都会跑 beforeLoad（含 Link 预取）；走 query 缓存后 30s 内不再发 RPC
-    const session = await context.queryClient.query(sessionQuery)
-    return { session }
+    const [session, locale] = await Promise.all([
+      context.queryClient.query(sessionQuery),
+      context.queryClient.query(localeQuery),
+    ])
+    return { session, locale }
   },
   loader: async ({ context }) => {
     // 站点信息走 query 缓存（30s），避免登录/退出等 router.invalidate() 后重复请求
-    const site = await context.queryClient.query(publicSiteQuery)
-    return { site }
+    const [site, locale] = await Promise.all([
+      context.queryClient.query(publicSiteQuery),
+      context.queryClient.query(localeQuery),
+    ])
+    return { site, locale }
   },
   head: ({ loaderData }) => {
     const faviconUrl = loaderData?.site.faviconUrl
+    const locale = loaderData?.locale ?? DEFAULT_LOCALE
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -67,7 +80,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
           name: 'description',
           content: loaderData
             ? loaderData.site.siteDescription
-            : '简洁轻量的网页邮箱与别名邮箱服务',
+            : translateForLocale(locale, 'common:meta.description'),
         },
       ],
       links: [
@@ -91,8 +104,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 function RootDocument({ children }: { children: React.ReactNode }) {
   // 生产环境有 nonce 版 CSP，内联脚本必须带上本次请求的 nonce 才会执行
   const nonce = useRouter().options.ssr?.nonce
+  const { locale } = rootApi.useLoaderData()
+  const i18n = getI18n(locale)
   return (
-    <html lang="zh-CN">
+    <html lang={locale}>
       <head>
         {/* 阻塞式初始化：hydration 前确定明暗，避免暗色用户看到白屏闪烁 */}
         <script
@@ -104,10 +119,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="bg-background-full text-text-primary antialiased">
-        <DirectionProvider locale="zh-CN">
-          {children}
-          <Toaster position="bottom-end" />
-        </DirectionProvider>
+        <I18nextProvider i18n={i18n}>
+          <DirectionProvider locale={locale}>
+            {children}
+            <Toaster position="bottom-end" />
+          </DirectionProvider>
+        </I18nextProvider>
         {import.meta.env.DEV ? (
           <TanStackDevtools
             config={{ position: 'bottom-right' }}

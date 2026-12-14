@@ -1,4 +1,5 @@
 import { RiFingerprintLine, RiLinkM } from '@remixicon/react'
+import { useTranslation } from 'react-i18next'
 
 import { Button } from '#/components/base/buttons/button'
 import { SocialButton } from '#/components/base/social-button/social-button'
@@ -17,16 +18,18 @@ export interface LoginSocialMethod {
 export function LoginMethodButtons({
   social,
   passkeyEnabled,
-  action = '登录',
+  action,
   onSocial,
   onPasskey,
 }: {
   social: LoginSocialMethod[]
   passkeyEnabled: boolean
-  action?: '登录' | '继续'
+  action?: string
   onSocial: (providerId: string) => void
   onPasskey: () => void
 }) {
+  const { t } = useTranslation('auth')
+  const resolvedAction = action ?? t('login.action')
   return (
     <div className="flex flex-col gap-2.5">
       {social.map((method) =>
@@ -38,7 +41,10 @@ export function LoginMethodButtons({
             leadingIcon={RiLinkM}
             onClick={() => onSocial(method.providerId)}
           >
-            使用 {method.displayName} {action}
+            {t('methods.withAction', {
+              name: method.displayName,
+              action: resolvedAction,
+            })}
           </Button>
         ) : (
           <SocialButton
@@ -48,7 +54,10 @@ export function LoginMethodButtons({
             fullWidth
             onClick={() => onSocial(method.providerId)}
           >
-            {`使用 ${method.displayName} ${action}`}
+            {t('methods.withAction', {
+              name: method.displayName,
+              action: resolvedAction,
+            })}
           </SocialButton>
         ),
       )}
@@ -60,7 +69,7 @@ export function LoginMethodButtons({
           leadingIcon={RiFingerprintLine}
           onClick={onPasskey}
         >
-          使用 Passkey {action}
+          {t('methods.withPasskey', { action: resolvedAction })}
         </Button>
       ) : null}
     </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { RiMenuLine } from '@remixicon/react'
+import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '#/components/base/buttons/icon-button'
 import { Drawer, DrawerBody } from '#/components/base/drawer/drawer'
@@ -22,6 +23,7 @@ export function AppShell({
   fixed?: boolean
   contentClassName?: string
 }) {
+  const { t } = useTranslation()
   const [navOpen, setNavOpen] = useState(false)
   const closeNav = () => setNavOpen(false)
 
@@ -36,7 +38,7 @@ export function AppShell({
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background-primary-default focus:px-3 focus:py-2 focus:text-body-medium focus:text-text-primary"
       >
-        跳到主要内容
+        {t('nav.skipToContent')}
       </a>
       <aside className="hidden w-[272px] shrink-0 flex-col border-e border-separator-border bg-background-secondary-default p-3 lg:flex">
         {sidebar(closeNav)}
@@ -60,7 +62,7 @@ export function AppShell({
             className="lg:hidden"
             size="small"
             icon={RiMenuLine}
-            aria-label={`打开${navLabel}`}
+            aria-label={t('nav.openNav', { label: navLabel })}
             onClick={() => setNavOpen(true)}
           />
           {header}

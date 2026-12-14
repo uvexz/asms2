@@ -1,0 +1,68 @@
+export const settings = {
+  pageTitle: 'Settings',
+  nav: {
+    label: 'Settings navigation',
+    title: 'Settings',
+    profile: 'Profile',
+    level: 'User level',
+    security: 'Password & security',
+    mailbox: 'Mailbox management',
+    rules: 'Inbound rules',
+    spam: 'Anti-spam',
+    api: 'API access',
+    backToMail: 'Back to mail',
+  },
+  profile: {
+    pageTitle: 'Profile · Settings',
+    heading: 'Profile',
+    section: 'Profile',
+    nickname: 'Display name',
+    save: 'Save',
+    saving: 'Saving…',
+    saveFailed: 'Save failed',
+    updated: 'Profile updated',
+    networkFailed: 'Save failed. Check your connection and try again.',
+  },
+  telegram: {
+    title: 'Telegram notifications',
+    description:
+      'After binding, new mail and verification codes are pushed to your Telegram private chat in real time. You can also create alias mailboxes and read messages in the chat.',
+    refresh: 'Refresh status',
+    loading: 'Loading…',
+    loadFailed: 'Failed to load Telegram status',
+    disabled: 'The Telegram bot is not enabled on this site.',
+    bot: 'Bot:',
+    botEnabled: 'Bot enabled',
+    maxLinks: 'This account can bind up to {{count}} Telegram chats',
+    generate: 'Generate bind code',
+    generating: 'Generating…',
+    bindInstructions:
+      'Within 10 minutes, copy the command below and send it in a private chat with the bot, or open the link to bind directly:',
+    copyCommand: 'Copy command',
+    openInTelegram: 'Open in Telegram',
+    refreshHint:
+      'After sending the command, click “Refresh status” in the top right to see the result.',
+    noLinks:
+      'No Telegram chat is bound yet. Click “Generate bind code” above to start receiving real-time notifications.',
+    pushEnabled: 'Enabled',
+    paused: 'Paused',
+    lastPush: 'Last push {{time}}',
+    neverPushed: 'No pushes yet',
+    scope: 'Push scope',
+    all: 'All mail',
+    tempOnly: 'Alias mailboxes only',
+    permanentOnly: 'Permanent mailboxes only',
+    notify: 'Notify',
+    unbind: 'Unbind',
+    unbindAria: 'Unbind {{chat}}',
+    unbindTitle: 'Unbind Telegram chat',
+    unbindConfirm: 'Stop pushing new mail to “{{chat}}”?',
+    unbinding: 'Unbinding…',
+    unbound: 'Unbound',
+    copyFailed: 'Copy failed, please select manually',
+    generateFailed:
+      'Failed to generate a bind code. Check your connection and try again.',
+  },
+}
+
+export type SettingsResource = typeof settings

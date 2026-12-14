@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   RiGlobalLine,
   RiInboxLine,
@@ -20,35 +21,42 @@ import { IconButton } from '#/components/base/buttons/icon-button'
 import { NavShell } from '#/components/shell/nav-shell'
 import type { NavShellItem } from '#/components/shell/nav-shell'
 
-const NAV: NavShellItem[] = [
-  { to: '/admin', label: '管理概览', icon: RiShieldKeyholeLine, exact: true },
-  { to: '/admin/site', label: '站点信息', icon: RiSettings4Line },
-  { to: '/admin/domains', label: '域名管理', icon: RiGlobalLine },
-  { to: '/admin/providers', label: '发信服务', icon: RiKey2Line },
-  { to: '/admin/auth', label: '登录设置', icon: RiLockPasswordLine },
-  { to: '/admin/telegram', label: 'Telegram', icon: RiTelegram2Line },
-  { to: '/admin/users', label: '用户管理', icon: RiTeamLine },
-  { to: '/admin/levels', label: '用户等级', icon: RiVipCrownLine },
-  { to: '/admin/upgrade-codes', label: '升级码', icon: RiCoupon3Line },
-  { to: '/admin/mailboxes', label: '邮箱管理', icon: RiInboxLine },
-  { to: '/admin/storage', label: '附件存储', icon: RiHardDrive2Line },
-  { to: '/admin/logs', label: '系统日志', icon: RiTerminalBoxLine },
+const NAV: { to: string; labelKey: string; icon: typeof RiMailLine; exact?: boolean }[] = [
+  { to: '/admin', labelKey: 'nav.overview', icon: RiShieldKeyholeLine, exact: true },
+  { to: '/admin/site', labelKey: 'nav.site', icon: RiSettings4Line },
+  { to: '/admin/domains', labelKey: 'nav.domains', icon: RiGlobalLine },
+  { to: '/admin/providers', labelKey: 'nav.providers', icon: RiKey2Line },
+  { to: '/admin/auth', labelKey: 'nav.auth', icon: RiLockPasswordLine },
+  { to: '/admin/telegram', labelKey: 'nav.telegram', icon: RiTelegram2Line },
+  { to: '/admin/users', labelKey: 'nav.users', icon: RiTeamLine },
+  { to: '/admin/levels', labelKey: 'nav.levels', icon: RiVipCrownLine },
+  { to: '/admin/upgrade-codes', labelKey: 'nav.upgradeCodes', icon: RiCoupon3Line },
+  { to: '/admin/mailboxes', labelKey: 'nav.mailboxes', icon: RiInboxLine },
+  { to: '/admin/storage', labelKey: 'nav.storage', icon: RiHardDrive2Line },
+  { to: '/admin/logs', labelKey: 'nav.logs', icon: RiTerminalBoxLine },
 ]
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
+  const { t } = useTranslation('admin')
+  const items: NavShellItem[] = NAV.map((item) => ({
+    to: item.to as NavShellItem['to'],
+    label: t(item.labelKey as never),
+    icon: item.icon,
+    exact: item.exact,
+  }))
 
   return (
     <NavShell
-      navLabel="管理导航"
-      title="管理后台"
-      items={NAV}
+      navLabel={t('nav.label')}
+      title={t('nav.title')}
+      items={items}
       headerActions={
         <IconButton
           className="lg:hidden"
           size="small"
           icon={RiMailLine}
-          aria-label="返回邮箱"
+          aria-label={t('nav.backToMail')}
           onClick={() =>
             void navigate({ to: '/mail', search: { folder: 'inbox' } })
           }

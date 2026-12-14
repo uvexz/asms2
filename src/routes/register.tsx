@@ -7,6 +7,7 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 
 import { AuthCard } from '#/components/application/auth/auth-card'
 import { AuthMediaCarousel } from '#/components/application/auth/auth-media-carousel'
@@ -24,19 +25,19 @@ import { PowHint } from '#/components/application/auth/pow-status'
 import { clearUserCaches, loginConfigQuery } from '#/lib/api'
 import {
   composeEmailAddress,
-  emailDomainWhitelistMessage,
   emailPrefixError,
+  formatEmailDomains,
   isEmailDomainAllowed,
   normalizeEmailPrefix,
 } from '#/lib/email-domain'
 
-import { translateAuth } from './login'
 import { pageHead } from '#/lib/page-title'
+import { useAuthTemplateTranslator } from '#/i18n/auth-template'
 
 const rootApi = getRouteApi('__root__')
 
 export const Route = createFileRoute('/register')({
-  head: pageHead('注册'),
+  head: pageHead('auth:register.title'),
   loader: ({ context }) => context.queryClient.query(loginConfigQuery),
   component: RegisterPage,
 })
@@ -55,6 +56,8 @@ function RegisterPage() {
     auth.emailPassword.domainWhitelist.domains[0] ?? '',
   )
   const pow = usePowHeaders()
+  const { t } = useTranslation(['auth', 'common'])
+  const authCopy = useAuthTemplateTranslator()
 
   const emailEnabled = auth.emailPassword.enabled
   const verificationRequired = auth.emailPassword.verificationRequired
@@ -73,10 +76,10 @@ function RegisterPage() {
       <div className="flex min-h-dvh items-center justify-center bg-background-full px-4">
         <div className="max-w-sm rounded-3xl border border-border-button-default bg-background-primary-default p-8 text-center">
           <h1 className="text-title-3-semibold text-text-primary">
-            注册已关闭
+            {t('register.closedTitle')}
           </h1>
           <p className="mt-2 text-body-regular text-text-secondary">
-            站点暂未开放自助注册，如需使用请联系管理员为你开通账号。
+            {t('register.closedDescription')}
           </p>
         </div>
       </div>
@@ -93,12 +96,16 @@ function RegisterPage() {
       const prefix = String(data.get('emailPrefix') ?? '')
       const prefixIssue = emailPrefixError(prefix)
       if (prefixIssue) {
-        toast.error(prefixIssue)
+        toast.error(
+          prefix.trim()
+            ? t('register.prefixInvalid')
+            : t('register.prefixRequired'),
+        )
         return
       }
       const composed = composeEmailAddress(prefix, selectedDomain)
       if (!composed) {
-        toast.error('请选择有效的邮箱后缀')
+        toast.error(t('register.selectSuffix'))
         return
       }
       email = composed
@@ -107,15 +114,19 @@ function RegisterPage() {
     const name = String(data.get('name') ?? '') || email.split('@')[0]
     // 服务端才是最终判定；这里提前拦一次，省掉一次注定失败的请求
     if (whitelist.enabled && !isEmailDomainAllowed(email, whitelist.domains)) {
-      toast.error(emailDomainWhitelistMessage(whitelist.domains))
+      toast.error(
+        t('register.domainNotAllowed', {
+          domains: formatEmailDomains(whitelist.domains),
+        }),
+      )
       return
     }
     if (password.length < 8) {
-      toast.error('密码至少需要 8 位字符')
+      toast.error(t('register.passwordTooShort'))
       return
     }
     if (password !== confirmPassword) {
-      toast.error('两次输入的密码不一致')
+      toast.error(t('register.passwordMismatch'))
       return
     }
 
@@ -129,7 +140,7 @@ function RegisterPage() {
         fetchOptions: { headers: await pow.getHeaders() },
       })
       if (error) {
-        toast.error(error.message ?? '注册失败，请稍后重试')
+        toast.error(t('register.signUpFailed'))
         return
       }
       clearUserCaches(queryClient)
@@ -140,7 +151,7 @@ function RegisterPage() {
       }
       await navigate({ to: '/mail', search: { folder: 'inbox' } })
     } catch {
-      toast.error('注册失败，请检查网络后重试')
+      toast.error(t('register.networkFailed'))
     } finally {
       setLoading(false)
     }
@@ -154,9 +165,9 @@ function RegisterPage() {
         provider,
         callbackURL: '/mail',
       })
-      if (error) toast.error(error.message ?? '发起注册失败，请稍后重试')
+      if (error) toast.error(t('register.socialFailed'))
     } catch {
-      toast.error('发起注册失败，请检查网络后重试')
+      toast.error(t('register.socialNetworkFailed'))
     } finally {
       setSocialBusy(null)
     }
@@ -164,25 +175,23 @@ function RegisterPage() {
 
   async function handlePasskey() {
     // Passkey 只能绑定已有账号，注册页不提供（用户可先注册再到设置里绑定）
-    toast.info(
-      'Passkey 暂不支持直接注册新账号，请先通过其他方式完成注册，登录后在「个人设置」中绑定',
-    )
+    toast.info(t('register.passkeyUnsupported'))
   }
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-background-full px-4 py-10">
       <ThemeCorner />
-      <TemplateCopyProvider translate={translateAuth}>
+      <TemplateCopyProvider translate={authCopy}>
         <AuthCard
           mode="signup"
-          title={`加入 ${site.siteName}`}
+          title={t('register.join', { site: site.siteName })}
           // 只留会改变操作方式的说明（白名单、注册关闭）；“注册后即可收发邮件”
           // 这类自述和登录页删掉的那行重复，标题已经说完，不再占一行。
           description={
             whitelistBlocksAll
-              ? '邮箱注册暂不可用，请联系站点管理员'
+              ? t('register.whitelistBlocksAll')
               : whitelistActive
-                ? '当前仅支持使用指定域名的邮箱注册：请填写邮箱前缀并在右侧选择可用后缀'
+                ? t('register.whitelistActive')
                 : null
           }
           providers={[]}
@@ -206,13 +215,13 @@ function RegisterPage() {
               <LoginMethodButtons
                 social={social}
                 passkeyEnabled={false}
-                action="继续"
+                action={t('common:actions.continue')}
                 onSocial={(provider) => void handleProvider(provider)}
                 onPasskey={handlePasskey}
               />
             ) : emailEnabled ? undefined : (
               <p className="rounded-xl border border-dashed border-border-button-default p-4 text-center text-caption-1-regular text-text-tertiary">
-                当前暂未开放可用的注册方式，请联系站点管理员处理。
+                {t('register.noMethods')}
               </p>
             )
           }
@@ -223,19 +232,19 @@ function RegisterPage() {
           className="w-full max-w-[880px]"
           footnote={
             <>
-              注册即表示同意{' '}
+              {t('register.termsPrefix')}{' '}
               <Link
                 to="/terms"
                 className="rounded-sm text-text-secondary underline underline-offset-3 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
               >
-                服务条款
+                {t('register.terms')}
               </Link>{' '}
-              和{' '}
+              {t('register.termsAnd')}{' '}
               <Link
                 to="/privacy"
                 className="rounded-sm text-text-secondary underline underline-offset-3 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
               >
-                隐私政策
+                {t('register.privacy')}
               </Link>
             </>
           }
@@ -245,11 +254,13 @@ function RegisterPage() {
         <PowHint status={pow.status} onRetry={pow.retry} />
       ) : null}
       {socialBusy ? (
-        <p className="text-caption-1-regular text-text-tertiary">正在跳转…</p>
+        <p className="text-caption-1-regular text-text-tertiary">
+          {t('register.redirecting')}
+        </p>
       ) : null}
       {loading ? (
         <p className="text-caption-1-regular text-text-tertiary">
-          正在创建账号…
+          {t('register.creating')}
         </p>
       ) : null}
     </div>
@@ -275,6 +286,7 @@ function EmailPrefixField({
   domains: string[]
   onDomainChange: (domain: string) => void
 }) {
+  const { t } = useTranslation('auth')
   // 归一后的前缀用于演示完整地址；还不合法时按原样显示，避免输入看起来被吞掉
   const localPart = normalizeEmailPrefix(prefix) ?? prefix.trim()
   return (
@@ -282,7 +294,7 @@ function EmailPrefixField({
       <div className="flex items-start gap-2">
         <Input
           name="emailPrefix"
-          label="邮箱前缀"
+          label={t('register.emailPrefix')}
           placeholder="your-name"
           value={prefix}
           onChange={onPrefixChange}
@@ -292,7 +304,7 @@ function EmailPrefixField({
           className="min-w-0 flex-1"
         />
         <Select
-          label="邮箱后缀"
+          label={t('register.emailSuffix')}
           selectedKey={domain}
           onSelectionChange={(key) => onDomainChange(String(key))}
           className="max-w-[58%] shrink-0"
@@ -305,7 +317,7 @@ function EmailPrefixField({
         </Select>
       </div>
       <p className="text-caption-1-regular text-text-tertiary">
-        将注册为{' '}
+        {t('register.willRegisterAs')}{' '}
         <span dir="ltr" className="text-text-secondary">
           {localPart || 'your-name'}@{domain}
         </span>

@@ -6,6 +6,7 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 
 import { AuthCard } from '#/components/application/auth/auth-card'
 import { AuthMediaCarousel } from '#/components/application/auth/auth-media-carousel'
@@ -20,40 +21,12 @@ import { usePowHeaders } from '#/lib/pow-client'
 import { PowHint } from '#/components/application/auth/pow-status'
 import { clearUserCaches, loginConfigQuery } from '#/lib/api'
 import { pageHead } from '#/lib/page-title'
-
-export const DICT: Record<string, string> = {
-  'Full name': '昵称',
-  'Ada Lovelace': '你的昵称',
-  Email: '邮箱',
-  'you@company.com': 'you@example.com',
-  'We use this to contact you, and never share it.':
-    '用于登录账号与接收找回密码邮件',
-  Password: '密码',
-  'Confirm password': '确认密码',
-  'Remember me': '记住我',
-  'Forgot password?': '忘记密码？',
-  'At least 8 characters': '至少 8 位字符',
-  'Repeat your password': '再次输入密码',
-  'Enter your password': '输入登录密码',
-  or: '或',
-  'or continue with': '或使用以下方式登录',
-  'Sign in': '登录',
-  'Create account': '注册账号',
-  'New here?': '还没有账号？',
-  'Create an account': '立即注册',
-  'Already have an account?': '已有账号？',
-  'Verification code': '验证码',
-  'Continue with Google': '使用 Google 继续',
-  'Continue with GitHub': '使用 GitHub 继续',
-  'Continue with Apple': '使用 Apple 继续',
-}
-
-export const translateAuth = (text: string) => DICT[text] ?? text
+import { useAuthTemplateTranslator } from '#/i18n/auth-template'
 
 const rootApi = getRouteApi('__root__')
 
 export const Route = createFileRoute('/login')({
-  head: pageHead('登录'),
+  head: pageHead('auth:login.title'),
   loader: ({ context }) => context.queryClient.query(loginConfigQuery),
   component: LoginPage,
 })
@@ -77,6 +50,8 @@ function LoginPage() {
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const [socialBusy, setSocialBusy] = useState<string | null>(null)
   const pow = usePowHeaders()
+  const { t } = useTranslation('auth')
+  const authCopy = useAuthTemplateTranslator()
 
   const social: LoginSocialMethod[] = auth.social
   const emailEnabled = auth.emailPassword.enabled
@@ -107,12 +82,12 @@ function LoginPage() {
         fetchOptions: { headers: await pow.getHeaders() },
       })
       if (error) {
-        toast.error(error.message ?? '登录失败，请检查邮箱与密码')
+        toast.error(t('login.signInFailed'))
         return
       }
       await goAfterLogin(Boolean(result.user.emailVerified))
     } catch {
-      toast.error('登录失败，请检查网络后重试')
+      toast.error(t('login.networkFailed'))
     } finally {
       setLoading(false)
     }
@@ -127,9 +102,9 @@ function LoginPage() {
         provider,
         callbackURL: '/mail',
       })
-      if (error) toast.error(error.message ?? '发起登录失败，请稍后重试')
+      if (error) toast.error(t('login.socialFailed'))
     } catch {
-      toast.error('发起登录失败，请检查网络后重试')
+      toast.error(t('login.socialNetworkFailed'))
     } finally {
       setSocialBusy(null)
     }
@@ -141,13 +116,13 @@ function LoginPage() {
     try {
       const result = await authClient.signIn.passkey()
       if (result.error) {
-        toast.error(result.error.message ?? 'Passkey 登录失败')
+        toast.error(t('login.passkeyFailed'))
         return
       }
       // Passkey 是纯客户端登录，必须显式刷新 session 并清缓存
       await goAfterLogin(Boolean(result.data.user.emailVerified))
     } catch {
-      toast.error('Passkey 登录失败，请检查网络后重试')
+      toast.error(t('login.passkeyNetworkFailed'))
     } finally {
       setPasskeyBusy(false)
     }
@@ -183,10 +158,14 @@ function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-background-full px-4 py-10">
       <ThemeCorner />
-      <TemplateCopyProvider translate={translateAuth}>
+      <TemplateCopyProvider translate={authCopy}>
         <AuthCard
           mode="signin"
-          title={site.siteName ? `登录 ${site.siteName}` : '登录'}
+          title={
+            site.siteName
+              ? t('login.titleWithSite', { site: site.siteName })
+              : t('login.title')
+          }
           // 标题已经说清楚这是登录页，不再补一行“用邮箱和密码登录…”的自述。
           description={null}
           providers={[]}
@@ -205,7 +184,7 @@ function LoginPage() {
               />
             ) : emailEnabled ? undefined : (
               <p className="rounded-xl border border-dashed border-border-button-default p-4 text-center text-caption-1-regular text-text-tertiary">
-                当前暂未开放任何登录方式，请联系站点管理员处理。
+                {t('login.noMethods')}
               </p>
             )
           }
@@ -220,13 +199,13 @@ function LoginPage() {
         <PowHint status={pow.status} onRetry={pow.retry} />
       ) : null}
       {loading ? (
-        <p className="text-caption-1-regular text-text-tertiary">正在登录…</p>
+        <p className="text-caption-1-regular text-text-tertiary">
+          {t('login.signingIn')}
+        </p>
       ) : null}
       {passkeyBusy || socialBusy ? (
         <p className="text-caption-1-regular text-text-tertiary">
-          {socialBusy
-            ? '正在跳转登录…'
-            : '请在设备弹窗中完成通行密钥（Passkey）验证…'}
+          {socialBusy ? t('login.redirecting') : t('login.passkeyPrompt')}
         </p>
       ) : null}
     </div>

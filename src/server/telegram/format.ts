@@ -1,14 +1,11 @@
+import type { Locale } from '#/i18n/config'
+import { getServerT } from '#/i18n/server'
 import { escapeHtml } from '#/server/mail/content'
 
 /**
  * Telegram 消息渲染（统一 HTML parse_mode）。
  * 所有来自邮件的字段都必须 escapeHtml，否则主题里的 < > 会让整条消息解析失败。
  */
-
-export const KIND_LABEL: Record<'permanent' | 'temp', string> = {
-  permanent: '主邮箱',
-  temp: '别名邮箱',
-}
 
 export function truncateText(value: string, limit: number): string {
   if (value.length <= limit) return value
@@ -43,9 +40,13 @@ export function extractVerificationCode(
   return null
 }
 
-export function formatShortTime(ms: number, timezone: string): string {
+export function formatShortTime(
+  ms: number,
+  timezone: string,
+  locale: Locale,
+): string {
   try {
-    return new Intl.DateTimeFormat('zh-CN', {
+    return new Intl.DateTimeFormat(locale, {
       timeZone: timezone,
       month: '2-digit',
       day: '2-digit',
@@ -60,17 +61,23 @@ export function formatShortTime(ms: number, timezone: string): string {
   }
 }
 
-export function formatRemaining(expiresAt: number | null): string {
+export function formatRemaining(
+  expiresAt: number | null,
+  locale: Locale,
+): string {
   if (!expiresAt) return ''
+  const t = getServerT(locale)
   const diff = expiresAt - Date.now()
-  if (diff <= 0) return '已失效'
+  if (diff <= 0) return t('telegram:remaining.expired')
   const minutes = Math.ceil(diff / 60_000)
   if (minutes >= 60) {
     const hours = Math.floor(minutes / 60)
     const rest = minutes % 60
-    return rest > 0 ? `剩 ${hours} 小时 ${rest} 分` : `剩 ${hours} 小时`
+    return rest > 0
+      ? t('telegram:remaining.hoursMinutes', { hours, minutes: rest })
+      : t('telegram:remaining.hours', { hours })
   }
-  return `剩 ${minutes} 分钟`
+  return t('telegram:remaining.minutes', { minutes })
 }
 
 export interface InboundNotificationInput {
@@ -83,23 +90,31 @@ export interface InboundNotificationInput {
   receivedAt: number
   timezone: string
   code: string | null
+  locale: Locale
 }
 
 export function renderInboundNotification(
   input: InboundNotificationInput,
 ): string {
+  const t = getServerT(input.locale)
   const from = input.fromName
     ? `${input.fromName} <${input.fromAddress}>`
     : input.fromAddress
+  const kind =
+    input.kind === 'temp'
+      ? t('telegram:kind.temp')
+      : t('telegram:kind.permanent')
   const lines = [
-    `<b>新邮件 · ${KIND_LABEL[input.kind]}</b>`,
-    `收件：<code>${escapeHtml(input.mailboxAddress)}</code>`,
-    `发件：${escapeHtml(from)}`,
-    `主题：${escapeHtml(input.subject?.trim() || '(无主题)')}`,
+    `<b>${escapeHtml(t('telegram:inbound.title', { kind }))}</b>`,
+    `${escapeHtml(t('telegram:labels.to'))}：<code>${escapeHtml(input.mailboxAddress)}</code>`,
+    `${escapeHtml(t('telegram:labels.from'))}：${escapeHtml(from)}`,
+    `${escapeHtml(t('telegram:labels.subject'))}：${escapeHtml(input.subject?.trim() || t('telegram:labels.noSubject'))}`,
   ]
 
   if (input.code) {
-    lines.push(`验证码：<b>${escapeHtml(input.code)}</b>`)
+    lines.push(
+      `${escapeHtml(t('telegram:labels.code'))}：<b>${escapeHtml(input.code)}</b>`,
+    )
   }
 
   const snippet = truncateText(normalizeBody(input.snippet ?? ''), 300)
@@ -107,7 +122,10 @@ export function renderInboundNotification(
     lines.push('', escapeHtml(snippet))
   }
 
-  lines.push('', `<i>${formatShortTime(input.receivedAt, input.timezone)}</i>`)
+  lines.push(
+    '',
+    `<i>${escapeHtml(formatShortTime(input.receivedAt, input.timezone, input.locale))}</i>`,
+  )
   return lines.join('\n')
 }
 
@@ -121,23 +139,33 @@ export interface MessageDetailInput {
   timezone: string
   body: string | null
   attachmentCount: number
+  locale: Locale
 }
 
 export function renderMessageDetail(input: MessageDetailInput): string {
+  const t = getServerT(input.locale)
   const from = input.fromName
     ? `${input.fromName} <${input.fromAddress}>`
     : input.fromAddress
   const head = [
-    `<b>${escapeHtml(input.subject?.trim() || '(无主题)')}</b>`,
-    `发件：${escapeHtml(from)}`,
-    `收件：${escapeHtml(input.mailboxAddress)}`,
+    `<b>${escapeHtml(input.subject?.trim() || t('telegram:labels.noSubject'))}</b>`,
+    `${escapeHtml(t('telegram:labels.from'))}：${escapeHtml(from)}`,
+    `${escapeHtml(t('telegram:labels.to'))}：${escapeHtml(input.mailboxAddress)}`,
   ]
   if (input.to.length > 1) {
-    head.push(`其他收件人：${escapeHtml(input.to.slice(1).join(', '))}`)
+    head.push(
+      `${escapeHtml(t('telegram:labels.otherRecipients'))}：${escapeHtml(input.to.slice(1).join(', '))}`,
+    )
   }
-  head.push(`时间：${formatShortTime(input.receivedAt, input.timezone)}`)
+  head.push(
+    `${escapeHtml(t('telegram:labels.time'))}：${escapeHtml(formatShortTime(input.receivedAt, input.timezone, input.locale))}`,
+  )
   if (input.attachmentCount > 0) {
-    head.push(`附件：${input.attachmentCount} 个（本站暂不支持下载附件）`)
+    head.push(
+      escapeHtml(
+        t('telegram:labels.attachments', { count: input.attachmentCount }),
+      ),
+    )
   }
 
   const body = truncateText(normalizeBody(input.body ?? ''), 3200)
@@ -145,7 +173,7 @@ export function renderMessageDetail(input: MessageDetailInput): string {
   parts.push(
     body
       ? `\n${escapeHtml(body)}`
-      : '\n<i>（无纯文本正文，请到网页端查看）</i>',
+      : `\n<i>${escapeHtml(t('telegram:labels.emptyBody'))}</i>`,
   )
   return parts.join('\n')
 }
@@ -158,23 +186,35 @@ export interface MailboxSummary {
   retained: boolean
 }
 
-export function renderMailboxList(items: MailboxSummary[]): string {
+export function renderMailboxList(
+  items: MailboxSummary[],
+  locale: Locale,
+): string {
+  const t = getServerT(locale)
   if (items.length === 0) {
-    return '<b>我的邮箱</b>\n还没有邮箱，发送 /new 创建一个别名邮箱。'
+    return `<b>${escapeHtml(t('telegram:inbox.title'))}</b>\n${escapeHtml(t('telegram:inbox.empty'))}`
   }
 
-  const lines = [`<b>我的邮箱</b>（${items.length} 个）`]
+  const lines = [
+    `<b>${escapeHtml(t('telegram:inbox.count', { count: items.length }))}</b>`,
+  ]
   for (const item of items) {
-    const badges: string[] = [KIND_LABEL[item.kind]]
-    if (item.unreadCount > 0) badges.push(`${item.unreadCount} 未读`)
+    const badges: string[] = [
+      item.kind === 'temp'
+        ? t('telegram:kind.temp')
+        : t('telegram:kind.permanent'),
+    ]
+    if (item.unreadCount > 0) {
+      badges.push(t('telegram:inbox.unread', { count: item.unreadCount }))
+    }
     if (item.kind === 'temp') {
       const remaining = item.retained
-        ? '已永久保留'
-        : formatRemaining(item.expiresAt)
+        ? t('telegram:inbox.retained')
+        : formatRemaining(item.expiresAt, locale)
       if (remaining) badges.push(remaining)
     }
     lines.push(
-      `• <code>${escapeHtml(item.address)}</code> · ${badges.join(' · ')}`,
+      `• <code>${escapeHtml(item.address)}</code> · ${badges.map(escapeHtml).join(' · ')}`,
     )
   }
   return lines.join('\n')
@@ -189,17 +229,19 @@ export function renderInboxPreview(input: {
     isRead: boolean
   }[]
   timezone: string
+  locale: Locale
 }): string {
+  const t = getServerT(input.locale)
   if (input.items.length === 0) {
-    return `<b>${escapeHtml(input.address)}</b>\n收件箱是空的。`
+    return `<b>${escapeHtml(input.address)}</b>\n${escapeHtml(t('telegram:preview.empty'))}`
   }
   const lines = [
-    `<b>${escapeHtml(input.address)}</b> · 最近 ${input.items.length} 封`,
+    `<b>${escapeHtml(input.address)}</b> · ${escapeHtml(t('telegram:inbox.recently', { count: input.items.length }))}`,
   ]
   for (const item of input.items) {
     const dot = item.isRead ? '·' : '●'
     lines.push(
-      `${dot} ${escapeHtml(item.subject?.trim() || '(无主题)')} — ${escapeHtml(item.fromAddress)} · ${formatShortTime(item.receivedAt, input.timezone)}`,
+      `${dot} ${escapeHtml(item.subject?.trim() || t('telegram:labels.noSubject'))} — ${escapeHtml(item.fromAddress)} · ${escapeHtml(formatShortTime(item.receivedAt, input.timezone, input.locale))}`,
     )
   }
   return lines.join('\n')

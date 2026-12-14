@@ -1,3 +1,5 @@
+import { normalizeLocale } from '#/i18n/config'
+import { getServerT } from '#/i18n/server'
 import { and, eq, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
@@ -91,40 +93,53 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
   ).at(0)?.text
 
   const settings = await getSiteSettings()
-  const text =
-    renderInboundNotification({
-      kind: row.kind,
-      mailboxAddress: row.address,
-      fromName: row.fromName,
-      fromAddress: row.fromAddress,
-      subject: row.subject,
-      snippet: row.snippet,
-      receivedAt: (row.receivedAt ?? row.createdAt).getTime(),
-      timezone: settings.timezone,
-      code: extractVerificationCode(row.subject, row.snippet, bodyText),
-    }) + '\n\n<i>↩️ 直接「回复」这条消息即可回信给发件人（仅限文字）。</i>'
-
-  const keyboard: InlineKeyboard = [
-    [
-      { text: '查看正文', callback_data: `d:${messageId}` },
-      { text: '标记已读', callback_data: `r:${messageId}` },
-    ],
-  ]
   const siteUrl = (
     settings.siteUrl ??
     process.env.BETTER_AUTH_URL ??
     ''
   ).replace(/\/$/, '')
-  if (siteUrl) {
-    keyboard.push([
-      { text: '在网页中打开', url: `${siteUrl}/mail/${messageId}` },
-    ])
-  }
 
   let sent = 0
   let firstError: string | null = null
 
   for (const link of matched) {
+    const locale = normalizeLocale(link.locale)
+    const t = getServerT(locale)
+    const text =
+      renderInboundNotification({
+        kind: row.kind,
+        mailboxAddress: row.address,
+        fromName: row.fromName,
+        fromAddress: row.fromAddress,
+        subject: row.subject,
+        snippet: row.snippet,
+        receivedAt: (row.receivedAt ?? row.createdAt).getTime(),
+        timezone: settings.timezone,
+        code: extractVerificationCode(row.subject, row.snippet, bodyText),
+        locale,
+      }) + `\n\n<i>↩️ ${t('telegram:status.replyHint')}</i>`
+
+    const keyboard: InlineKeyboard = [
+      [
+        {
+          text: t('telegram:commands.viewMessage'),
+          callback_data: `d:${messageId}`,
+        },
+        {
+          text: t('telegram:commands.markRead'),
+          callback_data: `r:${messageId}`,
+        },
+      ],
+    ]
+    if (siteUrl) {
+      keyboard.push([
+        {
+          text: t('telegram:commands.openInWeb'),
+          url: `${siteUrl}/mail/${messageId}`,
+        },
+      ])
+    }
+
     const result = await deliver(runtime.token, link.chatId, text, keyboard)
     if ('sent' in result) {
       await recordPush(link.chatId, result.sent, messageId, row.userId)

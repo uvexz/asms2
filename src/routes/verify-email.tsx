@@ -6,6 +6,7 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import {
   RiLogoutBoxLine,
   RiMailCheckLine,
@@ -23,7 +24,7 @@ import { PowHint } from '#/components/application/auth/pow-status'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/verify-email')({
-  head: pageHead('验证邮箱'),
+  head: pageHead('auth:verify.title'),
   validateSearch: (search: Record<string, unknown>): { verified?: string } =>
     search.verified === '1' ? { verified: '1' } : {},
   beforeLoad: ({ context }) => {
@@ -50,6 +51,7 @@ function VerifyEmailPage() {
   const [sending, setSending] = useState(false)
   const [cooldown, setCooldown] = useState(0)
   const pow = usePowHeaders()
+  const { t } = useTranslation('auth')
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -81,13 +83,13 @@ function VerifyEmailPage() {
         fetchOptions: { headers: await pow.getHeaders() },
       })
       if (error) {
-        toast.error(error.message ?? '发送失败，请稍后再试')
+        toast.error(t('verify.sendFailed'))
         return
       }
-      toast.success('验证邮件已发送，请检查收件箱')
+      toast.success(t('verify.resendSuccess'))
       setCooldown(60)
     } catch {
-      toast.error('发送失败，请检查网络后重试')
+      toast.error(t('verify.networkFailed'))
     } finally {
       setSending(false)
     }
@@ -106,18 +108,13 @@ function VerifyEmailPage() {
           aria-hidden
         />
         <h1 className="mt-4 text-title-2-medium text-text-primary">
-          验证你的邮箱
+          {t('verify.title')}
         </h1>
         <p className="mt-2 text-body-regular text-text-secondary">
-          我们已向{' '}
-          <span className="text-body-medium text-text-primary">
-            {session?.email}
-          </span>{' '}
-          发送了一封验证邮件，请点击邮件中的链接完成验证，之后即可进入邮箱收发邮件。
+          {t('verify.sentTo', { email: session?.email ?? '' })}
         </p>
         <p className="mt-2 text-caption-1-regular text-text-tertiary">
-          未收到邮件？请先检查垃圾邮件箱，或点击下方按钮重新发送（链接 1
-          小时内有效）。
+          {t('verify.resendHint')}
         </p>
 
         <div className="mt-6 flex flex-col gap-2">
@@ -128,10 +125,10 @@ function VerifyEmailPage() {
             disabled={sending || cooldown > 0}
           >
             {sending
-              ? '发送中…'
+              ? t('verify.sending')
               : cooldown > 0
-                ? `${cooldown}s 后可重新发送`
-                : '重新发送验证邮件'}
+                ? t('verify.resendIn', { seconds: cooldown })
+                : t('verify.resend')}
           </Button>
           <PowHint status={pow.status} onRetry={pow.retry} />
           <Button
@@ -140,7 +137,7 @@ function VerifyEmailPage() {
             leadingIcon={RiLogoutBoxLine}
             onClick={() => void signOut()}
           >
-            退出登录
+            {t('verify.signOut')}
           </Button>
         </div>
       </div>

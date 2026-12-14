@@ -18,6 +18,7 @@ dist-ssr
 .amplify*
 .edgeone
 .vercel
+.deveco
 .dev.vars
 __unconfig*
 todos.json
