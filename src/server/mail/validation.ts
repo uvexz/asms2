@@ -248,3 +248,15 @@ export const addInboundRuleSchema = z.object({
 export const removeInboundRuleSchema = z.object({
   id: z.string().min(1).max(200),
 })
+
+export const spamActionSchema = z.enum(['spam', 'trash', 'archive', 'reject'])
+
+/** 反垃圾设置：baseUrl / model / apiKey 留空表示沿用已保存的值 */
+export const saveSpamFilterSchema = z.object({
+  enabled: z.boolean(),
+  baseUrl: z.string().trim().max(500).optional(),
+  model: z.string().trim().max(120).optional(),
+  action: spamActionSchema,
+  apiKey: z.string().trim().max(400).optional(),
+  clearApiKey: z.boolean().optional(),
+})

@@ -53,6 +53,7 @@ const UNROUTED_REASON_LABELS: Record<string, string> = {
   account_disabled: '账号不可用',
   provider_mismatch: '服务商不匹配',
   blocked: '发件人已拉黑',
+  spam: '判定为垃圾邮件',
 }
 
 function targetTypeLabel(type: string | null): string {

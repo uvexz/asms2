@@ -119,7 +119,7 @@ export interface InboundRuleLike {
 }
 
 export interface InboundPlacement {
-  folder: 'inbox' | 'archive' | 'trash'
+  folder: 'inbox' | 'archive' | 'trash' | 'spam'
   isRead: boolean
   isStarred: boolean
 }

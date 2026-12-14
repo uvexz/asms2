@@ -40,11 +40,12 @@ import { Route as MailIndexRouteImport } from './routes/mail.index'
 import { Route as MailMessageIdRouteImport } from './routes/mail.$messageId'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsApiRouteImport } from './routes/settings.api'
-import { Route as SettingsBlocklistRouteImport } from './routes/settings.blocklist'
 import { Route as SettingsLevelRouteImport } from './routes/settings.level'
 import { Route as SettingsMailboxRouteImport } from './routes/settings.mailbox'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
+import { Route as SettingsRulesRouteImport } from './routes/settings.rules'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
+import { Route as SettingsSpamRouteImport } from './routes/settings.spam'
 import { Route as ApiAttachmentsAttachmentIdRouteImport } from './routes/api/attachments/$attachmentId'
 import { Route as ApiAuthArtSlotRouteImport } from './routes/api/auth-art/$slot'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -213,11 +214,6 @@ const SettingsApiRoute = SettingsApiRouteImport.update({
   path: '/api',
   getParentRoute: () => SettingsRoute,
 } as any)
-const SettingsBlocklistRoute = SettingsBlocklistRouteImport.update({
-  id: '/blocklist',
-  path: '/blocklist',
-  getParentRoute: () => SettingsRoute,
-} as any)
 const SettingsLevelRoute = SettingsLevelRouteImport.update({
   id: '/level',
   path: '/level',
@@ -233,9 +229,19 @@ const SettingsProfileRoute = SettingsProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsRulesRoute = SettingsRulesRouteImport.update({
+  id: '/rules',
+  path: '/rules',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
   id: '/security',
   path: '/security',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSpamRoute = SettingsSpamRouteImport.update({
+  id: '/spam',
+  path: '/spam',
   getParentRoute: () => SettingsRoute,
 } as any)
 const ApiAttachmentsAttachmentIdRoute =
@@ -331,11 +337,12 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
-  '/settings/blocklist': typeof SettingsBlocklistRoute
   '/settings/level': typeof SettingsLevelRoute
   '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/settings/rules': typeof SettingsRulesRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/settings/spam': typeof SettingsSpamRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -378,11 +385,12 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
-  '/settings/blocklist': typeof SettingsBlocklistRoute
   '/settings/level': typeof SettingsLevelRoute
   '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/settings/rules': typeof SettingsRulesRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/settings/spam': typeof SettingsSpamRoute
   '/admin': typeof AdminIndexRoute
   '/mail': typeof MailIndexRoute
   '/settings': typeof SettingsIndexRoute
@@ -429,11 +437,12 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/mail/$messageId': typeof MailMessageIdRoute
   '/settings/api': typeof SettingsApiRoute
-  '/settings/blocklist': typeof SettingsBlocklistRoute
   '/settings/level': typeof SettingsLevelRoute
   '/settings/mailbox': typeof SettingsMailboxRoute
   '/settings/profile': typeof SettingsProfileRoute
+  '/settings/rules': typeof SettingsRulesRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/settings/spam': typeof SettingsSpamRoute
   '/admin/': typeof AdminIndexRoute
   '/mail/': typeof MailIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -481,11 +490,12 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/mail/$messageId'
     | '/settings/api'
-    | '/settings/blocklist'
     | '/settings/level'
     | '/settings/mailbox'
     | '/settings/profile'
+    | '/settings/rules'
     | '/settings/security'
+    | '/settings/spam'
     | '/admin/'
     | '/mail/'
     | '/settings/'
@@ -528,11 +538,12 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/mail/$messageId'
     | '/settings/api'
-    | '/settings/blocklist'
     | '/settings/level'
     | '/settings/mailbox'
     | '/settings/profile'
+    | '/settings/rules'
     | '/settings/security'
+    | '/settings/spam'
     | '/admin'
     | '/mail'
     | '/settings'
@@ -578,11 +589,12 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/mail/$messageId'
     | '/settings/api'
-    | '/settings/blocklist'
     | '/settings/level'
     | '/settings/mailbox'
     | '/settings/profile'
+    | '/settings/rules'
     | '/settings/security'
+    | '/settings/spam'
     | '/admin/'
     | '/mail/'
     | '/settings/'
@@ -849,13 +861,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsApiRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/settings/blocklist': {
-      id: '/settings/blocklist'
-      path: '/blocklist'
-      fullPath: '/settings/blocklist'
-      preLoaderRoute: typeof SettingsBlocklistRouteImport
-      parentRoute: typeof SettingsRoute
-    }
     '/settings/level': {
       id: '/settings/level'
       path: '/level'
@@ -877,11 +882,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsProfileRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/rules': {
+      id: '/settings/rules'
+      path: '/rules'
+      fullPath: '/settings/rules'
+      preLoaderRoute: typeof SettingsRulesRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/security': {
       id: '/settings/security'
       path: '/security'
       fullPath: '/settings/security'
       preLoaderRoute: typeof SettingsSecurityRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/spam': {
+      id: '/settings/spam'
+      path: '/spam'
+      fullPath: '/settings/spam'
+      preLoaderRoute: typeof SettingsSpamRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/api/attachments/$attachmentId': {
@@ -1017,21 +1036,23 @@ const MailRouteWithChildren = MailRoute._addFileChildren(MailRouteChildren)
 
 interface SettingsRouteChildren {
   SettingsApiRoute: typeof SettingsApiRoute
-  SettingsBlocklistRoute: typeof SettingsBlocklistRoute
   SettingsLevelRoute: typeof SettingsLevelRoute
   SettingsMailboxRoute: typeof SettingsMailboxRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
+  SettingsRulesRoute: typeof SettingsRulesRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
+  SettingsSpamRoute: typeof SettingsSpamRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsApiRoute: SettingsApiRoute,
-  SettingsBlocklistRoute: SettingsBlocklistRoute,
   SettingsLevelRoute: SettingsLevelRoute,
   SettingsMailboxRoute: SettingsMailboxRoute,
   SettingsProfileRoute: SettingsProfileRoute,
+  SettingsRulesRoute: SettingsRulesRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
+  SettingsSpamRoute: SettingsSpamRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 }
 

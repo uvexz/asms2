@@ -37,6 +37,7 @@ import { decideInboundForUser, isSenderBlocked } from './blocklist'
 import { makeSnippet, sanitizeEmailHtml, sanitizedHtmlToText } from './content'
 import { inboundDiagnostic } from './diagnostic-payload'
 import { storeInlineAttachments } from './attachment-store'
+import { decideSpamForUser } from './spam'
 import { ftsInsert } from './fts'
 import { threadKeyFor } from './thread'
 import { usageDateFor } from './quota'
@@ -61,6 +62,7 @@ export type UnroutedReason =
   | 'account_disabled'
   | 'provider_mismatch'
   | 'blocked'
+  | 'spam'
 
 export type IngestOutcome =
   | { status: 'stored'; messageId: string }
@@ -330,6 +332,22 @@ export async function ingestInbound(params: {
     from.address,
     subject,
   )
+
+  // 用户级反垃圾：由用户自带的 TypeSafe 决策模型判定；失败一律放行
+  const spamAction = await decideSpamForUser(target.userId, {
+    from: from.address,
+    fromName: from.name ?? null,
+    subject,
+    text: plain,
+  })
+  if (spamAction === 'reject') return unrouted('spam', from.address)
+  if (spamAction === 'trash') {
+    placement.folder = 'trash'
+  } else if (spamAction === 'spam') {
+    if (placement.folder !== 'trash') placement.folder = 'spam'
+  } else if (spamAction === 'archive' && placement.folder === 'inbox') {
+    placement.folder = 'archive'
+  }
 
   const messageId = idPart()
   const attachmentIds = attachmentMetas.map(() => idPart())

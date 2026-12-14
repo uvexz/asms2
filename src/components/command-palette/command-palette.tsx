@@ -221,11 +221,8 @@ export function CommandPalette() {
         { label: '用户等级', to: '/settings/level', icon: RiStarLine },
         { label: '密码与安全', to: '/settings/security', icon: RiKey2Line },
         { label: '邮箱管理', to: '/settings/mailbox', icon: RiMailLine },
-        {
-          label: '规则及黑名单',
-          to: '/settings/blocklist',
-          icon: RiForbidLine,
-        },
+        { label: '收件规则', to: '/settings/rules', icon: RiForbidLine },
+        { label: '反垃圾', to: '/settings/spam', icon: RiSpam2Line },
         { label: 'API 访问', to: '/settings/api', icon: RiKey2Line },
       ]
     for (const item of settingsRoutes) {

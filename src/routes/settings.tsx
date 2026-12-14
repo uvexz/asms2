@@ -10,6 +10,7 @@ import {
   RiMailLine,
   RiMailSettingsLine,
   RiShieldKeyholeLine,
+  RiSpam2Line,
   RiUser3Line,
   RiVipCrownLine,
 } from '@remixicon/react'
@@ -25,7 +26,8 @@ const NAV: NavShellItem[] = [
   { to: '/settings/level', label: '用户等级', icon: RiVipCrownLine },
   { to: '/settings/security', label: '密码与安全', icon: RiShieldKeyholeLine },
   { to: '/settings/mailbox', label: '邮箱管理', icon: RiMailSettingsLine },
-  { to: '/settings/blocklist', label: '规则及黑名单', icon: RiForbidLine },
+  { to: '/settings/rules', label: '收件规则', icon: RiForbidLine },
+  { to: '/settings/spam', label: '反垃圾', icon: RiSpam2Line },
   { to: '/settings/api', label: 'API 访问', icon: RiKey2Line },
 ]
 

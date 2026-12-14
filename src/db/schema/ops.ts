@@ -155,6 +155,7 @@ export const unroutedMessage = sqliteTable(
         'account_disabled',
         'provider_mismatch',
         'blocked',
+        'spam',
       ],
     }).notNull(),
     payloadJson: text('payload_json'),
