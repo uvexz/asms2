@@ -43,7 +43,7 @@ export function TelegramExhibit() {
                 482 913
               </span>
               <span className="text-caption-2-regular text-text-tertiary">
-                复制
+                {t('exhibits.telegramCopy')}
               </span>
             </div>
           </div>

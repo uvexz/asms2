@@ -170,7 +170,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
   const description =
     site?.siteDescription ?? t('landing.heroDesc', { site: siteName, ttl: '' })
   const registrationEnabled = site?.registrationEnabled ?? true
-  const ttl = ttlLabel(site?.tempTtlMinutes ?? 60, t as never)
+  const ttl = ttlLabel(site?.tempTtlMinutes ?? 60, t)
   const limits = t('landing.limits' as never, {
     returnObjects: true,
   } as never) as unknown as { title: string; note: string }[]
