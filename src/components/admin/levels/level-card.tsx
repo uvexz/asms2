@@ -6,6 +6,8 @@ import {
   RiStarLine,
 } from '@remixicon/react'
 
+import { useTranslation } from 'react-i18next'
+
 import type { LevelRow } from './level-form'
 
 export function LevelCard({
@@ -21,6 +23,7 @@ export function LevelCard({
   onDelete: () => void
   onSetDefault: () => void
 }) {
+  const { t } = useTranslation('admin')
   return (
     <div className="rounded-2xl border border-border-button-default p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -28,9 +31,13 @@ export function LevelCard({
           <span className="min-w-0 truncate text-body-medium text-text-primary">
             {row.name}
           </span>
-          {row.isDefault ? <Chip color="lime">注册默认</Chip> : null}
-          <Chip color="gray">排序 {row.sortOrder}</Chip>
-          <Chip color="neutral">{row.userCount} 个用户</Chip>
+          {row.isDefault ? <Chip color="lime">{t('levelsAdmin.defaultBadge')}</Chip> : null}
+          <Chip color="gray">
+            {t('levelsAdmin.sort', { order: row.sortOrder })}
+          </Chip>
+          <Chip color="neutral">
+            {t('levelsAdmin.users', { count: row.userCount })}
+          </Chip>
         </div>
         <div className="flex items-center gap-1">
           {row.isDefault ? null : (
@@ -41,7 +48,7 @@ export function LevelCard({
               onClick={onSetDefault}
               disabled={busy}
             >
-              设为默认
+              {t('levelsAdmin.setDefault')}
             </Button>
           )}
           <Button
@@ -49,14 +56,14 @@ export function LevelCard({
             variant="ghost"
             leadingIcon={RiPencilLine}
             onClick={onEdit}
-            aria-label={`编辑等级 ${row.name}`}
+            aria-label={t('levelsAdmin.editAria', { name: row.name })}
           >
-            编辑
+            {t('levelsAdmin.edit')}
           </Button>
           <Button
             size="small"
             variant="ghost"
-            aria-label={`删除等级 ${row.name}`}
+            aria-label={t('levelsAdmin.deleteAria', { name: row.name })}
             onClick={onDelete}
             disabled={row.isDefault}
           >
@@ -72,46 +79,82 @@ export function LevelCard({
       ) : null}
 
       <div className="mt-3 grid gap-2 text-caption-1-regular text-text-secondary sm:grid-cols-2 lg:grid-cols-4">
-        <span>主邮箱：{row.permanentMailboxLimit} 个</span>
-        <span>别名邮箱：{row.tempCreatePerHour} 个/小时</span>
-        <span>每日发件：{row.dailySendLimit} 封</span>
-        <span>发件权限：{row.allowSend ? '允许' : '禁止'}</span>
-        <span>发送附件：{row.allowSendAttachments ? '支持' : '不支持'}</span>
-        <span>接收附件：{row.allowAttachments ? '支持' : '不支持'}</span>
         <span>
-          前缀最短：主邮箱 {row.permanentPrefixMin} 位 / 别名邮箱{' '}
-          {row.tempPrefixMin} 位（最长 32 位）
+          {t('levelsAdmin.permanent', { count: row.permanentMailboxLimit })}
+        </span>
+        <span>
+          {t('levelsAdmin.aliasPerHour', { count: row.tempCreatePerHour })}
+        </span>
+        <span>
+          {t('levelsAdmin.dailySend', { count: row.dailySendLimit })}
+        </span>
+        <span>
+          {t('levelsAdmin.sendPermission', {
+            value: row.allowSend
+              ? t('levelsAdmin.allowed')
+              : t('levelsAdmin.denied'),
+          })}
+        </span>
+        <span>
+          {t('levelsAdmin.sendAttach', {
+            value: row.allowSendAttachments
+              ? t('levelsAdmin.supported')
+              : t('levelsAdmin.notSupported'),
+          })}
+        </span>
+        <span>
+          {t('levelsAdmin.receiveAttach', {
+            value: row.allowAttachments
+              ? t('levelsAdmin.supported')
+              : t('levelsAdmin.notSupported'),
+          })}
+        </span>
+        <span>
+          {t('levelsAdmin.prefixMin', {
+            permanent: row.permanentPrefixMin,
+            temp: row.tempPrefixMin,
+          })}
         </span>
         <span className="sm:col-span-2 lg:col-span-4">
-          主域名：
-          {row.permanentDomainIdsCorrupted
-            ? '数据损坏（当前拒绝全部域名）'
-            : row.permanentDomainIds
-              ? `限 ${row.permanentDomainIds.length} 个`
-              : '不限'}
-          {' · '}别名域名：
-          {row.tempDomainIdsCorrupted
-            ? '数据损坏（当前拒绝全部域名）'
-            : row.tempDomainIds
-              ? `限 ${row.tempDomainIds.length} 个`
-              : '不限'}
+          {t('levelsAdmin.permanentDomains', {
+            value: row.permanentDomainIdsCorrupted
+              ? t('levelsAdmin.corrupted')
+              : row.permanentDomainIds
+                ? t('levelsAdmin.limited', {
+                    count: row.permanentDomainIds.length,
+                  })
+                : t('levelsAdmin.unlimited'),
+          })}
+          {' · '}
+          {t('levelsAdmin.aliasDomains', {
+            value: row.tempDomainIdsCorrupted
+              ? t('levelsAdmin.corrupted')
+              : row.tempDomainIds
+                ? t('levelsAdmin.limited', { count: row.tempDomainIds.length })
+                : t('levelsAdmin.unlimited'),
+          })}
         </span>
       </div>
       {row.permanentDomainIdsCorrupted || row.tempDomainIdsCorrupted ? (
         <p className="mt-2 text-caption-1-regular text-text-error-primary">
-          域名白名单数据已损坏，当前按「不可用任何域名」执行。请编辑等级重新选择域名后保存。
+          {t('levelsAdmin.corruptedHint')}
         </p>
       ) : null}
       {row.upgradeHint ? (
         <p className="mt-2 text-caption-1-regular text-text-tertiary">
-          升级提示：{row.upgradeHint}
+          {t('levelsAdmin.upgradeHint', { hint: row.upgradeHint })}
         </p>
       ) : null}
       {row.autoUpgradeAfterDays && row.autoUpgradeLevelId ? (
         <p className="mt-2 text-caption-1-regular text-text-secondary">
-          自动升级：停留 {row.autoUpgradeAfterDays} 天后升到「
-          {row.autoUpgradeLevelName ?? '（等级已删除）'}」
-          {row.autoUpgradeLevelName ? null : '（目标已不存在，不会执行）'}
+          {t('levelsAdmin.autoUpgrade', {
+            days: row.autoUpgradeAfterDays,
+            level:
+              row.autoUpgradeLevelName ?? t('levelsAdmin.levelDeleted'),
+          })}
+          {row.autoUpgradeLevelName
+            ? null
+            : t('levelsAdmin.autoUpgradeMissing')}
         </p>
       ) : null}
     </div>

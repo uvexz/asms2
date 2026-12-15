@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiAddLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -25,11 +26,12 @@ import type { LevelForm, LevelRow } from '#/components/admin/levels/level-form'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/levels')({
-  head: pageHead('用户等级 · 管理后台'),
+  head: pageHead('admin:levelsAdmin.pageTitle'),
   component: AdminLevels,
 })
 
 function AdminLevels() {
+  const { t } = useTranslation('admin')
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<LevelForm | null>(null)
   const [deleting, setDeleting] = useState<LevelRow | null>(null)
@@ -62,10 +64,10 @@ function AdminLevels() {
         toast.error(result.error.message)
         return
       }
-      toast.success(`已将「${row.name}」设为注册默认等级`)
+      toast.success(t('levelsAdmin.defaultSet', { name: row.name }))
       await refresh()
     } catch {
-      toast.error('操作失败，请检查网络后重试')
+      toast.error(t('levelsAdmin.opFailed'))
     } finally {
       setBusy(null)
     }
@@ -77,7 +79,7 @@ function AdminLevels() {
       toast.error(result.error.message)
       throw new Error(result.error.message)
     }
-    toast.success('等级已删除')
+    toast.success(t('levelsAdmin.deleted'))
     setDeleting(null)
     await refresh()
   }
@@ -87,14 +89,14 @@ function AdminLevels() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="用户等级"
-        description="等级决定用户的邮箱数量、发件额度、是否允许发件、收发附件权限、前缀最短长度与可用域名；前缀最长固定 32 位"
+        title={t('levelsAdmin.title')}
+        description={t('levelsAdmin.description')}
         actions={
           <Button
             leadingIcon={RiAddLine}
             onClick={() => setEditing(emptyForm())}
           >
-            新建等级
+            {t('levelsAdmin.newLevel')}
           </Button>
         }
       >
@@ -107,15 +109,13 @@ function AdminLevels() {
         {levels.isError ? (
           <ErrorState
             error={levels.error}
-            title="等级列表加载失败"
+            title={t('levelsAdmin.loadFailed')}
             onRetry={() => void levels.refetch()}
           />
         ) : null}
 
         {!levels.isLoading && !levels.isError && rows.length === 0 ? (
-          <EmptyHint>
-            还没有等级。新建一个等级并设为默认后，新用户注册即会获得。
-          </EmptyHint>
+          <EmptyHint>{t('levelsAdmin.empty')}</EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-3">
@@ -154,15 +154,18 @@ function AdminLevels() {
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="删除等级"
+        title={t('levelsAdmin.deleteTitle')}
         description={
           deleting
-            ? `确定删除「${deleting.name}」吗？该等级仍有 ${deleting.userCount} 个用户占用时无法删除。`
+            ? t('levelsAdmin.deleteConfirm', {
+                name: deleting.name,
+                count: deleting.userCount,
+              })
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
-        pendingLabel="删除中…"
+        confirmLabel={t('levelsAdmin.delete')}
+        cancelLabel={t('levelsAdmin.cancel')}
+        pendingLabel={t('levelsAdmin.deleting')}
         onConfirm={async () => {
           if (deleting) await remove(deleting)
         }}

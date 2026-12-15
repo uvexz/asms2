@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { RiStarFill } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -48,6 +49,7 @@ export function LevelEditor({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { t } = useTranslation('admin')
   const [form, setForm] = useState<LevelForm>(initial)
   const [saving, setSaving] = useState(false)
 
@@ -95,7 +97,7 @@ export function LevelEditor({
   async function save() {
     if (saving) return
     if (!form.name.trim()) {
-      toast.error('请填写等级名称')
+      toast.error(t('levelEditor.errName'))
       return
     }
     if (
@@ -103,18 +105,18 @@ export function LevelEditor({
         form.permanentDomainIds.length === 0) ||
       (form.tempDomainIdsCorrupted && form.tempDomainIds.length === 0)
     ) {
-      toast.error('域名白名单数据已损坏，请重新选择域名后再保存')
+      toast.error(t('levelEditor.errCorrupted'))
       return
     }
 
     const daysRaw = form.autoUpgradeAfterDays.trim()
     const autoDays = daysRaw === '' ? null : Number(daysRaw)
     if (autoDays !== null && (!Number.isInteger(autoDays) || autoDays < 1)) {
-      toast.error('自动升级天数必须是大于 0 的整数')
+      toast.error(t('levelEditor.errAutoDays'))
       return
     }
     if (autoDays !== null && !form.autoUpgradeLevelId) {
-      toast.error('请选择自动升级的目标等级')
+      toast.error(t('levelEditor.errAutoTarget'))
       return
     }
 
@@ -125,7 +127,7 @@ export function LevelEditor({
       permanentPrefixMin < 1 ||
       permanentPrefixMin > 32
     ) {
-      toast.error('主邮箱前缀最短长度必须是 1–32 的整数')
+      toast.error(t('levelEditor.errPermPrefix'))
       return
     }
     if (
@@ -133,7 +135,7 @@ export function LevelEditor({
       tempPrefixMin < 1 ||
       tempPrefixMin > 32
     ) {
-      toast.error('别名邮箱前缀最短长度必须是 1–32 的整数')
+      toast.error(t('levelEditor.errTempPrefix'))
       return
     }
 
@@ -166,10 +168,12 @@ export function LevelEditor({
         toast.error(result.error.message)
         return
       }
-      toast.success(form.id ? '等级已更新' : '等级已创建')
+      toast.success(
+        form.id ? t('levelEditor.updated') : t('levelEditor.created'),
+      )
       onSaved()
     } catch {
-      toast.error('保存失败，请检查网络后重试')
+      toast.error(t('levelEditor.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -184,46 +188,46 @@ export function LevelEditor({
       {(renderProps) => (
         <>
           <ModalHeader
-            title={form.id ? '编辑等级' : '新建等级'}
-            description="留空域名 = 不限制该类型邮箱的可用域名"
+            title={form.id ? t('levelEditor.editTitle') : t('levelEditor.newTitle')}
+            description={t('levelEditor.desc')}
             icon={RiStarFill}
           />
           <ModalBody className="flex flex-col gap-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
-                label="等级名称"
+                label={t('levelEditor.name')}
                 value={form.name}
                 onChange={(value) => patch({ name: value })}
-                placeholder="如：基础版 / 专业版"
+                placeholder={t('levelEditor.namePlaceholder')}
               />
               <Input
-                label="排序（越大等级越高）"
+                label={t('levelEditor.sort')}
                 type="number"
                 value={form.sortOrder}
                 onChange={(value) => patch({ sortOrder: value })}
               />
             </div>
             <Input
-              label="描述"
+              label={t('levelEditor.description')}
               value={form.description}
               onChange={(value) => patch({ description: value })}
-              placeholder="展示给用户的等级说明（可选）"
+              placeholder={t('levelEditor.descriptionPlaceholder')}
             />
             <div className="grid gap-3 sm:grid-cols-3">
               <Input
-                label="主邮箱数量"
+                label={t('levelEditor.permCount')}
                 type="number"
                 value={form.permanentMailboxLimit}
                 onChange={(value) => patch({ permanentMailboxLimit: value })}
               />
               <Input
-                label="别名邮箱（每小时）"
+                label={t('levelEditor.tempPerHour')}
                 type="number"
                 value={form.tempCreatePerHour}
                 onChange={(value) => patch({ tempCreatePerHour: value })}
               />
               <Input
-                label="每日发件数量"
+                label={t('levelEditor.dailySend')}
                 type="number"
                 value={form.dailySendLimit}
                 onChange={(value) => patch({ dailySendLimit: value })}
@@ -232,20 +236,20 @@ export function LevelEditor({
 
             <div className="flex flex-col gap-3 rounded-xl border border-border-button-default p-3">
               <span className="text-caption-1-semibold text-text-secondary">
-                前缀与发信限制
+                {t('levelEditor.prefixSection')}
               </span>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Input
-                  label="主邮箱前缀最短"
+                  label={t('levelEditor.permPrefix')}
                   type="number"
-                  hint="1–32 位；最长长度固定 32 位"
+                  hint={t('levelEditor.prefixHint')}
                   value={form.permanentPrefixMin}
                   onChange={(value) => patch({ permanentPrefixMin: value })}
                 />
                 <Input
-                  label="别名邮箱前缀最短"
+                  label={t('levelEditor.aliasPrefix')}
                   type="number"
-                  hint="1–32 位；最长长度固定 32 位"
+                  hint={t('levelEditor.prefixHint')}
                   value={form.tempPrefixMin}
                   onChange={(value) => patch({ tempPrefixMin: value })}
                 />
@@ -254,11 +258,11 @@ export function LevelEditor({
 
             <div className="flex flex-col gap-1.5">
               <span className="text-caption-1-semibold text-text-secondary">
-                主邮箱可用域名（不选 = 不限）
+                {t('levelEditor.permDomains')}
               </span>
               {form.permanentDomainIdsCorrupted ? (
                 <p className="text-caption-1-regular text-text-error-primary">
-                  原白名单数据已损坏，当前拒绝全部域名。请重新选择后保存。
+                  {t('levelEditor.domainCorrupted')}
                 </p>
               ) : null}
               <DomainPicker
@@ -270,11 +274,11 @@ export function LevelEditor({
 
             <div className="flex flex-col gap-1.5">
               <span className="text-caption-1-semibold text-text-secondary">
-                别名邮箱可用域名（不选 = 不限）
+                {t('levelEditor.aliasDomains')}
               </span>
               {form.tempDomainIdsCorrupted ? (
                 <p className="text-caption-1-regular text-text-error-primary">
-                  原白名单数据已损坏，当前拒绝全部域名。请重新选择后保存。
+                  {t('levelEditor.domainCorrupted')}
                 </p>
               ) : null}
               <DomainPicker
@@ -286,51 +290,49 @@ export function LevelEditor({
 
             <div className="flex flex-col divide-y divide-separator-border rounded-xl border border-border-button-default px-3">
               <ToggleRow
-                label="允许发信"
-                hint="关闭后该等级不能发送邮件；别名邮箱仍受站点开关限制"
+                label={t('levelEditor.allowSend')}
+                hint={t('levelEditor.allowSendHint')}
                 value={form.allowSend}
                 onChange={(value) => patch({ allowSend: value })}
               />
               <ToggleRow
-                label="支持发送附件"
-                hint="关闭后写信不能携带附件"
+                label={t('levelEditor.allowSendAttach')}
+                hint={t('levelEditor.allowSendAttachHint')}
                 value={form.allowSendAttachments}
                 onChange={(value) => patch({ allowSendAttachments: value })}
               />
               <ToggleRow
-                label="支持接收附件"
-                hint="关闭后收件不落库附件元数据"
+                label={t('levelEditor.allowReceiveAttach')}
+                hint={t('levelEditor.allowReceiveAttachHint')}
                 value={form.allowAttachments}
                 onChange={(value) => patch({ allowAttachments: value })}
               />
             </div>
 
             <Input
-              label="升级引导文案"
+              label={t('levelEditor.upgradeHintLabel')}
               value={form.upgradeHint}
               onChange={(value) => patch({ upgradeHint: value })}
-              placeholder="额度用尽时展示，如：联系管理员升级到专业版"
+              placeholder={t('levelEditor.upgradeHintPlaceholder')}
             />
 
             <div className="flex flex-col gap-2 rounded-xl border border-border-button-default p-3">
               <span className="text-caption-1-semibold text-text-secondary">
-                自动升级
+                {t('levelEditor.autoUpgrade')}
               </span>
               <p className="text-caption-1-regular text-text-tertiary">
-                用户在该等级停留满 N
-                天后自动升到目标等级。计时从进入当前等级那一刻算起
-                （注册、管理员改级、升级码兑换都会重置）；留空天数即关闭。
+                {t('levelEditor.autoUpgradeDesc')}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Input
-                  label="停留天数（留空 = 关闭）"
+                  label={t('levelEditor.stayDays')}
                   type="number"
                   value={form.autoUpgradeAfterDays}
                   onChange={(value) => patch({ autoUpgradeAfterDays: value })}
                 />
                 <Select
-                  label="目标等级"
-                  placeholder="不自动升级"
+                  label={t('levelEditor.target')}
+                  placeholder={t('levelEditor.noAuto')}
                   selectedKey={form.autoUpgradeLevelId || null}
                   onSelectionChange={(key) =>
                     patch({ autoUpgradeLevelId: String(key) })
@@ -345,17 +347,17 @@ export function LevelEditor({
               </div>
               {upgradeTargets.length === 0 ? (
                 <p className="text-caption-1-regular text-text-tertiary">
-                  没有排序高于本等级的等级可选；先把目标等级的排序调大，或新建更高等级。
+                  {t('levelEditor.noTarget')}
                 </p>
               ) : null}
             </div>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
-              取消
+              {t('levelEditor.cancel')}
             </Button>
             <Button onClick={save} disabled={saving}>
-              {saving ? '保存中…' : '保存'}
+              {saving ? t('levelEditor.saving') : t('levelEditor.save')}
             </Button>
           </ModalFooter>
         </>
