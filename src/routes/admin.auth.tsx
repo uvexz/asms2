@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiAddLine, RiDeleteBinLine, RiEditLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -36,11 +37,12 @@ import type { LoginMethodRow } from '#/components/admin/auth/constants'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/auth')({
-  head: pageHead('登录设置 · 管理后台'),
+  head: pageHead('admin:authAdmin.pageTitle'),
   component: AdminAuth,
 })
 
 function AdminAuth() {
+  const { t } = useTranslation('admin')
   const queryClient = useQueryClient()
   const router = useRouter()
   const query = useQuery({
@@ -103,7 +105,7 @@ function AdminAuth() {
       toast.error(result.error.message)
       return
     }
-    toast.success(enabled ? '已启用' : '已停用')
+    toast.success(enabled ? t('authAdmin.enabled') : t('authAdmin.disabled'))
     await refresh()
   }
 
@@ -113,7 +115,7 @@ function AdminAuth() {
       toast.error(result.error.message)
       return
     }
-    toast.success(enabled ? '邮箱验证已开启' : '邮箱验证已关闭')
+    toast.success(enabled ? t('authAdmin.on') : t('authAdmin.off'))
     await refresh()
   }
 
@@ -124,7 +126,7 @@ function AdminAuth() {
       toast.error(result.error.message)
       throw new Error(result.error.message)
     }
-    toast.success('登录方式已删除')
+    toast.success(t('authAdmin.delete'))
     setDeleting(null)
     await refresh()
   }
@@ -150,7 +152,7 @@ function AdminAuth() {
       // 整个「提交 + 重新拉取」期间保持锁定：整体重写的语义下，
       // 两次并发操作会让后一次用旧列表覆盖前一次。
       await refresh()
-      toast.success('白名单配置已保存')
+      toast.success(t('authAdmin.saved'))
       return true
     } finally {
       setWhitelistSaving(false)
@@ -160,15 +162,15 @@ function AdminAuth() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="登录设置"
-        description="管理用户可用的登录与注册方式（至少保留一种）。添加或编辑第三方登录时,面板会显示完整回调地址,可直接复制到服务商控制台"
+        title={t('authAdmin.title')}
+        description={t('authAdmin.description')}
         actions={
           <Button
             leadingIcon={RiAddLine}
             onClick={() => setAddOpen(true)}
             disabled={query.isLoading || available.length === 0}
           >
-            添加登录方式
+            {t('authAdmin.addMethod')}
           </Button>
         }
       >
@@ -181,13 +183,13 @@ function AdminAuth() {
         {query.isError ? (
           <ErrorState
             error={query.error}
-            title="登录方式加载失败"
+            title={t('authAdmin.loadFailed')}
             onRetry={() => void query.refetch()}
           />
         ) : null}
 
         {!query.isLoading && !query.isError && methods.length === 0 ? (
-          <EmptyHint>还没有登录方式，先添加一种</EmptyHint>
+          <EmptyHint>{t('authAdmin.empty')}</EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-3">
@@ -197,15 +199,24 @@ function AdminAuth() {
             const detail = isOAuth(method.kind)
               ? [
                   method.clientId
-                    ? `Client ID 末四位 ${method.clientId.slice(-4)}`
-                    : '未填写 Client ID',
+                    ? t('authAdmin.clientIdLast4', {
+                        last4: method.clientId.slice(-4),
+                      })
+                    : t('authAdmin.clientIdMissing'),
                   method.issuer ?? null,
                 ]
                   .filter(Boolean)
                   .join(' · ')
               : method.kind === 'email'
-                ? `邮箱验证：${data?.emailVerification.enabled ? '已开启' : '已关闭'} · 注册域名白名单：${data?.emailDomainWhitelist.enabled ? '已开启' : '已关闭'}`
-                : meta.hint
+                ? t('authAdmin.emailDetail', {
+                    verification: data?.emailVerification.enabled
+                      ? t('authAdmin.on')
+                      : t('authAdmin.off'),
+                    whitelist: data?.emailDomainWhitelist.enabled
+                      ? t('authAdmin.on')
+                      : t('authAdmin.off'),
+                  })
+                : t(meta.hintKey as never)
 
             return (
               <div
@@ -219,21 +230,25 @@ function AdminAuth() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-body-medium text-text-primary">
-                        {method.displayName || meta.label}
+                        {method.displayName || t(meta.labelKey as never)}
                       </p>
                       <p className="truncate text-caption-1-regular text-text-tertiary">
                         {detail}
                       </p>
                     </div>
                     <Chip color={method.enabled ? 'lime' : 'gray'}>
-                      {method.enabled ? '已启用' : '已停用'}
+                      {method.enabled
+                        ? t('authAdmin.enabled')
+                        : t('authAdmin.disabled')}
                     </Chip>
-                    {method.hasSecret ? <Chip color="blue">已配置</Chip> : null}
+                    {method.hasSecret ? (
+                      <Chip color="blue">{t('authAdmin.configured')}</Chip>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-caption-1-regular text-text-secondary">
-                      启用
+                      {t('authAdmin.enable')}
                       <Switch
                         isSelected={method.enabled}
                         onChange={(value) => void toggle(method, value)}
@@ -246,13 +261,15 @@ function AdminAuth() {
                         leadingIcon={RiEditLine}
                         onClick={() => setEditing(method)}
                       >
-                        编辑
+                        {t('authAdmin.edit')}
                       </Button>
                     ) : null}
                     <Button
                       size="small"
                       variant="ghost"
-                      aria-label={`删除登录方式 ${method.displayName || meta.label}`}
+                      aria-label={t('authAdmin.deleteAria', {
+                        name: method.displayName || t(meta.labelKey as never),
+                      })}
                       onClick={() => setDeleting(method)}
                     >
                       <RiDeleteBinLine className="size-4" aria-hidden />
@@ -272,7 +289,7 @@ function AdminAuth() {
                     <div className="flex flex-col gap-1 border-t border-separator-border pt-3">
                       <label className="flex items-center justify-between gap-2">
                         <span className="text-body-regular text-text-secondary">
-                          开启邮箱验证
+                          {t('authAdmin.verificationLabel')}
                         </span>
                         <Switch
                           isSelected={data?.emailVerification.enabled ?? false}
@@ -281,13 +298,13 @@ function AdminAuth() {
                             !data?.emailVerification.canSend &&
                             !data?.emailVerification.enabled
                           }
-                          aria-label="开启邮箱验证"
+                          aria-label={t('authAdmin.verificationLabel')}
                         />
                       </label>
                       <p className="text-caption-1-regular text-text-tertiary">
                         {data?.emailVerification.canSend
-                          ? '开启后，未验证邮箱的用户需先点击邮件链接完成验证，方可进入邮箱使用。'
-                          : '请先在「发信服务」和「域名管理」中配置好可发信的已验证域名，才能开启邮箱验证。'}
+                          ? t('authAdmin.verificationHintOn')
+                          : t('authAdmin.verificationHintOff')}
                       </p>
                     </div>
 
@@ -331,15 +348,19 @@ function AdminAuth() {
         onOpenChange={(open) => {
           if (!open) setConfirmDisable(null)
         }}
-        title="停用登录方式"
+        title={t('authAdmin.disableMethodTitle')}
         description={
           confirmDisable
-            ? `确定停用「${confirmDisable.displayName || methodMeta(confirmDisable.kind).label}」吗？停用后用户不能再通过该方式登录。`
+            ? t('authAdmin.disableMethodConfirm', {
+                name:
+                  confirmDisable.displayName ||
+                  t(methodMeta(confirmDisable.kind).labelKey as never),
+              })
             : ''
         }
-        confirmLabel="停用"
-        cancelLabel="取消"
-        pendingLabel="处理中…"
+        confirmLabel={t('authAdmin.disable')}
+        cancelLabel={t('authAdmin.cancel')}
+        pendingLabel={t('authAdmin.processing')}
         onConfirm={async () => {
           const target = confirmDisable
           setConfirmDisable(null)
@@ -352,15 +373,19 @@ function AdminAuth() {
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="删除登录方式"
+        title={t('authAdmin.deleteMethodTitle')}
         description={
           deleting
-            ? `确定删除「${deleting.displayName || methodMeta(deleting.kind).label}」吗？该方式的用户凭证会保留，重新添加后可继续登录。`
+            ? t('authAdmin.deleteMethodConfirm', {
+                name:
+                  deleting.displayName ||
+                  t(methodMeta(deleting.kind).labelKey as never),
+              })
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
-        pendingLabel="删除中…"
+        confirmLabel={t('authAdmin.delete')}
+        cancelLabel={t('authAdmin.cancel')}
+        pendingLabel={t('authAdmin.deleting')}
         onConfirm={remove}
       />
     </div>

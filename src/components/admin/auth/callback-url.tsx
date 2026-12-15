@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 import { CopyButton } from '#/components/application/ui/copy-button'
 
 import { callbackPath } from './constants'
@@ -5,18 +7,19 @@ import { callbackPath } from './constants'
 export function CallbackUrl({
   providerId,
   baseUrl,
-  label = '回调地址',
+  label,
 }: {
   providerId: string
   baseUrl: string
   label?: string
 }) {
+  const { t } = useTranslation('admin')
   const url = `${baseUrl}${callbackPath(providerId)}`
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background-secondary-default px-3 py-2">
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-caption-1-regular text-text-tertiary">
-          {label}
+          {label ?? t('authAdmin.callbackLabel')}
         </span>
         <code
           dir="ltr"
@@ -28,7 +31,7 @@ export function CallbackUrl({
       <CopyButton
         text={url}
         size="xs"
-        successMessage="回调地址已复制"
+        successMessage={t('authAdmin.callbackCopied')}
       />
     </div>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Button } from '#/components/base/buttons/button'
 import { Input } from '#/components/base/input/input'
@@ -32,6 +33,7 @@ export function AddMethodModal({
   baseUrl: string
   onCreated: () => void
 }) {
+  const { t } = useTranslation('admin')
   const [kind, setKind] = useState<LoginMethodKind>('google')
   const [providerId, setProviderId] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -61,30 +63,30 @@ export function AddMethodModal({
     if (!selected) return
     if (isOAuth(selected)) {
       if (isOidc && !providerId.trim()) {
-        toast.error('请填写回调标识')
+        toast.error(t('authAdmin.errCallbackId'))
         return
       }
       if (
         isOidc &&
         !/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(providerId)
       ) {
-        toast.error('回调标识只能包含小写字母、数字和中划线，长度 1–40')
+        toast.error(t('authAdmin.errCallbackIdFormat'))
         return
       }
       if (!clientId.trim()) {
-        toast.error('请填写 Client ID')
+        toast.error(t('authAdmin.errClientId'))
         return
       }
       if (!secret.trim()) {
-        toast.error('请填写 Client Secret')
+        toast.error(t('authAdmin.errClientSecret'))
         return
       }
       if (isOidc && !issuer.trim()) {
-        toast.error('请填写 OIDC Issuer')
+        toast.error(t('authAdmin.errIssuer'))
         return
       }
       if (isOidc && !displayName.trim()) {
-        toast.error('请填写名称')
+        toast.error(t('authAdmin.errName'))
         return
       }
     }
@@ -106,12 +108,12 @@ export function AddMethodModal({
         toast.error(result.error.message)
         return
       }
-      toast.success('登录方式已添加')
+      toast.success(t('authAdmin.added'))
       reset()
       onOpenChange(false)
       onCreated()
     } catch {
-      toast.error('保存失败，请检查网络后重试')
+      toast.error(t('authAdmin.savedNetwork'))
     } finally {
       setSaving(false)
     }
@@ -129,12 +131,12 @@ export function AddMethodModal({
       {({ close }) => (
         <>
           <ModalHeader
-            title="添加登录方式"
-            description="保存后立即生效，用户登录页将同步展示该方式"
+            title={t('authAdmin.addTitle')}
+            description={t('authAdmin.addDesc')}
           />
           <ModalBody className="flex flex-col gap-3">
             <Select
-              label="类型"
+              label={t('authAdmin.type')}
               selectedKey={selected ?? null}
               onSelectionChange={(key) => {
                 setKind(key as LoginMethodKind)
@@ -143,13 +145,13 @@ export function AddMethodModal({
             >
               {available.map((id) => (
                 <SelectItem key={id} id={id}>
-                  {METHOD_META[id].label}
+                  {t(METHOD_META[id].labelKey as never)}
                 </SelectItem>
               ))}
             </Select>
 
             <p className="text-caption-1-regular text-text-tertiary">
-              {meta.hint}
+              {t(meta.hintKey as never)}
             </p>
 
             {isOAuth(selected ?? '') ? (
@@ -157,15 +159,15 @@ export function AddMethodModal({
                 {isOidc ? (
                   <>
                     <Input
-                      label="名称"
-                      placeholder="例如：公司 SSO"
+                      label={t('authAdmin.name')}
+                      placeholder={t('authAdmin.namePlaceholder')}
                       value={displayName}
                       onChange={setDisplayName}
                       isRequired
                     />
                     <Input
-                      label="回调标识"
-                      placeholder="company-sso"
+                      label={t('authAdmin.callbackId')}
+                      placeholder={t('authAdmin.callbackIdPlaceholder')}
                       value={providerId}
                       onChange={(value) =>
                         setProviderId(
@@ -180,12 +182,12 @@ export function AddMethodModal({
                       baseUrl={baseUrl}
                     />
                     <Input
-                      label="Issuer"
+                      label={t('authAdmin.issuer')}
                       placeholder="https://id.example.com"
                       value={issuer}
                       onChange={setIssuer}
                       inputDir="ltr"
-                      hint="填写服务商基础地址，系统将自动读取 OIDC 发现配置（/.well-known/openid-configuration）"
+                      hint={t('authAdmin.issuerHint')}
                       isRequired
                     />
                   </>
@@ -194,23 +196,23 @@ export function AddMethodModal({
                   <CallbackUrl providerId={selected ?? ''} baseUrl={baseUrl} />
                 )}
                 <Input
-                  label="Client ID"
+                  label={t('authAdmin.clientId')}
                   value={clientId}
                   onChange={setClientId}
                   inputDir="ltr"
                   isRequired
                 />
                 <Input
-                  label="Client Secret"
+                  label={t('authAdmin.clientSecret')}
                   type="password"
                   value={secret}
                   onChange={setSecret}
                   inputDir="ltr"
-                  hint="保存后不可回显"
+                  hint={t('authAdmin.clientSecretHint')}
                   isRequired
                 />
                 <Input
-                  label="Scopes（可选）"
+                  label={t('authAdmin.scopes')}
                   placeholder="openid email profile"
                   value={scopes}
                   onChange={setScopes}
@@ -221,10 +223,10 @@ export function AddMethodModal({
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={close}>
-              取消
+              {t('authAdmin.cancel')}
             </Button>
             <Button onClick={() => void submit()} disabled={saving}>
-              {saving ? '保存中…' : '添加'}
+              {saving ? t('authAdmin.saving') : t('authAdmin.add')}
             </Button>
           </ModalFooter>
         </>
@@ -246,6 +248,7 @@ export function EditMethodModal({
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
+  const { t } = useTranslation('admin')
   const [displayName, setDisplayName] = useState('')
   const [clientId, setClientId] = useState('')
   const [secret, setSecret] = useState('')
@@ -283,7 +286,7 @@ export function EditMethodModal({
       toast.error(result.error.message)
       return
     }
-    toast.success('登录方式已更新')
+    toast.success(t('authAdmin.updated'))
     setSecret('')
     onOpenChange(false)
     onSaved()
@@ -300,39 +303,47 @@ export function EditMethodModal({
       {({ close }) => (
         <>
           <ModalHeader
-            title={`编辑 ${meta?.label ?? '登录方式'}`}
-            description="Client Secret 留空表示不修改"
+            title={t('authAdmin.editTitle', {
+              name: meta ? t(meta.labelKey as never) : t('authAdmin.empty'),
+            })}
+            description={t('authAdmin.editDesc')}
           />
           <ModalBody className="flex flex-col gap-3">
-            <Input label="名称" value={displayName} onChange={setDisplayName} />
+            <Input
+              label={t('authAdmin.name')}
+              value={displayName}
+              onChange={setDisplayName}
+            />
             {method && isOAuth(method.kind) ? (
               <CallbackUrl providerId={method.providerId} baseUrl={baseUrl} />
             ) : null}
             <Input
-              label="Client ID"
+              label={t('authAdmin.clientId')}
               value={clientId}
               onChange={setClientId}
               inputDir="ltr"
             />
             <Input
-              label="Client Secret"
+              label={t('authAdmin.clientSecret')}
               type="password"
-              placeholder={method?.hasSecret ? '已保存，留空不修改' : ''}
+              placeholder={
+                method?.hasSecret ? t('authAdmin.secretSaved') : ''
+              }
               value={secret}
               onChange={setSecret}
               inputDir="ltr"
             />
             {isOidc ? (
               <Input
-                label="Issuer"
+                label={t('authAdmin.issuer')}
                 value={issuer}
                 onChange={setIssuer}
                 inputDir="ltr"
-                hint="填写服务商基础地址，系统将自动读取 OIDC 发现配置（/.well-known/openid-configuration）"
+                hint={t('authAdmin.issuerHint')}
               />
             ) : null}
             <Input
-              label="Scopes（可选）"
+              label={t('authAdmin.scopes')}
               value={scopes}
               onChange={setScopes}
               inputDir="ltr"
@@ -340,10 +351,10 @@ export function EditMethodModal({
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={close}>
-              取消
+              {t('authAdmin.cancel')}
             </Button>
             <Button onClick={() => void submit()} disabled={saving}>
-              {saving ? '保存中…' : '保存'}
+              {saving ? t('authAdmin.saving') : t('authAdmin.save')}
             </Button>
           </ModalFooter>
         </>

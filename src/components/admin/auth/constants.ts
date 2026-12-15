@@ -23,32 +23,32 @@ export interface LoginMethodRow {
 
 export const METHOD_META: Record<
   LoginMethodKind,
-  { label: string; icon: ComponentType<{ className?: string }>; hint: string }
+  { labelKey: string; icon: ComponentType<{ className?: string }>; hintKey: string }
 > = {
   email: {
-    label: '邮箱密码',
+    labelKey: 'authAdmin.methodEmail',
     icon: RiMailLine,
-    hint: '默认开启，可随时删除或重新添加',
+    hintKey: 'authAdmin.hintEmail',
   },
   google: {
-    label: 'Google',
+    labelKey: 'authAdmin.methodGoogle',
     icon: RiGoogleLine,
-    hint: '需要 Google OAuth 的 Client ID 与 Client Secret',
+    hintKey: 'authAdmin.hintGoogle',
   },
   github: {
-    label: 'GitHub',
+    labelKey: 'authAdmin.methodGithub',
     icon: RiGithubLine,
-    hint: '需要 GitHub OAuth App 的 Client ID 与 Client Secret',
+    hintKey: 'authAdmin.hintGithub',
   },
   oidc: {
-    label: '通用 OIDC',
+    labelKey: 'authAdmin.methodOidc',
     icon: RiLinkM,
-    hint: '填写 Issuer 和自定义回调标识，可添加多个不同的 OIDC 服务商',
+    hintKey: 'authAdmin.hintOidc',
   },
   passkey: {
-    label: 'Passkey',
+    labelKey: 'authAdmin.methodPasskey',
     icon: RiFingerprintLine,
-    hint: '使用当前站点域名作为 RP ID，需要 HTTPS 或 localhost',
+    hintKey: 'authAdmin.hintPasskey',
   },
 }
 

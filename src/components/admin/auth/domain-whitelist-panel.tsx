@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { RiAddLine, RiCloseLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -30,6 +31,7 @@ export function DomainWhitelistPanel({
   saving: boolean
   onSave: (enabled: boolean, domains: string[]) => Promise<boolean>
 }) {
+  const { t } = useTranslation('admin')
   const [draft, setDraft] = useState('')
   const [draftError, setDraftError] = useState<string | null>(null)
 
@@ -38,15 +40,17 @@ export function DomainWhitelistPanel({
     if (!raw || saving) return
     const domain = normalizeEmailDomain(raw)
     if (!domain) {
-      setDraftError('请填写 example.com 或 @example.com 形式的域名')
+      setDraftError(t('authAdmin.whitelistErrFormat'))
       return
     }
     if (whitelist.domains.includes(domain)) {
-      setDraftError('该域名已在白名单中')
+      setDraftError(t('authAdmin.whitelistErrDuplicate'))
       return
     }
     if (whitelist.domains.length >= MAX_REGISTRATION_DOMAINS) {
-      setDraftError(`最多添加 ${MAX_REGISTRATION_DOMAINS} 个域名`)
+      setDraftError(
+        t('authAdmin.whitelistErrMax', { max: MAX_REGISTRATION_DOMAINS }),
+      )
       return
     }
     setDraftError(null)
@@ -58,20 +62,20 @@ export function DomainWhitelistPanel({
     <div className="flex flex-col gap-2 border-t border-separator-border pt-3">
       <label className="flex items-center justify-between gap-2">
         <span className="text-body-regular text-text-secondary">
-          邮箱后缀白名单
+          {t('authAdmin.whitelistLabel')}
         </span>
         <Switch
           isSelected={whitelist.enabled}
           onChange={(value) => void onSave(value, whitelist.domains)}
           isDisabled={saving}
-          aria-label="启用邮箱后缀白名单"
+          aria-label={t('authAdmin.whitelistLabel')}
         />
       </label>
       <p className="text-caption-1-regular text-text-tertiary">
         {whitelist.enabled
-          ? '已开启：只有下列域名的邮箱可以注册新账号，已有账号登录不受影响。'
-          : '未开启：任意邮箱后缀都可以注册。开启后仅白名单内的域名可以注册。'}
-        域名为精确匹配，子域名（如 mail.example.com）需要单独添加。
+          ? t('authAdmin.whitelistOn')
+          : t('authAdmin.whitelistOff')}
+        {t('authAdmin.whitelistExact')}
       </p>
 
       <form
@@ -82,8 +86,8 @@ export function DomainWhitelistPanel({
         }}
       >
         <Input
-          label="添加允许的域名"
-          placeholder="example.com"
+          label={t('authAdmin.addDomainLabel')}
+          placeholder={t('authAdmin.domainPlaceholder')}
           value={draft}
           onChange={(value) => {
             setDraft(value)
@@ -101,13 +105,13 @@ export function DomainWhitelistPanel({
           leadingIcon={RiAddLine}
           disabled={saving || !draft.trim()}
         >
-          添加
+          {t('authAdmin.add')}
         </Button>
       </form>
 
       {whitelist.domains.length === 0 ? (
         <EmptyHint>
-          还没有允许的域名。至少添加一个域名后才能开启白名单。
+          {t('authAdmin.emptyDomains')}
         </EmptyHint>
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -120,7 +124,7 @@ export function DomainWhitelistPanel({
               <Button
                 variant="ghost"
                 size="xs"
-                aria-label={`移除 @${domain}`}
+                aria-label={t('authAdmin.removeDomain', { domain })}
                 disabled={saving}
                 onClick={() => {
                   void onSave(
