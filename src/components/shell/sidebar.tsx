@@ -131,14 +131,16 @@ export function SidebarAccount() {
             {session?.levelName ? (
               // 等级标签：caption 尺寸 + py-0 让它在昵称行内不撑高行距；
               // 昵称过长时由昵称截断，标签始终完整可读
-              <Chip
-                variant="caption"
-                color="purple"
-                className="shrink-0 py-0"
+              <Link
+                to="/settings/level"
+                className="shrink-0 rounded-md outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                 title={t('nav.levelTooltip', { level: session.levelName })}
+                aria-label={t('nav.levelTooltip', { level: session.levelName })}
               >
-                {session.levelName}
-              </Chip>
+                <Chip variant="caption" color="purple" className="py-0">
+                  {session.levelName}
+                </Chip>
+              </Link>
             ) : null}
           </div>
           <p className="truncate text-caption-1-regular text-text-tertiary">
