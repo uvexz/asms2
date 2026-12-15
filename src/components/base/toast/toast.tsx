@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-"use client";
 
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import type { ComponentType, ReactNode } from "react";
@@ -13,6 +12,8 @@ import {
 } from "#/components/base/notification/notification";
 import type {NotificationAction, NotificationAvatar, NotificationPosition, NotificationStatus} from "#/components/base/notification/notification";
 import { cx } from "#/utils/cx";
+
+"use client";
 
 /**
  * Toast — fire-and-forget notifications from anywhere in the app:

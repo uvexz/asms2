@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-"use client";
 
 import {
   Children,
@@ -28,6 +27,8 @@ import { SpinnerGlyph } from "#/components/base/spinner/spinner";
 import { useDirection } from "#/components/foundations/direction/direction";
 import { ScrollFade, useScrollFade } from "#/components/foundations/scroll-fade/scroll-fade";
 import { cx, sortCx } from "#/utils/cx";
+
+"use client";
 
 /**
  * Modal — a centred dialog over a dimmed page, built on React Aria's

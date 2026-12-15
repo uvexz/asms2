@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-"use client";
 
 import { useDirection } from "#/components/foundations/direction/direction";
 import type {
@@ -30,6 +29,8 @@ import { Button  } from "#/components/base/buttons/button";
 import type {ButtonProps} from "#/components/base/buttons/button";
 import { CloseButton } from "#/components/base/buttons/close-button";
 import { cx, sortCx } from "#/utils/cx";
+
+"use client";
 
 export type NotificationStatus = "neutral" | "information" | "success" | "error";
 

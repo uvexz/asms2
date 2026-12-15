@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-"use client";
 
 import {
   useId,
@@ -11,6 +10,8 @@ import {
 } from "react";
 import type {ClipboardEvent, KeyboardEvent, Ref} from "react";
 import { cx } from "#/utils/cx";
+
+"use client";
 
 /**
  * One-time-code input: one box per digit, side by side.
