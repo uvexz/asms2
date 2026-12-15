@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent, KeyboardEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   RiAddLine,
   RiArrowDownSLine,
@@ -42,15 +43,15 @@ import { cx } from '#/utils/cx'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/domains')({
-  head: pageHead('域名管理 · 管理后台'),
+  head: pageHead('admin:domains.pageTitle'),
   component: AdminDomains,
 })
 
-const STATUS_LABEL: Record<string, string> = {
-  pending: '待验证',
-  verified: '已验证',
-  failed: '验证失败',
-  disabled: '已停用',
+const STATUS_KEYS: Record<string, string> = {
+  pending: 'domains.statusPending',
+  verified: 'domains.statusVerified',
+  failed: 'domains.statusFailed',
+  disabled: 'domains.statusDisabled',
 }
 
 interface DnsRecordView {
@@ -103,6 +104,7 @@ function moveId(
 }
 
 function AdminDomains() {
+  const { t } = useTranslation('admin')
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -170,7 +172,11 @@ function AdminDomains() {
       return
     }
     toast.success(
-      `验证状态：${STATUS_LABEL[result.data.status] ?? result.data.status}`,
+      t('domains.verifyStatus', {
+        status: STATUS_KEYS[result.data.status]
+          ? t(STATUS_KEYS[result.data.status] as never)
+          : result.data.status,
+      }),
     )
     await refresh()
   }
@@ -191,7 +197,7 @@ function AdminDomains() {
       toast.error(result.error.message)
       throw new Error(result.error.message)
     }
-    toast.success('域名已删除')
+    toast.success(t('domains.deleted'))
     setDeleting(null)
     await refresh()
   }
@@ -268,18 +274,20 @@ function AdminDomains() {
     next.splice(to, 0, row.id)
     orderedIdsRef.current = next
     setOrderedIds(next)
-    setAnnouncement(`「${row.hostname}」已移动到第 ${to + 1} 位`)
+    setAnnouncement(
+      t('domains.movedTo', { hostname: row.hostname, position: to + 1 }),
+    )
     void persistOrder(next)
   }
 
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="域名管理"
-        description="添加并完成域名验证后，用户即可使用该域名创建邮箱并收发邮件。卡片默认折叠，拖拽左侧手柄可调整域名顺序，排序会同步到所有域名选择列表"
+        title={t('domains.title')}
+        description={t('domains.description')}
         actions={
           <Button leadingIcon={RiAddLine} onClick={() => setOpen(true)}>
-            添加域名
+            {t('domains.addDomain')}
           </Button>
         }
       >
@@ -292,7 +300,7 @@ function AdminDomains() {
         {domains.isError ? (
           <ErrorState
             error={domains.error}
-            title="域名列表加载失败"
+            title={t('domains.loadFailed')}
             onRetry={() => void domains.refetch()}
           />
         ) : null}
@@ -300,10 +308,7 @@ function AdminDomains() {
         {!domains.isLoading &&
         !domains.isError &&
         (domains.data ?? []).length === 0 ? (
-          <EmptyHint>
-            暂未添加任何域名。请先添加域名并完成 DNS
-            验证，随后即可提供收发服务。
-          </EmptyHint>
+          <EmptyHint>{t('domains.empty')}</EmptyHint>
         ) : null}
 
         <p className="sr-only" aria-live="polite">
@@ -346,15 +351,15 @@ function AdminDomains() {
         onOpenChange={(next) => {
           if (!next) setDeleting(null)
         }}
-        title="删除域名"
+        title={t('domains.deleteTitle')}
         description={
           deleting
-            ? `确定删除「${deleting.hostname}」吗？若该域名下仍存在邮箱记录（包括已删除但仍在保留期的邮箱），系统将阻止删除以防数据丢失。`
+            ? t('domains.deleteConfirm', { hostname: deleting.hostname })
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
-        pendingLabel="删除中…"
+        confirmLabel={t('domains.delete')}
+        cancelLabel={t('domains.cancel')}
+        pendingLabel={t('domains.deleting')}
         onConfirm={remove}
       />
     </div>
@@ -390,6 +395,7 @@ function DomainCard({
   onDelete: (row: AdminDomainRow) => void
   onUpdate: (id: string, patch: Record<string, unknown>) => Promise<void>
 }) {
+  const { t } = useTranslation('admin')
   const [expanded, setExpanded] = useState(false)
   const records = parseDnsRecords(item.dnsRecordsJson)
   const panelId = `domain-panel-${item.id}`
@@ -421,7 +427,11 @@ function DomainCard({
           role="button"
           tabIndex={0}
           draggable
-          aria-label={`拖动调整「${item.hostname}」的顺序（第 ${index + 1} 项，共 ${total} 项），或按上下方向键移动`}
+          aria-label={t('domains.dragAria', {
+            hostname: item.hostname,
+            index: index + 1,
+            total,
+          })}
           onDragStart={(event) => onDragStart(event, item.id)}
           onDragEnd={onDragEnd}
           onKeyDown={handleKeyDown}
@@ -456,14 +466,20 @@ function DomainCard({
                   : 'yellow'
             }
           >
-            {STATUS_LABEL[item.status] ?? item.status}
+            {STATUS_KEYS[item.status]
+              ? t(STATUS_KEYS[item.status] as never)
+              : item.status}
           </Chip>
           <Chip color="gray">{item.providerLabel}</Chip>
           <Chip color={item.allowPermanentCreate ? 'blue' : 'neutral'}>
-            {item.allowPermanentCreate ? '可建主邮箱' : '主邮箱已关'}
+            {item.allowPermanentCreate
+              ? t('domains.createPermanentOn')
+              : t('domains.createPermanentOff')}
           </Chip>
           <Chip color={item.allowTempCreate ? 'cyan' : 'neutral'}>
-            {item.allowTempCreate ? '可建别名邮箱' : '别名邮箱已关'}
+            {item.allowTempCreate
+              ? t('domains.createTempOn')
+              : t('domains.createTempOff')}
           </Chip>
         </button>
 
@@ -475,12 +491,12 @@ function DomainCard({
             onClick={() => onVerify(item.id)}
             disabled={busy}
           >
-            验证
+            {t('domains.verify')}
           </Button>
           <Button
             size="small"
             variant="ghost"
-            aria-label={`删除域名 ${item.hostname}`}
+            aria-label={t('domains.deleteAria', { hostname: item.hostname })}
             onClick={() => onDelete(item)}
           >
             <RiDeleteBinLine className="size-4" aria-hidden />
@@ -492,40 +508,40 @@ function DomainCard({
         <div id={panelId} className="border-t border-separator-border p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <ToggleCell
-              label="允许新建主邮箱"
+              label={t('domains.allowPermanent')}
               value={item.allowPermanentCreate}
               onChange={(value) =>
                 onUpdate(item.id, { allowPermanentCreate: value })
               }
             />
             <ToggleCell
-              label="允许新建别名邮箱"
+              label={t('domains.allowTemp')}
               value={item.allowTempCreate}
               onChange={(value) =>
                 onUpdate(item.id, { allowTempCreate: value })
               }
             />
             <ToggleCell
-              label="接收邮件"
+              label={t('domains.receiving')}
               value={item.receivingEnabled}
               onChange={(value) =>
                 onUpdate(item.id, { receivingEnabled: value })
               }
             />
             <ToggleCell
-              label="发送邮件"
+              label={t('domains.sending')}
               value={item.sendingEnabled}
               onChange={(value) => onUpdate(item.id, { sendingEnabled: value })}
             />
             <ToggleCell
-              label="默认主域"
+              label={t('domains.defaultPermanent')}
               value={item.isDefaultPermanent}
               onChange={(value) =>
                 onUpdate(item.id, { isDefaultPermanent: value })
               }
             />
             <ToggleCell
-              label="默认别名域"
+              label={t('domains.defaultTemp')}
               value={item.isDefaultTemp}
               onChange={(value) => onUpdate(item.id, { isDefaultTemp: value })}
             />
@@ -534,20 +550,24 @@ function DomainCard({
           {records.length > 0 ? (
             <details className="mt-4">
               <summary className="cursor-pointer text-caption-1-medium text-accent-700">
-                DNS 记录（{records.length} 条）
+                {t('domains.dnsRecords', { count: records.length })}
               </summary>
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full min-w-[520px] text-start text-caption-1-regular">
                   <thead className="text-text-tertiary">
                     <tr>
                       <th className="py-1.5 pe-3 text-start font-medium">
-                        类型
+                        {t('domains.type')}
                       </th>
                       <th className="py-1.5 pe-3 text-start font-medium">
-                        主机
+                        {t('domains.host')}
                       </th>
-                      <th className="py-1.5 pe-3 text-start font-medium">值</th>
-                      <th className="py-1.5 text-start font-medium">优先级</th>
+                      <th className="py-1.5 pe-3 text-start font-medium">
+                        {t('domains.value')}
+                      </th>
+                      <th className="py-1.5 text-start font-medium">
+                        {t('domains.priority')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="text-text-secondary">
@@ -620,6 +640,7 @@ function AddDomainModal({
   providers: { id: string; label: string }[]
   onCreated: () => void
 }) {
+  const { t } = useTranslation('admin')
   const [hostname, setHostname] = useState('')
   const [providerId, setProviderId] = useState<string | null>(null)
   const [allowPermanentCreate, setAllowPermanentCreate] = useState(true)
@@ -628,15 +649,15 @@ function AddDomainModal({
 
   async function submit() {
     if (!hostname.trim()) {
-      toast.error('请填写域名')
+      toast.error(t('domains.errDomain'))
       return
     }
     if (!providerId) {
-      toast.error('请选择服务商')
+      toast.error(t('domains.errProvider'))
       return
     }
     if (!allowPermanentCreate && !allowTempCreate) {
-      toast.error('至少要开启一种邮箱的新建权限')
+      toast.error(t('domains.errToggle'))
       return
     }
     setLoading(true)
@@ -653,7 +674,7 @@ function AddDomainModal({
       toast.error(result.error.message)
       return
     }
-    toast.success('域名已创建，请按提示配置 DNS 后点击验证')
+    toast.success(t('domains.created'))
     setHostname('')
     onCreated()
     onOpenChange(false)
@@ -664,20 +685,20 @@ function AddDomainModal({
       {(renderProps) => (
         <>
           <ModalHeader
-            title="添加域名"
-            description="建议使用子域（如 mail.example.com），避免影响根域已有的企业邮箱"
+            title={t('domains.addTitle')}
+            description={t('domains.addDesc')}
           />
           <ModalBody className="flex flex-col gap-4">
             <Input
-              label="域名"
+              label={t('domains.domain')}
               placeholder="mail.example.com"
               value={hostname}
               onChange={setHostname}
               inputDir="ltr"
             />
             <Select
-              label="服务商"
-              placeholder="选择服务商"
+              label={t('domains.provider')}
+              placeholder={t('domains.selectProvider')}
               selectedKey={providerId}
               onSelectionChange={(key) => setProviderId(String(key))}
             >
@@ -689,31 +710,30 @@ function AddDomainModal({
             </Select>
             <div className="flex flex-col gap-2">
               <ToggleCell
-                label="允许新建主邮箱"
+                label={t('domains.allowPermanent')}
                 value={allowPermanentCreate}
                 onChange={setAllowPermanentCreate}
               />
               <ToggleCell
-                label="允许新建别名邮箱"
+                label={t('domains.allowTemp')}
                 value={allowTempCreate}
                 onChange={setAllowTempCreate}
               />
             </div>
             <p className="text-caption-1-regular text-text-tertiary">
-              上述开关仅控制能否使用该域名创建新邮箱，不影响已有邮箱正常收发。保存后将获取所需
-              DNS 记录，请前往你的域名解析商处添加记录，再回到此处点击「验证」。
+              {t('domains.togglesHint')}
             </p>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
-              取消
+              {t('domains.cancel')}
             </Button>
             <Button
               leadingIcon={RiCheckLine}
               onClick={submit}
               disabled={loading}
             >
-              {loading ? '创建中…' : '创建'}
+              {loading ? t('domains.creating') : t('domains.create')}
             </Button>
           </ModalFooter>
         </>
