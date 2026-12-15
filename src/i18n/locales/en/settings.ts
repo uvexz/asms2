@@ -64,6 +64,52 @@ export const settings = {
     ttlHours: '{{count}} hours',
     ttlMinutes: '{{count}} minutes',
   },
+  security: {
+    pageTitle: 'Password & security · Settings',
+    heading: 'Password & security',
+    passwordTitle: 'Password',
+    loadingMethods: 'Loading sign-in methods…',
+    passwordDisabled: 'Email and password sign-in is disabled on this site.',
+    passwordThirdParty:
+      'Your account signs in with a third party or Passkey, so there is no password to change.',
+    newTooShort: 'The new password must be at least 8 characters.',
+    mismatch: 'The new passwords do not match.',
+    changeFailed: 'Failed to change password. Check your current password.',
+    changedRevoked: 'Password updated. Other devices have been signed out.',
+    changed: 'Password updated',
+    changeFailedNetwork:
+      'Failed to change password. Check your connection and try again.',
+    passwordDesc:
+      'Change the sign-in password for {{account}}; the current session stays signed in.',
+    currentPassword: 'Current password',
+    newPassword: 'New password',
+    newPasswordHint: 'At least 8 characters',
+    confirmNewPassword: 'Confirm new password',
+    revokeOthers: 'Sign out other devices',
+    revokeOthersHint:
+      'Recommended if you suspect compromise; otherwise only the password changes and other devices stay signed in.',
+    saving: 'Saving…',
+    changePassword: 'Change password',
+    unknownDevice: 'Unknown device',
+    browser: 'Browser',
+    sessionsLoadFailed:
+      'Failed to load devices. Check your connection and try again.',
+    sessionRevoked: 'Device signed out',
+    revokeFailed:
+      'Failed to sign out that device. Check your connection and try again.',
+    othersRevoked: 'All other devices signed out',
+    operationFailed: 'Operation failed. Check your connection and try again.',
+    devices: 'Devices',
+    devicesDesc:
+      'Lists all active sessions for this account; sign out unfamiliar devices immediately.',
+    revokeOthersAction: 'Sign out other devices',
+    processing: 'Processing…',
+    noSessions: 'No active sessions found.',
+    currentDevice: 'Current device',
+    signedInOn: 'Signed in {{time}}',
+    revoke: 'Sign out',
+    loading: 'Loading…',
+  },
   telegram: {
     title: 'Telegram notifications',
     description:

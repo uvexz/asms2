@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 
 import { DangerZoneSection } from '#/components/settings/security/danger-zone-section'
 import { PasswordSection } from '#/components/settings/security/password-section'
@@ -15,17 +16,20 @@ export const Route = createFileRoute('/settings/security')({
     if (typeof search.error === 'string') result.error = search.error
     return result
   },
-  head: pageHead('密码与安全 · 个人设置'),
+  head: pageHead('settings:security.pageTitle'),
   component: SecurityPage,
 })
 
 function SecurityPage() {
+  const { t } = useTranslation('settings')
   const { session } = Route.useRouteContext()
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-title-2-medium text-text-primary">密码与安全</h2>
+        <h2 className="text-title-2-medium text-text-primary">
+          {t('security.heading')}
+        </h2>
         <p className="mt-1 break-all text-body-regular text-text-secondary">
           {session?.email}
         </p>

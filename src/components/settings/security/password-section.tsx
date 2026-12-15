@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiSaveLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -17,6 +18,7 @@ const routeApi = getRouteApi('/settings/security')
 /* ------------------------------------------------------------- password ui */
 
 export function PasswordSection() {
+  const { t } = useTranslation('settings')
   const authQuery = useQuery(loginConfigQuery)
   // 站点关闭邮箱密码登录时没有可改的密码；纯 OAuth / Passkey 账号同样如此
   const emailEnabled = authQuery.data?.emailPassword.enabled ?? false
@@ -30,9 +32,12 @@ export function PasswordSection() {
 
   if (authQuery.isLoading) {
     return (
-      <PageSection title="密码" description="正在读取站点登录方式">
+      <PageSection
+        title={t('security.passwordTitle')}
+        description={t('security.loadingMethods')}
+      >
         <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-          <Spinner className="size-4" /> 加载中…
+          <Spinner className="size-4" /> {t('security.loading')}
         </div>
       </PageSection>
     )
@@ -40,9 +45,12 @@ export function PasswordSection() {
 
   if (!emailEnabled) {
     return (
-      <PageSection title="密码" description="当前站点未开启邮箱密码登录">
+      <PageSection
+        title={t('security.passwordTitle')}
+        description={t('security.passwordDisabled')}
+      >
         <p className="text-caption-1-regular text-text-tertiary">
-          你的账号通过第三方登录或 Passkey 进入，没有可修改的密码。
+          {t('security.passwordThirdParty')}
         </p>
       </PageSection>
     )
@@ -51,11 +59,11 @@ export function PasswordSection() {
   async function submit() {
     if (saving) return
     if (next.length < 8) {
-      toast.error('新密码至少 8 位')
+      toast.error(t('security.newTooShort'))
       return
     }
     if (next !== confirm) {
-      toast.error('两次输入的新密码不一致')
+      toast.error(t('security.mismatch'))
       return
     }
     setSaving(true)
@@ -67,15 +75,17 @@ export function PasswordSection() {
         revokeOtherSessions: revokeOthers,
       })
       if (error) {
-        toast.error(error.message ?? '修改密码失败，请确认当前密码是否正确')
+        toast.error(t('security.changeFailed'))
         return
       }
-      toast.success(revokeOthers ? '密码已更新，其他设备已下线' : '密码已更新')
+      toast.success(
+        revokeOthers ? t('security.changedRevoked') : t('security.changed'),
+      )
       setCurrent('')
       setNext('')
       setConfirm('')
     } catch {
-      toast.error('修改密码失败，请检查网络后重试')
+      toast.error(t('security.changeFailedNetwork'))
     } finally {
       setSaving(false)
     }
@@ -83,37 +93,39 @@ export function PasswordSection() {
 
   return (
     <PageSection
-      title="密码"
-      description={`修改 ${session?.email ?? '账号'} 的登录密码；改完后当前会话保持登录`}
+      title={t('security.passwordTitle')}
+      description={t('security.passwordDesc', {
+        account: session?.email ?? '',
+      })}
     >
       <div className="flex max-w-xs flex-col gap-3">
         <Input
-          label="当前密码"
+          label={t('security.currentPassword')}
           type="password"
           value={current}
           onChange={setCurrent}
           autoComplete="current-password"
         />
         <Input
-          label="新密码"
+          label={t('security.newPassword')}
           type="password"
-          hint="至少 8 位"
+          hint={t('security.newPasswordHint')}
           value={next}
           onChange={setNext}
           autoComplete="new-password"
         />
         <Input
-          label="确认新密码"
+          label={t('security.confirmNewPassword')}
           type="password"
           value={confirm}
           onChange={setConfirm}
           autoComplete="new-password"
         />
         <Switch isSelected={revokeOthers} onChange={setRevokeOthers}>
-          同时退出其他设备上的登录
+          {t('security.revokeOthers')}
         </Switch>
         <p className="text-caption-1-regular text-text-tertiary">
-          怀疑账号泄露时建议开启；关闭则只改密码，其他设备保持登录。
+          {t('security.revokeOthersHint')}
         </p>
         <Button
           leadingIcon={RiSaveLine}
@@ -121,7 +133,7 @@ export function PasswordSection() {
           disabled={saving || !current || !next || !confirm}
           className="w-fit"
         >
-          {saving ? '提交中…' : '修改密码'}
+          {saving ? t('security.saving') : t('security.changePassword')}
         </Button>
       </div>
     </PageSection>
