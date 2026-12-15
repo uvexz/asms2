@@ -11,6 +11,7 @@ import { bumpLevelsVersion } from '#/server/levels-cache'
 import type { DnsRecord } from '#/server/providers'
 
 import { idPart, audit } from './shared'
+import { getProvider } from '#/server/providers'
 
 /** 新域名追加到列表末尾，不打断管理员已经排好的顺序 */
 async function nextDomainSortOrder(): Promise<number> {
@@ -43,6 +44,8 @@ export const adminListDomainsFn = createServerFn({ method: 'GET' }).handler(
         ...row.domain,
         providerLabel: row.providerLabel ?? '',
         providerKind: row.providerKind ?? 'resend',
+        providerCapabilities: getProvider(row.providerKind ?? 'resend')
+          .capabilities,
       }))
     }),
 )
@@ -74,18 +77,12 @@ export const adminCreateDomainFn = createServerFn({ method: 'POST' })
       }
 
       const resolved = await getProviderById(data.providerConfigId)
-      if (!resolved.provider.createDomain) {
-        throw new AppError(
-          'not_implemented',
-          `${resolved.config.label} 不支持自动创建域名`,
-          501,
-        )
-      }
-
-      const created = await resolved.provider.createDomain(
-        hostname,
-        resolved.runtime,
-      )
+      // 没有域名 API 的服务商（Cloudflare Email Routing）走手动接入：
+      // 管理员自己在服务商侧配置 MX 与收信规则，再回本站标记已验证。
+      const createDomain = resolved.provider.createDomain
+      const created = createDomain
+        ? await createDomain(hostname, resolved.runtime)
+        : { providerDomainId: null, records: [], status: 'pending' }
 
       await db.insert(domain).values({
         id: idPart(),
@@ -104,7 +101,7 @@ export const adminCreateDomainFn = createServerFn({ method: 'POST' })
 
       invalidatePublicLoginConfig()
       await audit(actor.id, 'domain.create', 'domain', hostname)
-      return { hostname }
+      return { hostname, manual: !createDomain }
     }),
   )
 
@@ -174,9 +171,36 @@ export const adminUpdateDomainFn = createServerFn({ method: 'POST' })
     attempt(async () => {
       const actor = await requireAdmin()
       const { id, ...patch } = data
+      if (patch.sendingEnabled) {
+        const provider = (
+          await db
+            .select({ kind: providerConfig.kind })
+            .from(domain)
+            .innerJoin(
+              providerConfig,
+              eq(providerConfig.id, domain.providerConfigId),
+            )
+            .where(eq(domain.id, id))
+            .limit(1)
+        ).at(0)
+        if (provider && !getProvider(provider.kind).capabilities.send) {
+          throw new AppError(
+            'validation_failed',
+            '该服务商现阶段不支持发信，不能开启发信',
+          )
+        }
+      }
+      const now = new Date()
       const updated = await db
         .update(domain)
-        .set({ ...patch, updatedAt: new Date() })
+        .set({
+          ...patch,
+          ...(patch.status === 'verified' ? { verifiedAt: now } : {}),
+          ...(patch.status && patch.status !== 'verified'
+            ? { verifiedAt: null }
+            : {}),
+          updatedAt: now,
+        })
         .where(eq(domain.id, id))
         .returning({ id: domain.id })
       if (updated.length === 0) {

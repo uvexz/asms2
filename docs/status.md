@@ -6,21 +6,21 @@
 
 按 P0 地基 → P1 认证/站点 → P2 域名/收件 → P3 发件 → P4 管理面板 → P5 API/打磨 的顺序推下来的，验收标准是模块能用、链路跑通，不是代码写完。
 
-| 模块     | 状态 | 说明                                                                                                                   |
-| -------- | ---- | ---------------------------------------------------------------------------------------------------------------------- |
-| 基础工程 | ✅   | BoardUI 组件与样式、`#/` 别名、libSQL 驱动                                                                             |
-| 国际化   | ✅   | 简体中文 / 繁體中文 / English；cookie + Accept-Language，SSR 按语言渲染，系统邮件与 Telegram 文案跟随语言              |
-| 认证     | ✅   | 邮箱密码（可开关邮箱验证、注册域名白名单）、动态 Google/GitHub/OIDC、Passkey、第三方账号绑定、admin 角色、对外 API Key |
-| 站点配置 | ✅   | 站点资料、注册开关、考察期、保留策略、时区（配额与前缀长度在等级中配置）                                               |
-| 邮箱     | ✅   | 主/别名创建、配额、域名级新建开关、软删与冷却                                                                          |
-| 等级     | ✅   | 等级配额、前缀最短长度、发件与收发附件开关、域名白名单、升级路径提示、自动升级、升级码兑换                             |
-| 收件     | ✅   | Webhook 验签、事件去重、正文拉取、HTML 净化、别名邮箱永久保留                                                          |
-| 发件     | ✅   | 原子配额、幂等发送、失败回滚、投递状态回写、附件元数据                                                                 |
-| 服务商   | ✅   | Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop 实现发件、收件、域名 API 与 Webhook 归一          |
-| 管理面板 | ✅   | 概览、站点、域名、服务商、Webhook、登录方式、用户、邮箱、附件存储、日志                                                |
-| 对外 API | ✅   | `/api/v1/{send,messages,mailboxes}`                                                                                    |
-| Telegram | ✅   | 初始化配置、绑定码、入站推送（验证码提取）、别名邮箱自助、会话级通知开关                                               |
-| 定时任务 | ✅   | 过期邮箱、回收站、墓碑、Webhook 事件、Telegram 去重记录清理、等级自动升级                                              |
+| 模块     | 状态 | 说明                                                                                                                                                                               |
+| -------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 基础工程 | ✅   | BoardUI 组件与样式、`#/` 别名、libSQL 驱动                                                                                                                                         |
+| 国际化   | ✅   | 简体中文 / 繁體中文 / English；cookie + Accept-Language，SSR 按语言渲染，系统邮件与 Telegram 文案跟随语言                                                                          |
+| 认证     | ✅   | 邮箱密码（可开关邮箱验证、注册域名白名单）、动态 Google/GitHub/OIDC、Passkey、第三方账号绑定、admin 角色、对外 API Key                                                             |
+| 站点配置 | ✅   | 站点资料、注册开关、考察期、保留策略、时区（配额与前缀长度在等级中配置）                                                                                                           |
+| 邮箱     | ✅   | 主/别名创建、配额、域名级新建开关、软删与冷却                                                                                                                                      |
+| 等级     | ✅   | 等级配额、前缀最短长度、发件与收发附件开关、域名白名单、升级路径提示、自动升级、升级码兑换                                                                                         |
+| 收件     | ✅   | Webhook 验签、事件去重、正文拉取、HTML 净化、别名邮箱永久保留                                                                                                                      |
+| 发件     | ✅   | 原子配额、幂等发送、失败回滚、投递状态回写、附件元数据                                                                                                                             |
+| 服务商   | ✅   | Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop 实现发件、收件、域名 API 与 Webhook 归一；Cloudflare Email Routing 仅收件（生成 Worker 代码，管理员自行部署） |
+| 管理面板 | ✅   | 概览、站点、域名、服务商、Webhook、登录方式、用户、邮箱、附件存储、日志                                                                                                            |
+| 对外 API | ✅   | `/api/v1/{send,messages,mailboxes}`                                                                                                                                                |
+| Telegram | ✅   | 初始化配置、绑定码、入站推送（验证码提取）、别名邮箱自助、会话级通知开关                                                                                                           |
+| 定时任务 | ✅   | 过期邮箱、回收站、墓碑、Webhook 事件、Telegram 去重记录清理、等级自动升级                                                                                                          |
 
 ## 2. 已验证的链路
 
@@ -37,7 +37,7 @@
 - 关闭域名的「允许新建别名邮箱」→ 创建 temp 返回 400，创建 permanent 仍 201。
 - Telegram：绑定码一次性消费、绑定/改推送范围/解绑正确；Webhook 无 Secret 401、坏 JSON 400、合法 update 200、重复 `update_id` 只落一条。
 
-> 七家的真实收发还没联调过——手上没有七套 Key 和域名。目前验证的是适配器契约和错误映射，真实链路只有 Resend 用假 Key 打过一次（见上）。上线前按 [resend](./providers/resend.md) / [unitpost](./providers/unitpost.md) / [ahasend](./providers/ahasend.md) / [groundmail](./providers/groundmail.md) / [mailtrap](./providers/mailtrap.md) / [plunk](./providers/plunk.md) / [reloop](./providers/reloop.md) 各走一遍闭环，别跳。
+> 七家完整服务商与 Cloudflare Email Routing 的真实收发还没全部联调过——手上没有各家的 Key 和域名。目前验证的是适配器契约和错误映射，真实链路只有 Resend 用假 Key 打过一次（见上）。上线前按 [resend](./providers/resend.md) / [unitpost](./providers/unitpost.md) / [ahasend](./providers/ahasend.md) / [groundmail](./providers/groundmail.md) / [mailtrap](./providers/mailtrap.md) / [plunk](./providers/plunk.md) / [reloop](./providers/reloop.md) / [cloudflare](./providers/cloudflare.md) 各走一遍闭环，别跳。
 
 ## 3. 未实现
 

@@ -69,6 +69,13 @@ interface AdminDomainRow {
   hostname: string
   status: string
   providerLabel: string
+  providerDomainId: string | null
+  providerCapabilities?: {
+    send: boolean
+    receive: boolean
+    domainApi: boolean
+    webhook: boolean
+  }
   allowPermanentCreate: boolean
   allowTempCreate: boolean
   receivingEnabled: boolean
@@ -407,6 +414,7 @@ function DomainCard({
     return key ? t(key) : status
   }
   const [expanded, setExpanded] = useState(false)
+  const [marking, setMarking] = useState(false)
   const records = parseDnsRecords(item.dnsRecordsJson)
   const panelId = `domain-panel-${item.id}`
 
@@ -419,6 +427,19 @@ function DomainCard({
       onMove(item, 1)
     }
   }
+
+  async function markVerified() {
+    setMarking(true)
+    try {
+      await onUpdate(item.id, { status: 'verified' })
+    } catch {
+      // 失败提示已经由调用方 toast 出来
+    } finally {
+      setMarking(false)
+    }
+  }
+
+  const manualProvider = item.providerCapabilities?.domainApi === false
 
   return (
     <div
@@ -492,15 +513,31 @@ function DomainCard({
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
-          <Button
-            size="small"
-            variant="secondary"
-            leadingIcon={RiRefreshLine}
-            onClick={() => onVerify(item.id)}
-            disabled={busy}
-          >
-            {t('domains.verify')}
-          </Button>
+          {manualProvider ? (
+            item.status !== 'verified' ? (
+              <Button
+                size="small"
+                variant="secondary"
+                leadingIcon={RiCheckLine}
+                onClick={() => void markVerified()}
+                disabled={marking}
+              >
+                {marking
+                  ? t('domains.markingVerified')
+                  : t('domains.markVerified')}
+              </Button>
+            ) : null
+          ) : (
+            <Button
+              size="small"
+              variant="secondary"
+              leadingIcon={RiRefreshLine}
+              onClick={() => onVerify(item.id)}
+              disabled={busy}
+            >
+              {t('domains.verify')}
+            </Button>
+          )}
           <Button
             size="small"
             variant="ghost"
@@ -536,11 +573,15 @@ function DomainCard({
                 onUpdate(item.id, { receivingEnabled: value })
               }
             />
-            <ToggleCell
-              label={t('domains.sending')}
-              value={item.sendingEnabled}
-              onChange={(value) => onUpdate(item.id, { sendingEnabled: value })}
-            />
+            {item.providerCapabilities?.send === false ? null : (
+              <ToggleCell
+                label={t('domains.sending')}
+                value={item.sendingEnabled}
+                onChange={(value) =>
+                  onUpdate(item.id, { sendingEnabled: value })
+                }
+              />
+            )}
             <ToggleCell
               label={t('domains.defaultPermanent')}
               value={item.isDefaultPermanent}
@@ -554,6 +595,12 @@ function DomainCard({
               onChange={(value) => onUpdate(item.id, { isDefaultTemp: value })}
             />
           </div>
+
+          {manualProvider ? (
+            <p className="mt-3 text-caption-1-regular text-text-tertiary">
+              {t('domains.manualProviderHint')}
+            </p>
+          ) : null}
 
           {records.length > 0 ? (
             <details className="mt-4">
@@ -645,7 +692,11 @@ function AddDomainModal({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  providers: { id: string; label: string }[]
+  providers: {
+    id: string
+    label: string
+    capabilities: { domainApi: boolean; send: boolean }
+  }[]
   onCreated: () => void
 }) {
   const { t } = useTranslation('admin')
@@ -654,6 +705,8 @@ function AddDomainModal({
   const [allowPermanentCreate, setAllowPermanentCreate] = useState(true)
   const [allowTempCreate, setAllowTempCreate] = useState(true)
   const [loading, setLoading] = useState(false)
+  const selectedProvider = providers.find((item) => item.id === providerId)
+  const manualProvider = selectedProvider?.capabilities.domainApi === false
 
   async function submit() {
     if (!hostname.trim()) {
@@ -682,7 +735,9 @@ function AddDomainModal({
       toast.error(localizeError(t, result.error))
       return
     }
-    toast.success(t('domains.created'))
+    toast.success(
+      result.data.manual ? t('domains.createdManual') : t('domains.created'),
+    )
     setHostname('')
     onCreated()
     onOpenChange(false)
@@ -729,7 +784,9 @@ function AddDomainModal({
               />
             </div>
             <p className="text-caption-1-regular text-text-tertiary">
-              {t('domains.togglesHint')}
+              {manualProvider
+                ? t('domains.manualHint')
+                : t('domains.togglesHint')}
             </p>
           </ModalBody>
           <ModalFooter>

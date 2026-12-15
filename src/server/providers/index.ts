@@ -1,4 +1,5 @@
 import { ahasendProvider } from './ahasend'
+import { cloudflareProvider } from './cloudflare'
 import { customProvider } from './custom'
 import { groundmailProvider } from './groundmail'
 import { mailtrapProvider } from './mailtrap'
@@ -23,6 +24,7 @@ const registry: Record<ProviderKind, MailProvider> = {
   mailtrap: mailtrapProvider,
   plunk: plunkProvider,
   reloop: reloopProvider,
+  cloudflare: cloudflareProvider,
   custom: customProvider,
 }
 

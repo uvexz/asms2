@@ -31,6 +31,11 @@ describe('secret-box', () => {
     expect(() => decryptSecret('v2.a.b.c')).toThrow()
   })
 
+  it('空字符串密文可以往返（无需 API Key 的服务商）', () => {
+    const box = encryptSecret('')
+    expect(decryptSecret(box)).toBe('')
+  })
+
   it('safeEqual', () => {
     expect(safeEqual('abc', 'abc')).toBe(true)
     expect(safeEqual('abc', 'abd')).toBe(false)

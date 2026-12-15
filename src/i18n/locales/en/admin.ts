@@ -137,6 +137,14 @@ export const admin = {
     errProvider: 'Please select a provider',
     errToggle: 'Enable at least one mailbox creation permission',
     created: 'Domain created. Configure DNS as prompted, then click Verify.',
+    createdManual:
+      'Domain created. Mark it verified on the domain card and enable “Receive mail”.',
+    markVerified: 'Mark verified',
+    markingVerified: 'Marking…',
+    manualHint:
+      'This provider cannot create domains or return DNS records automatically. After saving, click “Mark verified” on the domain card and enable “Receive mail”.',
+    manualProviderHint:
+      'This provider cannot verify domains through an API. Complete the domain setup in the provider first, then click “Mark verified” here and enable “Receive mail”.',
   },
   providers: {
     pageTitle: 'Email providers · Admin',
@@ -153,6 +161,7 @@ export const admin = {
     discoverFailed: 'Failed to discover domains: {{message}}',
     imported: 'Added {{count}} domains',
     kindLine: '{{kind}} · ends with {{last4}} · ',
+    kindLineNoKey: '{{kind}} · ',
     capSend: 'Send',
     capReceive: 'Receive',
     capDomain: 'Domain API',
@@ -193,6 +202,8 @@ export const admin = {
     addTitle: 'Add provider',
     addDesc:
       'The secret is stored encrypted; only the last four characters are shown for verification (see the project docs for detailed setup).',
+    addDescNoKey:
+      'This provider needs no API key. After saving, create an inbound endpoint and generate Worker code in the dialog, then deploy it to Cloudflare to receive mail.',
     type: 'Type',
     name: 'Name',
     keyHint:
@@ -219,6 +230,8 @@ export const admin = {
       'Plunk: no signature; enter the X-Plunk-Secret value you set in the workflow webhook step (paste verbatim)',
     secretHintReloop:
       'Reloop: the signing secret in webhook details, like whsec_... (paste verbatim, do not decode)',
+    secretHintCloudflare:
+      'Cloudflare: enter the secret you will configure as the Worker secret ASMS_WEBHOOK_SECRET (paste verbatim, at least 8 characters)',
     secretHintResend:
       'Resend: the Signing Secret on the webhook details page, like whsec_...',
     webhookSelectRequired: 'Select a provider and enter the signing secret',
@@ -229,10 +242,14 @@ export const admin = {
     newWebhookTitle: 'New webhook endpoint',
     newWebhookDesc:
       'Opening the dialog pre-generates a dedicated callback URL. Copy it to the provider dashboard to create the webhook, then paste the signing secret back here and save. Unsaved addresses are discarded when the dialog closes.',
+    newWebhookDescCloudflare:
+      'This endpoint receives pushes from the Cloudflare Worker: after saving, use “Generate Worker code” to copy and deploy it. Configure the signing secret entered here as the Worker secret ASMS_WEBHOOK_SECRET.',
     provider: 'Provider',
     selectProvider: 'Select a provider',
     callbackAddress:
       'Callback URL (copy to the provider dashboard first to create the webhook)',
+    callbackAddressCloudflare:
+      'Callback URL (the Worker code embeds this address automatically)',
     callbackCopySuccess: 'Callback URL copied',
     selectProviderToShow: 'Select a provider to show the full URL',
     generating: 'Generating callback URL…',
@@ -242,6 +259,46 @@ export const admin = {
     eventsHint:
       'In the provider dashboard, subscribe only to mail-received and delivery-status events to reduce noise.',
     creating2: 'Creating…',
+    close: 'Close',
+    cloudflareWorkerButton: 'Generate Worker code',
+    cloudflareTitle: '{{provider}} · Worker code',
+    cloudflareDesc:
+      'Cloudflare Email Routing currently only supports receiving. Deploy the Worker code below to Cloudflare and route the domain’s mail to that Worker to push messages to this site.',
+    cloudflareNoEndpoint:
+      'This provider has no inbound webhook endpoint yet. Create an endpoint with a signing secret to generate the Worker code.',
+    cloudflareEndpointLabel: 'Endpoint name',
+    cloudflareEndpointDefaultLabel: 'Cloudflare Worker',
+    cloudflareSecretLabel: 'Signing secret',
+    cloudflareSecretHint:
+      'Set the same value as the Worker secret ASMS_WEBHOOK_SECRET; this site cannot show it again after saving',
+    cloudflareRegenerateSecret: 'Generate again',
+    cloudflareCreateEndpoint: 'Create endpoint and generate code',
+    cloudflareSecretRequired: 'Enter a signing secret',
+    cloudflareSecretTooShort:
+      'The signing secret must be at least 8 characters',
+    cloudflareSecretCallout:
+      'Copy this signing secret now and configure it as the Worker secret {{env}} in Cloudflare; it will not be shown again after closing.',
+    cloudflareSecretCopy: 'Copy secret',
+    cloudflareSecretCopied: 'Signing secret copied',
+    cloudflareSecretKnown:
+      'The Worker code does not contain the signing secret. Set the Worker secret {{env}} to this endpoint’s signing secret; if you forgot it, edit the endpoint under “Inbound webhooks” to set a new one.',
+    cloudflareEndpointSelect: 'Inbound webhook endpoint',
+    cloudflareGenerating: 'Generating Worker code…',
+    cloudflareGenerateFailed: 'Failed to generate Worker code: {{message}}',
+    cloudflareEndpointDisabled:
+      'This webhook endpoint is disabled, so Worker deliveries will fail. Enable it under “Inbound webhooks” first.',
+    cloudflareCodeTitle: 'Worker code',
+    cloudflareCopyCode: 'Copy code',
+    cloudflareCodeCopied: 'Worker code copied',
+    cloudflareStepsTitle: 'Deploy and receive setup',
+    cloudflareStep1:
+      'Create a Worker in Cloudflare Workers and paste the code; add the secret {{env}} with the signing secret value. The webhook URL is already embedded as {{url}}.',
+    cloudflareStep2:
+      'Cloudflare dashboard → Compute → Email Service → Email Routing: onboard the domain and publish MX, then set the Routing Rules Catch-all (or a specific address) action to “Send to a Worker” and select this Worker.',
+    cloudflareStep3:
+      'In this site’s Domains page, bind the domain to this provider, click “Mark verified”, and enable “Receive mail”. The mailbox domain must match the domain received by the Worker.',
+    cloudflareLimitNote:
+      'The Worker rejects raw messages larger than {{mb}} MB to stay within this site’s webhook request limit.',
     discoverTitle: 'Discover provider domains',
     discoverDesc:
       '{{provider}} has {{count}} domains not added to this site; select the ones you want to use.',
@@ -864,6 +921,8 @@ export const admin = {
       'Enter a Secret Key (starts with sk_). For receiving, configure inbound MX and create an email.received workflow pointing to this endpoint; self-hosted instances need an API Base URL.',
     hintReloop:
       'Enter an API Key (starts with rl_). For receiving, enable receiving on the domain, configure the MX provided by Reloop, and subscribe the webhook to email.received.',
+    hintCloudflare:
+      'Receive-only; no API key required. After adding it, use “Generate Worker code” to create an endpoint and deploy the code to Cloudflare, then route Email Routing mail to the Worker.',
     hintCustom: 'API Base URL is required, e.g. https://mail.example.com',
     placeholderApiKey: 'Paste API Key',
     placeholderMailtrap: 'Paste Mailtrap API Token',

@@ -133,6 +133,13 @@ export const admin = {
     errProvider: '请选择服务商',
     errToggle: '至少要开启一种邮箱的新建权限',
     created: '域名已创建，请按提示配置 DNS 后点击验证',
+    createdManual: '域名已创建，请在域名卡片中标记为已验证并开启「接收邮件」',
+    markVerified: '标记已验证',
+    markingVerified: '标记中…',
+    manualHint:
+      '该服务商不支持自动创建域名或返回 DNS 记录；保存后请在域名卡片里点「标记已验证」并开启「接收邮件」。',
+    manualProviderHint:
+      '该服务商不支持通过 API 验证域名：请先在服务商侧完成域名接入，再回来点「标记已验证」并开启「接收邮件」。',
   },
   providers: {
     pageTitle: '发信服务 · 管理后台',
@@ -149,6 +156,7 @@ export const admin = {
     discoverFailed: '发现域名失败：{{message}}',
     imported: '已添加 {{count}} 个域名',
     kindLine: '{{kind}} · 末四位 {{last4}} · ',
+    kindLineNoKey: '{{kind}} · ',
     capSend: '发件',
     capReceive: '收件',
     capDomain: '域名 API',
@@ -188,6 +196,8 @@ export const admin = {
     addTitle: '添加服务商',
     addDesc:
       '密钥将加密保存，后续界面仅展示末四位用于核对（详细接入步骤可参考项目文档）',
+    addDescNoKey:
+      '该服务商无需 API Key；保存后在弹窗里创建收件端点并生成 Worker 代码，部署到 Cloudflare 后即可收件',
     type: '类型',
     name: '名称',
     keyHint: '保存后不可查看完整密钥，仅显示末四位',
@@ -211,6 +221,8 @@ export const admin = {
       'Plunk：没有签名，填你在工作流 Webhook 步骤里自己写的 X-Plunk-Secret 值（原文粘贴）',
     secretHintReloop:
       'Reloop：Webhook 详情里的签名密钥，形如 whsec_...（原文粘贴，不要解码）',
+    secretHintCloudflare:
+      'Cloudflare：填写你将在 Worker 环境变量 ASMS_WEBHOOK_SECRET 中配置的密钥（原文粘贴，至少 8 位）',
     secretHintResend: 'Resend：Webhook 详情页的 Signing Secret，形如 whsec_...',
     webhookSelectRequired: '请选择服务商并填写签名密钥',
     webhookAddressPending: '回调地址尚未生成，请稍候或点击重试',
@@ -219,9 +231,12 @@ export const admin = {
     newWebhookTitle: '新建 Webhook 端点',
     newWebhookDesc:
       '打开窗口时会预生成专属回调地址；先复制到服务商控制台创建 Webhook，再把拿到的签名密钥填回这里保存。关闭窗口后未保存的地址不会保留',
+    newWebhookDescCloudflare:
+      'Cloudflare 端点用于 Worker 推送：保存后到「生成 Worker 代码」复制代码部署；这里填写的签名密钥要同步配置到 Worker 的 ASMS_WEBHOOK_SECRET',
     provider: '服务商',
     selectProvider: '选择服务商',
     callbackAddress: '回调地址（先复制到服务商控制台创建 Webhook）',
+    callbackAddressCloudflare: '回调地址（Worker 代码会自动内嵌此地址）',
     callbackCopySuccess: '回调地址已复制',
     selectProviderToShow: '选择服务商后显示完整地址',
     generating: '正在生成回调地址…',
@@ -231,6 +246,45 @@ export const admin = {
     eventsHint:
       '建议在服务商控制台仅勾选邮件接收与投递状态事件，以减少无效请求干扰。',
     creating2: '创建中…',
+    close: '关闭',
+    cloudflareWorkerButton: '生成 Worker 代码',
+    cloudflareTitle: '{{provider}} · Worker 代码',
+    cloudflareDesc:
+      'Cloudflare Email Routing 现阶段仅支持收件。把下面的 Worker 代码部署到 Cloudflare，并让域名来信转到这个 Worker，即可把邮件推送到本站。',
+    cloudflareNoEndpoint:
+      '该服务商还没有收件 Webhook 端点。先创建一个端点并填写签名密钥，随后即可生成 Worker 代码。',
+    cloudflareEndpointLabel: '端点名称',
+    cloudflareEndpointDefaultLabel: 'Cloudflare Worker',
+    cloudflareSecretLabel: '签名密钥',
+    cloudflareSecretHint:
+      'Worker 需要把同一个值写入环境变量 ASMS_WEBHOOK_SECRET；保存后本站无法再次查看该密钥',
+    cloudflareRegenerateSecret: '重新生成',
+    cloudflareCreateEndpoint: '创建端点并生成代码',
+    cloudflareSecretRequired: '请填写签名密钥',
+    cloudflareSecretTooShort: '签名密钥至少需要 8 位',
+    cloudflareSecretCallout:
+      '请立即复制签名密钥并配置到 Cloudflare Worker 的 Secret 环境变量 {{env}}；关闭窗口后不再显示。',
+    cloudflareSecretCopy: '复制密钥',
+    cloudflareSecretCopied: '签名密钥已复制',
+    cloudflareSecretKnown:
+      'Worker 代码不会包含签名密钥。请在 Cloudflare Worker 中把 Secret 环境变量 {{env}} 设为该端点的签名密钥；若已忘记，请到「收件 Webhook」编辑端点重新设置。',
+    cloudflareEndpointSelect: '收件 Webhook 端点',
+    cloudflareGenerating: '正在生成 Worker 代码…',
+    cloudflareGenerateFailed: '生成 Worker 代码失败：{{message}}',
+    cloudflareEndpointDisabled:
+      '该 Webhook 端点当前已停用，Worker 推送会失败，请先在「收件 Webhook」中启用。',
+    cloudflareCodeTitle: 'Worker 代码',
+    cloudflareCopyCode: '复制代码',
+    cloudflareCodeCopied: 'Worker 代码已复制',
+    cloudflareStepsTitle: '部署与收件配置',
+    cloudflareStep1:
+      '在 Cloudflare Workers 新建 Worker 并粘贴代码；把 Secret 环境变量 {{env}} 设成签名密钥，Webhook 地址已内置为 {{url}}。',
+    cloudflareStep2:
+      'Cloudflare 控制台 → Compute → Email Service → Email Routing：为域名完成 onboarding 并发布 MX，然后在 Routing Rules 里把 Catch-all（或指定地址）的 Action 设为「Send to a Worker」并选择这个 Worker。',
+    cloudflareStep3:
+      '在本站「域名管理」把域名绑定到该服务商，点「标记已验证」并开启「接收邮件」。本站邮箱的域名必须与该 Worker 收到的域名一致。',
+    cloudflareLimitNote:
+      'Worker 会直接拒收原始大小超过 {{mb}} MB 的邮件，以符合本站 Webhook 请求体上限。',
     discoverTitle: '发现服务商域名',
     discoverDesc:
       '{{provider}} 账号下还有 {{count}} 个域名未添加到本站，勾选后可以直接使用',
@@ -827,6 +881,8 @@ export const admin = {
       '填 Secret Key（sk_ 开头）。收件需在域名配置入站 MX，并在 Plunk 创建 email.received 工作流将回调指向本站端点；自建实例需填 API Base URL',
     hintReloop:
       '填 API Key（rl_ 开头）。收件需在域名开启 receiving 并配置 Reloop 提供的 MX，同时在 Webhook 订阅 email.received 事件即可接收完整邮件内容',
+    hintCloudflare:
+      '仅支持收件，无需 API Key；添加后在「生成 Worker 代码」里创建端点、复制代码部署到 Cloudflare，并把 Email Routing 的来信转给 Worker',
     hintCustom: '必须填写 API Base URL，例如 https://mail.example.com',
     placeholderApiKey: '粘贴 API Key',
     placeholderMailtrap: '粘贴 Mailtrap API Token',

@@ -1,4 +1,5 @@
 export { AddProviderModal } from './add-provider-modal'
+export { CloudflareWorkerModal } from './cloudflare-worker-modal'
 export { DiscoveryModal } from './discovery-modal'
 export { AddWebhookModal } from './add-webhook-modal'
 export { EditProviderModal } from './edit-provider-modal'

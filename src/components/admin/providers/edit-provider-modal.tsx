@@ -9,6 +9,7 @@ import { Switch } from '#/components/base/switch/switch'
 import { toast } from '#/components/base/toast/toast'
 import { adminUpdateProviderFn } from '#/server/fns/admin'
 
+import { providerKindMeta } from './constants'
 import type { ProviderRow } from './constants'
 import { localizeError } from '#/i18n/errors'
 
@@ -32,6 +33,10 @@ export function EditProviderModal({
   )
   const [isDefault, setIsDefault] = useState(false)
   const [saving, setSaving] = useState(false)
+  const meta = provider ? providerKindMeta(provider.kind) : undefined
+  const needsApiKey = meta?.needsApiKey !== false
+  const allowsBaseUrl = meta?.allowsBaseUrl !== false
+  const canSend = meta?.canSend !== false
 
   useEffect(() => {
     if (!provider) return
@@ -59,11 +64,17 @@ export function EditProviderModal({
         data: {
           id: provider.id,
           label: label.trim(),
-          apiBaseUrl: apiBaseUrl.trim() || null,
-          accountId: accountId.trim() || null,
+          ...(allowsBaseUrl
+            ? { apiBaseUrl: apiBaseUrl.trim() || null }
+            : {}),
+          ...(meta?.needsAccountId
+            ? { accountId: accountId.trim() || null }
+            : {}),
           status,
-          isDefaultForSend: isDefault,
-          ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+          isDefaultForSend: canSend ? isDefault : false,
+          ...(needsApiKey && apiKey.trim()
+            ? { apiKey: apiKey.trim() }
+            : {}),
         },
       })
       if (!result.ok) {
@@ -96,34 +107,42 @@ export function EditProviderModal({
           />
           <ModalBody className="flex flex-col gap-4">
             <Input label={t('providers.name')} value={label} onChange={setLabel} />
-            <Input
-              label="API Key"
-              type="password"
-              placeholder={
-                provider?.apiKeyLast4
-                  ? t('providers.savedLast4', { last4: provider.apiKeyLast4 })
-                  : t('providers.newApiKey')
-              }
-              value={apiKey}
-              onChange={setApiKey}
-              inputDir="ltr"
-            />
-            <Input
-              label="API Base URL"
-              placeholder="https://mail.example.com"
-              value={apiBaseUrl}
-              onChange={setApiBaseUrl}
-              inputDir="ltr"
-              hint={t('providers.optionalDefaultUrl')}
-            />
-            <Input
-              label="Account ID"
-              placeholder={t('providers.accountIdPlaceholder')}
-              value={accountId}
-              onChange={setAccountId}
-              inputDir="ltr"
-              hint={t('providers.accountIdHint2')}
-            />
+            {needsApiKey ? (
+              <Input
+                label="API Key"
+                type="password"
+                placeholder={
+                  provider?.apiKeyLast4
+                    ? t('providers.savedLast4', {
+                        last4: provider.apiKeyLast4,
+                      })
+                    : t('providers.newApiKey')
+                }
+                value={apiKey}
+                onChange={setApiKey}
+                inputDir="ltr"
+              />
+            ) : null}
+            {allowsBaseUrl ? (
+              <Input
+                label="API Base URL"
+                placeholder="https://mail.example.com"
+                value={apiBaseUrl}
+                onChange={setApiBaseUrl}
+                inputDir="ltr"
+                hint={t('providers.optionalDefaultUrl')}
+              />
+            ) : null}
+            {meta?.needsAccountId ? (
+              <Input
+                label="Account ID"
+                placeholder={t('providers.accountIdPlaceholder')}
+                value={accountId}
+                onChange={setAccountId}
+                inputDir="ltr"
+                hint={t('providers.accountIdHint2')}
+              />
+            ) : null}
             <Select
               label={t('providers.status')}
               selectedKey={status}
@@ -135,12 +154,14 @@ export function EditProviderModal({
               <SelectItem id="invalid">{t('providers.statusInvalid')}</SelectItem>
               <SelectItem id="disabled">{t('providers.statusDisabled')}</SelectItem>
             </Select>
-            <label className="flex items-center justify-between gap-2">
-              <span className="text-body-regular text-text-secondary">
-                {t('providers.setDefault')}
-              </span>
-              <Switch isSelected={isDefault} onChange={setIsDefault} />
-            </label>
+            {canSend ? (
+              <label className="flex items-center justify-between gap-2">
+                <span className="text-body-regular text-text-secondary">
+                  {t('providers.setDefault')}
+                </span>
+                <Switch isSelected={isDefault} onChange={setIsDefault} />
+              </label>
+            ) : null}
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={close}>

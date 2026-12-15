@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '#/db/client'
 import { domain, providerConfig, webhookEndpoint } from '#/db/schema'
@@ -8,7 +8,14 @@ import { invalidatePublicLoginConfig } from '#/server/auth/public-providers'
 import { encryptSecret, last4 } from '#/server/crypto/secret-box'
 import { AppError, attempt } from '#/server/errors'
 import { normalizeApiBaseUrl } from '#/server/mail/provider-url'
+import { getProviderById } from '#/server/mail/provider-config'
 import { getProvider } from '#/server/providers'
+import {
+  buildCloudflareWorkerCode,
+  CLOUDFLARE_WORKER_MAX_RAW_BYTES,
+  CLOUDFLARE_WORKER_SECRET_ENV,
+} from '#/server/providers/cloudflare-worker'
+import { getSiteSettings } from '#/server/settings'
 
 import { idPart, audit } from './shared'
 
@@ -38,6 +45,7 @@ export const adminListProvidersFn = createServerFn({ method: 'GET' }).handler(
         updatedAt: row.updatedAt,
         // 能力以适配器为准，capabilitiesJson 仅作为历史快照保留
         capabilities: getProvider(row.kind).capabilities,
+        requiresApiKey: getProvider(row.kind).requiresApiKey !== false,
       }))
     }),
 )
@@ -51,6 +59,7 @@ const providerSchema = z.object({
     'mailtrap',
     'plunk',
     'reloop',
+    'cloudflare',
     'custom',
   ]),
   label: z.string().min(1).max(60),
@@ -66,26 +75,31 @@ export const adminCreateProviderFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) =>
     attempt(async () => {
       const actor = await requireAdmin()
-      if (!data.apiKey)
+      const provider = getProvider(data.kind)
+      const apiKey = data.apiKey?.trim()
+      if (provider.requiresApiKey !== false && !apiKey)
         throw new AppError('validation_failed', '请填写 API Key')
 
       const id = idPart()
+      const defaultForSend = provider.capabilities.send
+        ? (data.isDefaultForSend ?? false)
+        : false
       const insertProvider = db.insert(providerConfig).values({
         id,
         kind: data.kind,
         label: data.label,
-        apiKeyEnc: encryptSecret(data.apiKey),
-        apiKeyLast4: last4(data.apiKey),
+        apiKeyEnc: encryptSecret(apiKey ?? ''),
+        apiKeyLast4: apiKey ? last4(apiKey) : null,
         apiBaseUrl: normalizeApiBaseUrl(data.apiBaseUrl) ?? null,
         externalAccountId: data.accountId?.trim() || null,
-        capabilitiesJson: JSON.stringify(getProvider(data.kind).capabilities),
-        isDefaultForSend: data.isDefaultForSend ?? false,
+        capabilitiesJson: JSON.stringify(provider.capabilities),
+        isDefaultForSend: defaultForSend,
         status: 'active',
         createdAt: new Date(),
         updatedAt: new Date(),
         createdBy: actor.id,
       })
-      if (data.isDefaultForSend) {
+      if (defaultForSend) {
         // 清默认 + 插入必须同批,否则插入失败会把现有默认服务商清空。
         await db.batch([
           db.update(providerConfig).set({ isDefaultForSend: false }),
@@ -123,12 +137,22 @@ export const adminUpdateProviderFn = createServerFn({ method: 'POST' })
       const { id, apiKey, accountId, apiBaseUrl: rawBaseUrl, ...rest } = data
       const current = (
         await db
-          .select({ apiBaseUrl: providerConfig.apiBaseUrl })
+          .select({
+            kind: providerConfig.kind,
+            apiBaseUrl: providerConfig.apiBaseUrl,
+          })
           .from(providerConfig)
           .where(eq(providerConfig.id, id))
           .limit(1)
       ).at(0)
       if (!current) throw new AppError('not_found', '服务商不存在', 404)
+      const provider = getProvider(current.kind)
+      if (rest.isDefaultForSend && !provider.capabilities.send) {
+        throw new AppError(
+          'validation_failed',
+          '该服务商现阶段不支持发信，不能设为默认发件服务商',
+        )
+      }
 
       const apiBaseUrl = normalizeApiBaseUrl(rawBaseUrl)
       const currentBaseUrl =
@@ -136,6 +160,7 @@ export const adminUpdateProviderFn = createServerFn({ method: 'POST' })
       // 只改地址、沿用旧 Key 会把已保存的 Key 发往新地址，等于变相回显明文
       // （编辑表单每次都会带上地址，未改动时不应要求重填 Key）
       if (
+        provider.requiresApiKey !== false &&
         apiBaseUrl !== undefined &&
         apiBaseUrl?.toLowerCase() !== currentBaseUrl?.toLowerCase() &&
         !apiKey
@@ -174,6 +199,91 @@ export const adminUpdateProviderFn = createServerFn({ method: 'POST' })
         apiKeyChanged: Boolean(apiKey),
       })
       return { id }
+    }),
+  )
+
+const cloudflareWorkerCodeSchema = z.object({
+  providerConfigId: z.string(),
+  endpointId: z.string(),
+})
+
+/**
+ * 为 Cloudflare Email Routing 生成 Worker 部署代码。
+ *
+ * 只返回代码与回调地址：签名密钥由管理员在 Cloudflare 侧配置成
+ * ASMS_WEBHOOK_SECRET，服务端永不回显明文密钥。
+ */
+export const adminGenerateCloudflareWorkerFn = createServerFn({
+  method: 'POST',
+})
+  .validator((data: unknown) => cloudflareWorkerCodeSchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      await requireAdmin()
+      const resolved = await getProviderById(data.providerConfigId)
+      if (resolved.provider.kind !== 'cloudflare') {
+        throw new AppError(
+          'validation_failed',
+          '仅 Cloudflare Email Routing 支持生成 Worker 代码',
+          400,
+        )
+      }
+
+      const endpoint = (
+        await db
+          .select({
+            id: webhookEndpoint.id,
+            label: webhookEndpoint.label,
+            enabled: webhookEndpoint.enabled,
+          })
+          .from(webhookEndpoint)
+          .where(
+            and(
+              eq(webhookEndpoint.id, data.endpointId),
+              eq(webhookEndpoint.providerConfigId, data.providerConfigId),
+            ),
+          )
+          .limit(1)
+      ).at(0)
+      if (!endpoint) {
+        throw new AppError('not_found', 'Webhook 端点不存在', 404)
+      }
+
+      const settings = await getSiteSettings()
+      const base = (settings.siteUrl ?? process.env.BETTER_AUTH_URL ?? '')
+        .trim()
+        .replace(/\/+$/, '')
+      if (!base) {
+        throw new AppError(
+          'validation_failed',
+          '请先在「站点信息」中配置站点 URL，再生成 Worker 代码',
+          400,
+        )
+      }
+      let origin: URL
+      try {
+        origin = new URL(base)
+      } catch {
+        throw new AppError('validation_failed', '站点 URL 不是合法的地址', 400)
+      }
+      if (origin.protocol !== 'https:' && origin.protocol !== 'http:') {
+        throw new AppError(
+          'validation_failed',
+          '站点 URL 必须使用 http 或 https',
+          400,
+        )
+      }
+
+      const webhookUrl = `${base}/api/webhooks/${resolved.config.kind}/${endpoint.id}`
+      return {
+        endpointId: endpoint.id,
+        endpointLabel: endpoint.label,
+        endpointEnabled: endpoint.enabled,
+        webhookUrl,
+        secretEnv: CLOUDFLARE_WORKER_SECRET_ENV,
+        maxRawBytes: CLOUDFLARE_WORKER_MAX_RAW_BYTES,
+        code: buildCloudflareWorkerCode(webhookUrl),
+      }
     }),
   )
 

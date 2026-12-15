@@ -28,6 +28,7 @@ export const adminListWebhooksFn = createServerFn({ method: 'GET' }).handler(
         .orderBy(desc(webhookEndpoint.createdAt))
       return rows.map((row) => ({
         id: row.endpoint.id,
+        providerConfigId: row.endpoint.providerConfigId,
         label: row.endpoint.label,
         enabled: row.endpoint.enabled,
         lastEventAt: row.endpoint.lastEventAt,

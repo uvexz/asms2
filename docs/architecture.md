@@ -5,7 +5,7 @@
 asms2 是**邮件应用层**，不是邮件传输代理（MTA）。这句话决定了后面几乎所有设计，值得展开：
 
 - **发件**交给域名绑定的那家服务商，`from` 必须是它已经验证过的域名。支持 Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop，也可以接自建的 Resend 协议网关。
-- **收件**靠对方代收：域名 MX 指过去，服务商收到后发 Webhook，我们再去拉正文。有的服务商事件里直接带正文，有的只给 ID，得回查一次。
+- **收件**靠对方代收：域名 MX 指过去，服务商收到后发 Webhook，我们再去拉正文。有的服务商事件里直接带正文，有的只给 ID，得回查一次。Cloudflare Email Routing 仅支持收件，由管理后台生成的 Worker 代码主动把原始邮件推回本站。
 - 因此**没有 SMTP / IMAP / POP3**，也**没法在投递阶段退信**。地址不存在或别名邮箱已过期，只能写 `unrouted_message` 或者丢弃，对外仍然返回 200。
 
 这条边界带出来几个绕不过去的产品行为：别名邮箱过期就不复活、收不下的信需要墓碑表、投递状态只能等 Webhook 回写。
@@ -47,32 +47,33 @@ routes / components → server/fns → server/{mail,webhooks,jobs,telegram} → 
 
 进得来的一共七种请求，鉴权各不相同，别串了：
 
-| 入口          | 路径                                    | 鉴权                              | 用途                   |
-| ------------- | --------------------------------------- | --------------------------------- | ---------------------- |
-| 面板 RPC      | `createServerFn`                        | session cookie                    | 面板全部读写           |
-| 对外 REST     | `/api/v1/*`                             | `x-api-key`                       | 脚本/第三方集成        |
-| 收件回调      | `/api/webhooks/{provider}/{endpointId}` | svix 签名                         | 服务商推送             |
-| Telegram 回调 | `/api/telegram/webhook`                 | `X-Telegram-Bot-Api-Secret-Token` | Bot 更新               |
-| 定时任务      | `/api/cron/sweep`                       | `CRON_SECRET`                     | 过期与清理             |
-| 健康检查      | `/api/health`                           | 无（公开只读）                    | 进程/DB 与 sweep 状态  |
-| 实时事件      | `/api/events`                           | session cookie                    | 收件/发件/邮箱变更通知 |
+| 入口          | 路径                                    | 鉴权                              | 用途                            |
+| ------------- | --------------------------------------- | --------------------------------- | ------------------------------- |
+| 面板 RPC      | `createServerFn`                        | session cookie                    | 面板全部读写                    |
+| 对外 REST     | `/api/v1/*`                             | `x-api-key`                       | 脚本/第三方集成                 |
+| 收件回调      | `/api/webhooks/{provider}/{endpointId}` | Svix / Standard Webhooks 验签     | 服务商或 Cloudflare Worker 推送 |
+| Telegram 回调 | `/api/telegram/webhook`                 | `X-Telegram-Bot-Api-Secret-Token` | Bot 更新                        |
+| 定时任务      | `/api/cron/sweep`                       | `CRON_SECRET`                     | 过期与清理                      |
+| 健康检查      | `/api/health`                           | 无（公开只读）                    | 进程/DB 与 sweep 状态           |
+| 实时事件      | `/api/events`                           | session cookie                    | 收件/发件/邮箱变更通知          |
 
 ### 2.2 适配层契约
 
 `MailProvider` 是服务商唯一出口，业务层只认接口与 `ProviderError`：
 
-| 方法                                         | 说明                                                          | 必需     |
-| -------------------------------------------- | ------------------------------------------------------------- | -------- |
-| `capabilities`                               | `{ send, receive, domainApi, webhook }`，管理面板据此灰化功能 | ✅       |
-| `send(msg, cfg)`                             | 发件，返回 `{ providerMessageId }`                            | 发件必需 |
-| `getInbound(id, cfg)`                        | 拉取收件正文与头（Webhook 已带正文时不会被调用）              | 收件必需 |
-| `getAttachment?`                             | 附件下载（面板已接 UI：`/api/attachments/:id`）               | 可选     |
-| `createDomain? / getDomain? / verifyDomain?` | 域名托管                                                      | 可选     |
-| `verifyWebhook(raw, headers, cfg)`           | 验签并把事件归一为 `inbound / status / ignored`               | 收件必需 |
+| 方法                                         | 说明                                                               | 必需     |
+| -------------------------------------------- | ------------------------------------------------------------------ | -------- |
+| `capabilities`                               | `{ send, receive, domainApi, webhook }`，管理面板据此灰化功能      | ✅       |
+| `requiresApiKey?`                            | 是否需要填写 API Key，默认 true；Cloudflare Email Routing 为 false | 可选     |
+| `send(msg, cfg)`                             | 发件，返回 `{ providerMessageId }`                                 | 发件必需 |
+| `getInbound(id, cfg)`                        | 拉取收件正文与头（Webhook 已带正文时不会被调用）                   | 收件必需 |
+| `getAttachment?`                             | 附件下载（面板已接 UI：`/api/attachments/:id`）                    | 可选     |
+| `createDomain? / getDomain? / verifyDomain?` | 域名托管                                                           | 可选     |
+| `verifyWebhook(raw, headers, cfg)`           | 验签并把事件归一为 `inbound / status / ignored`（可返回 Promise）  | 收件必需 |
 
 运行时配置 `{ apiKey, apiBaseUrl?, accountId?, webhookSecret? }` 由 service 解密后传进来，适配器自己不读库、不读 env，所以测试时直接塞一份配置就能跑。
 
-七家都在：`resend`、`unitpost`、`ahasend`、`groundmail`、`mailtrap`、`plunk`、`reloop`，外加 `custom`（复用 Resend 协议）。业务层只认 `kind` 和归一后的事件，不会冒出任何服务商私有字段名——这条是硬约束，破了就等于把适配层作废。
+七家完整服务商都在：`resend`、`unitpost`、`ahasend`、`groundmail`、`mailtrap`、`plunk`、`reloop`，外加 `custom`（复用 Resend 协议）；`cloudflare`（Cloudflare Email Routing）现阶段只收件，MIME 在服务端用 `postal-mime` 解析。业务层只认 `kind` 和归一后的事件，不会冒出任何服务商私有字段名——这条是硬约束，破了就等于把适配层作废。
 
 ## 3. 数据模型
 
@@ -138,7 +139,7 @@ erDiagram
   }
   provider_config {
     text id PK
-    text kind "resend|unitpost|ahasend|groundmail|mailtrap|plunk|reloop|custom"
+    text kind "resend|unitpost|ahasend|groundmail|mailtrap|plunk|reloop|cloudflare|custom"
     text api_key_enc
   }
   domain {
@@ -473,13 +474,13 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 ### 8.1 选型
 
-| 层   | 选型             | 理由                                                                     |
-| ---- | ---------------- | ------------------------------------------------------------------------ |
-| 框架 | TanStack Start   | 同仓库 server function + SSR，类型贯通；Nitro 可部署到 Node/VPS          |
-| UI   | BoardUI          | 源码级组件、语义 token、暗色自动；避免自研基础件                         |
-| 数据 | Drizzle + libSQL | 一套 schema 同时跑本地 SQLite 与 Turso，迁移可审                         |
-| 认证 | Better Auth      | 内置 email/password、OAuth、admin、apiKey 插件，Drizzle adapter 官方支持 |
-| 邮件 | 多服务商适配层   | 七家都能接；业务层不绑死任何一家，换服务商只换配置文件                   |
+| 层   | 选型             | 理由                                                                       |
+| ---- | ---------------- | -------------------------------------------------------------------------- |
+| 框架 | TanStack Start   | 同仓库 server function + SSR，类型贯通；Nitro 可部署到 Node/VPS            |
+| UI   | BoardUI          | 源码级组件、语义 token、暗色自动；避免自研基础件                           |
+| 数据 | Drizzle + libSQL | 一套 schema 同时跑本地 SQLite 与 Turso，迁移可审                           |
+| 认证 | Better Auth      | 内置 email/password、OAuth、admin、apiKey 插件，Drizzle adapter 官方支持   |
+| 邮件 | 多服务商适配层   | 七家完整收发 + Cloudflare 收件；业务层不绑死任何一家，换服务商只换配置文件 |
 
 ### 8.2 关键取舍
 

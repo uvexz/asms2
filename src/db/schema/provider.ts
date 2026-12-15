@@ -20,6 +20,7 @@ export const providerConfig = sqliteTable(
         'mailtrap',
         'plunk',
         'reloop',
+        'cloudflare',
         'custom',
       ],
     })

@@ -532,7 +532,11 @@ export async function processWebhook(input: ProcessWebhookInput) {
   }
 
   // 验签失败直接 401，不写事件表
-  const verified = provider.verifyWebhook(input.rawBody, input.headers, runtime)
+  const verified = await provider.verifyWebhook(
+    input.rawBody,
+    input.headers,
+    runtime,
+  )
   const events = Array.isArray(verified) ? verified : [verified]
   if (events.length === 0) return { ok: true, events: 0, results: [] }
 

@@ -27,7 +27,7 @@ src/
   db/schema/            # auth / mailbox / provider / settings / ops / level / upgrade
   server/
     auth/               # getAuth 懒加载、requireUser/Admin、API Key 鉴权
-    providers/          # MailProvider 接口、resend/custom、unitpost、ahasend、groundmail、mailtrap、plunk、reloop、验签与事件归一
+    providers/          # MailProvider 接口、resend/custom、unitpost、ahasend、groundmail、mailtrap、plunk、reloop、cloudflare + Worker 代码生成、验签与事件归一
     mail/               # address / mailbox / message / quota / send / content / ingest / purge（清理共用）
     account/purge.ts    # 账号注销：按依赖顺序删表，不依赖外键级联
     levels.ts           # 等级能力解析（levels-cache.ts 存缓存，level-upgrade.ts 存自动升级与升级码）

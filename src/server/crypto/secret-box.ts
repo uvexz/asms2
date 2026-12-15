@@ -42,8 +42,14 @@ export function encryptSecret(plain: string): string {
 
 export function decryptSecret(payload: string | null | undefined): string {
   if (!payload) return ''
-  const [version, ivPart, tagPart, dataPart] = payload.split('.')
-  if (version !== VERSION || !ivPart || !tagPart || !dataPart) {
+  const parts = payload.split('.')
+  // 空明文（如无需 API Key 的服务商）密文最后一段为空串，split 后长度为 4，
+  // 这里按段数判断而不是按真值判断，避免把合法密文当作格式错误。
+  if (parts.length !== 4) {
+    throw new Error('密文格式不合法')
+  }
+  const [version, ivPart, tagPart, dataPart] = parts
+  if (version !== VERSION || !ivPart || !tagPart) {
     throw new Error('密文格式不合法')
   }
   const decipher = createDecipheriv(

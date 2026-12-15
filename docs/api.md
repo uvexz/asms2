@@ -241,3 +241,5 @@ Bitwarden 配置:
 - 返回：成功 200；验签失败 401；可恢复错误 5xx（触发重试）；地址不存在等永久错误 200 + 落墓碑。
 
 详见 [providers/resend.md](./providers/resend.md#23-webhook)。
+
+Cloudflare Email Routing 没有直接填 URL 的 Webhook，由管理后台生成的 Worker 用同一套 Standard Webhooks 头（`webhook-id` / `webhook-timestamp` / `webhook-signature`）签名后推送到本站；部署步骤见 [providers/cloudflare.md](./providers/cloudflare.md)。

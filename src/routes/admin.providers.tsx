@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   RiAddLine,
+  RiCloudLine,
+  RiCodeSSlashLine,
   RiDeleteBinLine,
   RiEditLine,
   RiKey2Line,
@@ -35,6 +37,7 @@ import { queryKeys } from '#/lib/query-keys'
 import {
   AddProviderModal,
   AddWebhookModal,
+  CloudflareWorkerModal,
   DiscoveryModal,
   EditProviderModal,
   EditWebhookModal,
@@ -72,6 +75,10 @@ function AdminProviders() {
     null,
   )
   const [editingWebhook, setEditingWebhook] = useState<WebhookRow | null>(null)
+  const [workerProvider, setWorkerProvider] = useState<{
+    id: string
+    label: string
+  } | null>(null)
 
   const providers = useQuery({
     queryKey: queryKeys.admin.providers,
@@ -268,17 +275,23 @@ function AdminProviders() {
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="flex size-9 items-center justify-center rounded-xl bg-accent-50 text-accent-700">
-                  <RiKey2Line className="size-4" aria-hidden />
+                  {item.kind === 'cloudflare' ? (
+                    <RiCloudLine className="size-4" aria-hidden />
+                  ) : (
+                    <RiKey2Line className="size-4" aria-hidden />
+                  )}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-body-medium text-text-primary">
                     {item.label}
                   </p>
                   <p className="text-caption-1-regular text-text-tertiary">
-                    {t('providers.kindLine', {
-                      kind: item.kind,
-                      last4: item.apiKeyLast4 ?? '****',
-                    })}
+                    {item.apiKeyLast4
+                      ? t('providers.kindLine', {
+                          kind: item.kind,
+                          last4: item.apiKeyLast4,
+                        })
+                      : t('providers.kindLineNoKey', { kind: item.kind })}
                     {[
                       item.capabilities.send ? t('providers.capSend') : null,
                       item.capabilities.receive
@@ -313,16 +326,30 @@ function AdminProviders() {
                       : t('providers.discoverDomains')}
                   </Button>
                 ) : null}
-                <label className="flex items-center gap-2 text-caption-1-regular text-text-secondary">
-                  {t('providers.defaultSend')}
-                  <Switch
-                    isSelected={item.isDefaultForSend}
-                    isDisabled={pendingId === item.id}
-                    onChange={(value) => {
-                      void setDefault(item.id, value).catch(() => undefined)
-                    }}
-                  />
-                </label>
+                {item.capabilities.send ? (
+                  <label className="flex items-center gap-2 text-caption-1-regular text-text-secondary">
+                    {t('providers.defaultSend')}
+                    <Switch
+                      isSelected={item.isDefaultForSend}
+                      isDisabled={pendingId === item.id}
+                      onChange={(value) => {
+                        void setDefault(item.id, value).catch(() => undefined)
+                      }}
+                    />
+                  </label>
+                ) : null}
+                {item.kind === 'cloudflare' ? (
+                  <Button
+                    size="small"
+                    variant="secondary"
+                    leadingIcon={RiCodeSSlashLine}
+                    onClick={() =>
+                      setWorkerProvider({ id: item.id, label: item.label })
+                    }
+                  >
+                    {t('providers.cloudflareWorkerButton')}
+                  </Button>
+                ) : null}
                 <Button
                   size="small"
                   variant="secondary"
@@ -449,7 +476,12 @@ function AdminProviders() {
       <AddProviderModal
         open={providerOpen}
         onOpenChange={setProviderOpen}
-        onCreated={() => void refresh()}
+        onCreated={(created) => {
+          void refresh()
+          if (created.kind === 'cloudflare') {
+            setWorkerProvider({ id: created.id, label: created.label })
+          }
+        }}
         onDiscovered={openDiscovery}
       />
       <AddWebhookModal
@@ -483,6 +515,16 @@ function AdminProviders() {
           if (!open) setEditingWebhook(null)
         }}
         onSaved={() => void refresh()}
+      />
+
+      <CloudflareWorkerModal
+        provider={workerProvider}
+        webhooks={webhooks.data ?? []}
+        webhooksLoading={webhooks.isLoading}
+        onOpenChange={(open) => {
+          if (!open) setWorkerProvider(null)
+        }}
+        onChanged={refresh}
       />
 
       <AlertDialog

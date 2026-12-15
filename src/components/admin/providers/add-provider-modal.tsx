@@ -22,7 +22,11 @@ export function AddProviderModal({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreated: () => void
+  onCreated: (provider: {
+    id: string
+    kind: ProviderKind
+    label: string
+  }) => void
   onDiscovered: (
     providerId: string,
     providerLabel: string,
@@ -40,6 +44,10 @@ export function AddProviderModal({
 
   const meta =
     PROVIDER_KINDS.find((item) => item.id === kind) ?? PROVIDER_KINDS[0]
+  const needsApiKey = meta.needsApiKey !== false
+  const allowsBaseUrl = meta.allowsBaseUrl !== false
+  const canSend = meta.canSend !== false
+  const hasDomainApi = meta.domainApi !== false
 
   function changeKind(next: ProviderKind) {
     const found = PROVIDER_KINDS.find((item) => item.id === next)
@@ -48,11 +56,12 @@ export function AddProviderModal({
     if (PROVIDER_KINDS.some((item) => item.name === label)) {
       setLabel(found.name)
     }
+    if (found.canSend === false) setIsDefault(false)
     setKind(next)
   }
 
   async function submit() {
-    if (!apiKey.trim()) {
+    if (needsApiKey && !apiKey.trim()) {
       toast.error(t('providers.apiKeyRequired'))
       return
     }
@@ -60,7 +69,7 @@ export function AddProviderModal({
       toast.error(t('providers.accountIdRequired', { label: meta.label }))
       return
     }
-    if (meta.needsBaseUrl && !apiBaseUrl.trim()) {
+    if (allowsBaseUrl && meta.needsBaseUrl && !apiBaseUrl.trim()) {
       toast.error(t('providers.baseUrlRequired'))
       return
     }
@@ -71,10 +80,10 @@ export function AddProviderModal({
         data: {
           kind,
           label: providerLabel,
-          apiKey: apiKey.trim(),
+          ...(needsApiKey ? { apiKey: apiKey.trim() } : {}),
           accountId: meta.needsAccountId ? accountId.trim() : null,
-          apiBaseUrl: apiBaseUrl.trim() || null,
-          isDefaultForSend: isDefault,
+          apiBaseUrl: allowsBaseUrl ? apiBaseUrl.trim() || null : null,
+          isDefaultForSend: canSend ? isDefault : false,
         },
       })
       if (!result.ok) {
@@ -83,16 +92,33 @@ export function AddProviderModal({
       }
 
       toast.success(t('providers.added'))
-      onCreated()
+      setApiKey('')
+      setAccountId('')
+      setApiBaseUrl('')
+
+      // Cloudflare Email Routing 等无域名 API 的服务商：保存即完成配置，
+      // 直接关闭弹窗并把下一步（创建端点/生成 Worker 代码）交给外层。
+      if (!hasDomainApi) {
+        onOpenChange(false)
+        onCreated({
+          id: result.data.id,
+          kind,
+          label: providerLabel,
+        })
+        return
+      }
+
+      onCreated({
+        id: result.data.id,
+        kind,
+        label: providerLabel,
+      })
 
       // 保存成功后立刻按账号读一次域名，失败不阻塞服务商创建
       setPhase('discovering')
       const discovered = await adminDiscoverProviderDomainsFn({
         data: { providerConfigId: result.data.id },
       })
-      setApiKey('')
-      setAccountId('')
-      setApiBaseUrl('')
       onOpenChange(false)
 
       if (!discovered.ok) {
@@ -113,7 +139,11 @@ export function AddProviderModal({
         <>
           <ModalHeader
             title={t('providers.addTitle')}
-            description={t('providers.addDesc')}
+            description={
+              needsApiKey
+                ? t('providers.addDesc')
+                : t('providers.addDescNoKey')
+            }
           />
           <ModalBody className="flex flex-col gap-4">
             <Select
@@ -128,19 +158,21 @@ export function AddProviderModal({
               ))}
             </Select>
             <Input label={t('providers.name')} value={label} onChange={setLabel} />
-            <Input
-              label="API Key"
-              placeholder={
-                meta.keyPlaceholderKey
-                  ? t(meta.keyPlaceholderKey)
-                  : meta.keyPlaceholder
-              }
-              type="password"
-              value={apiKey}
-              onChange={setApiKey}
-              inputDir="ltr"
-              hint={t('providers.keyHint')}
-            />
+            {needsApiKey ? (
+              <Input
+                label="API Key"
+                placeholder={
+                  meta.keyPlaceholderKey
+                    ? t(meta.keyPlaceholderKey)
+                    : meta.keyPlaceholder
+                }
+                type="password"
+                value={apiKey}
+                onChange={setApiKey}
+                inputDir="ltr"
+                hint={t('providers.keyHint')}
+              />
+            ) : null}
             {meta.needsAccountId ? (
               <Input
                 label="Account ID"
@@ -151,27 +183,31 @@ export function AddProviderModal({
                 hint={t('providers.accountIdHint')}
               />
             ) : null}
-            <Input
-              label="API Base URL"
-              placeholder="https://mail.example.com"
-              value={apiBaseUrl}
-              onChange={setApiBaseUrl}
-              inputDir="ltr"
-              hint={
-                meta.needsBaseUrl
-                  ? t('providers.resendBaseUrlHint')
-                  : t('providers.optionalBaseUrlHint')
-              }
-            />
+            {allowsBaseUrl ? (
+              <Input
+                label="API Base URL"
+                placeholder="https://mail.example.com"
+                value={apiBaseUrl}
+                onChange={setApiBaseUrl}
+                inputDir="ltr"
+                hint={
+                  meta.needsBaseUrl
+                    ? t('providers.resendBaseUrlHint')
+                    : t('providers.optionalBaseUrlHint')
+                }
+              />
+            ) : null}
             <p className="text-caption-1-regular text-text-tertiary">
               {t(meta.hintKey)}
             </p>
-            <label className="flex items-center justify-between gap-2">
-              <span className="text-body-regular text-text-secondary">
-                {t('providers.setDefault')}
-              </span>
-              <Switch isSelected={isDefault} onChange={setIsDefault} />
-            </label>
+            {canSend ? (
+              <label className="flex items-center justify-between gap-2">
+                <span className="text-body-regular text-text-secondary">
+                  {t('providers.setDefault')}
+                </span>
+                <Switch isSelected={isDefault} onChange={setIsDefault} />
+              </label>
+            ) : null}
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>

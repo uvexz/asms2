@@ -48,6 +48,7 @@ export type ProviderKind =
   | 'mailtrap'
   | 'plunk'
   | 'reloop'
+  | 'cloudflare'
   | 'custom'
 
 export const PROVIDER_KINDS: {
@@ -59,8 +60,16 @@ export const PROVIDER_KINDS: {
   keyPlaceholder: string
   keyPlaceholderKey?: TranslationKey<'admin'>
   hintKey: TranslationKey<'admin'>
+  /** 需要填写 API Key（默认 true） */
+  needsApiKey?: boolean
   needsAccountId?: boolean
   needsBaseUrl?: boolean
+  /** 允许填写可选的 API Base URL（默认 true） */
+  allowsBaseUrl?: boolean
+  /** 是否支持发信（默认 true） */
+  canSend?: boolean
+  /** 是否支持通过服务商 API 自动发现/创建域名（默认 true） */
+  domainApi?: boolean
 }[] = [
   {
     id: 'resend',
@@ -115,6 +124,17 @@ export const PROVIDER_KINDS: {
     hintKey: 'providersAdmin.hintReloop',
   },
   {
+    id: 'cloudflare',
+    label: 'Cloudflare Email Routing',
+    name: 'Cloudflare Email Routing',
+    keyPlaceholder: '',
+    hintKey: 'providersAdmin.hintCloudflare',
+    needsApiKey: false,
+    allowsBaseUrl: false,
+    canSend: false,
+    domainApi: false,
+  },
+  {
     id: 'custom',
     label: 'Resend-compatible',
     labelKey: 'providersAdmin.labelResendCompatible',
@@ -125,3 +145,7 @@ export const PROVIDER_KINDS: {
     needsBaseUrl: true,
   },
 ]
+
+export function providerKindMeta(kind: ProviderKind) {
+  return PROVIDER_KINDS.find((item) => item.id === kind)
+}

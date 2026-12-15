@@ -6,6 +6,7 @@ export type ProviderKind =
   | 'mailtrap'
   | 'plunk'
   | 'reloop'
+  | 'cloudflare'
   | 'custom'
 
 export interface ProviderCapabilities {
@@ -180,6 +181,11 @@ export class ProviderError extends Error {
 export interface MailProvider {
   kind: ProviderKind
   capabilities: ProviderCapabilities
+  /**
+   * 是否需要在服务商配置里保存 API Key。默认为 true；
+   * Cloudflare Email Routing 这类纯收件、无需凭据的服务商设为 false。
+   */
+  requiresApiKey?: boolean
 
   send: (
     message: OutboundMessage,
@@ -209,7 +215,10 @@ export interface MailProvider {
     rawBody: string,
     headers: Record<string, string>,
     config: ProviderRuntimeConfig,
-  ) => VerifiedWebhookEvent | VerifiedWebhookEvent[]
+  ) =>
+    | VerifiedWebhookEvent
+    | VerifiedWebhookEvent[]
+    | Promise<VerifiedWebhookEvent | VerifiedWebhookEvent[]>
 
   /** 列出账号下已有的域名；未实现时后台不会提示导入 */
   listDomains?: (

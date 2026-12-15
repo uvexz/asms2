@@ -64,6 +64,7 @@ export function AddWebhookModal({
 
   const selectedKind =
     providers.find((item) => item.id === providerId)?.kind ?? 'resend'
+  const isCloudflare = selectedKind === 'cloudflare'
   const callbackUrl =
     reservedId && providerId
       ? `${origin}/api/webhooks/${selectedKind}/${reservedId}`
@@ -81,7 +82,9 @@ export function AddWebhookModal({
               ? t('providers.secretHintPlunk')
               : selectedKind === 'reloop'
                 ? t('providers.secretHintReloop')
-                : t('providers.secretHintResend')
+                : selectedKind === 'cloudflare'
+                  ? t('providers.secretHintCloudflare')
+                  : t('providers.secretHintResend')
 
   async function submit() {
     if (!providerId || !secret.trim()) {
@@ -123,7 +126,11 @@ export function AddWebhookModal({
         <>
           <ModalHeader
             title={t('providers.newWebhookTitle')}
-            description={t('providers.newWebhookDesc')}
+            description={
+              isCloudflare
+                ? t('providers.newWebhookDescCloudflare')
+                : t('providers.newWebhookDesc')
+            }
           />
           <ModalBody className="flex flex-col gap-4">
             <Select
@@ -141,7 +148,9 @@ export function AddWebhookModal({
             <Input label={t('providers.name')} value={label} onChange={setLabel} />
             <div className="flex flex-col gap-2 rounded-lg bg-background-secondary-default px-3 py-2">
               <span className="text-caption-1-regular text-text-tertiary">
-                {t('providers.callbackAddress')}
+                {isCloudflare
+                  ? t('providers.callbackAddressCloudflare')
+                  : t('providers.callbackAddress')}
               </span>
               {reservedId ? (
                 providerId ? (
