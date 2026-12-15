@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 
 import { ThemeToggle } from '#/components/application/theme/theme-toggle'
 
@@ -68,6 +69,7 @@ export function LegalPage({
   contactEmail,
   other,
 }: LegalPageProps) {
+  const { t } = useTranslation('marketing')
   const year = new Date().getFullYear()
 
   return (
@@ -76,7 +78,7 @@ export function LegalPage({
         <header className="flex items-center justify-between gap-4 pt-6 md:pt-8">
           <Link
             to="/"
-            aria-label={`${siteName} 首页`}
+            aria-label={t('legal.homeAria', { site: siteName })}
             className="flex items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
             {logoUrl ? (
@@ -96,14 +98,14 @@ export function LegalPage({
               to="/"
               className="rounded-sm px-1 text-body-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
-              返回首页
+              {t('legal.backHome')}
             </Link>
           </div>
         </header>
 
         <main className="flex-1 pt-14 pb-16 md:pt-20 md:pb-24">
           <p className="text-caption-1-semibold text-text-tertiary">
-            协议与声明
+            {t('legal.agreements')}
           </p>
           <h1 className="mt-3 text-title-1-medium tracking-[-0.01em] text-text-primary md:text-display-4-medium">
             {title}
@@ -112,11 +114,11 @@ export function LegalPage({
             {summary}
           </p>
           <p className="mt-3 font-mono text-caption-2-regular text-text-tertiary">
-            最后更新：{updatedAt}
+            {t('legal.lastUpdated', { date: updatedAt })}
           </p>
 
           <div className="mt-10 grid gap-10 md:mt-14 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
-            <nav aria-label="目录" className="hidden lg:block">
+            <nav aria-label={t('legal.contents')} className="hidden lg:block">
               <div className="sticky top-10 flex flex-col gap-1.5 border-s border-separator-border ps-4">
                 {sections.map((section, index) => (
                   <a
