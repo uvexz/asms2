@@ -254,10 +254,7 @@ function AdminProviders() {
         {!providers.isLoading &&
         !providers.isError &&
         (providers.data ?? []).length === 0 ? (
-          <EmptyHint>
-            暂未配置邮件服务商，请先添加 Resend、AhaSend、UnitPost
-            等任一服务商密钥以启用收发功能
-          </EmptyHint>
+          <EmptyHint>{t('providers.empty')}</EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-3">

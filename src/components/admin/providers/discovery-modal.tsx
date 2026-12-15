@@ -81,8 +81,7 @@ export function DiscoveryModal({
                 ))}
               </div>
               <p className="text-caption-1-regular text-text-tertiary">
-                导入后将保留该域名在服务商处的验证状态与 DNS
-                记录；默认允许创建新邮箱，收发开关默认关闭，请前往「域名管理」按需开启。
+                {t('providers.importHint')}
               </p>
             </ModalBody>
             <ModalFooter>
