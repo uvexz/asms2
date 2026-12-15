@@ -32,20 +32,17 @@ interface LandingPageProps {
 }
 
 /** 60 → 一小时，120 → 两小时，30 → 30 分钟：站点把 TTL 改了，文案跟着改。 */
-function ttlLabel(
-  minutes: number,
-  t: (key: never, options?: never) => string,
-) {
-  if (minutes === 60) return t('marketing:landing.ttlHour' as never)
-  if (minutes === 120) return t('marketing:landing.ttlTwoHours' as never)
+function ttlLabel(minutes: number, t: (...args: never[]) => unknown) {
+  const tr = t as unknown as (
+    key: string,
+    options?: Record<string, unknown>,
+  ) => string
+  if (minutes === 60) return tr('marketing:landing.ttlHour')
+  if (minutes === 120) return tr('marketing:landing.ttlTwoHours')
   if (minutes > 60 && minutes % 60 === 0) {
-    return t('marketing:landing.ttlHours' as never, {
-      count: minutes / 60,
-    } as never)
+    return tr('marketing:landing.ttlHours', { count: minutes / 60 })
   }
-  return t('marketing:landing.ttlMinutes' as never, {
-    count: minutes,
-  } as never)
+  return tr('marketing:landing.ttlMinutes', { count: minutes })
 }
 
 function Mark() {
@@ -171,9 +168,9 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
     site?.siteDescription ?? t('landing.heroDesc', { site: siteName, ttl: '' })
   const registrationEnabled = site?.registrationEnabled ?? true
   const ttl = ttlLabel(site?.tempTtlMinutes ?? 60, t)
-  const limits = t('landing.limits' as never, {
+  const limits = t('landing.limits', {
     returnObjects: true,
-  } as never) as unknown as { title: string; note: string }[]
+  }) as unknown as { title: string; note: string }[]
   const year = new Date().getFullYear()
 
   return (
