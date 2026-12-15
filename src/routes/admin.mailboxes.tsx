@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiDeleteBinLine, RiSearchLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -27,7 +28,7 @@ import type { AdminMailboxFilters } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/mailboxes')({
-  head: pageHead('邮箱管理 · 管理后台'),
+  head: pageHead('admin:mailboxesAdmin.pageTitle'),
   component: AdminMailboxes,
 })
 
@@ -37,11 +38,11 @@ type KindFilter = AdminMailboxFilters['kind']
 type StatusFilter = AdminMailboxFilters['status']
 type MailboxStatus = 'active' | 'expired' | 'disabled' | 'deleted'
 
-const STATUS_LABEL: Record<MailboxStatus, string> = {
-  active: '正常',
-  expired: '已过期',
-  disabled: '已停用',
-  deleted: '已删除',
+const STATUS_KEYS: Record<MailboxStatus, string> = {
+  active: 'mailboxesAdmin.statusActive',
+  expired: 'mailboxesAdmin.statusExpired',
+  disabled: 'mailboxesAdmin.statusDisabled',
+  deleted: 'mailboxesAdmin.statusDeleted',
 }
 
 const STATUS_CHIP_COLOR: Record<MailboxStatus, ChipColor> = {
@@ -57,6 +58,7 @@ function readableAddress(address: string) {
 }
 
 function AdminMailboxes() {
+  const { t, i18n } = useTranslation('admin')
   const queryClient = useQueryClient()
   const [q, setQ] = useState('')
   const [search, setSearch] = useState('')
@@ -154,7 +156,9 @@ function AdminMailboxes() {
       return
     }
     toast.success(
-      result.data.status === 'disabled' ? '邮箱已停用' : '邮箱已启用',
+      result.data.status === 'disabled'
+        ? t('mailboxesAdmin.statusDisabled')
+        : t('mailboxesAdmin.statusActive'),
     )
     await refresh()
   }
@@ -166,7 +170,7 @@ function AdminMailboxes() {
       toast.error(result.error.message)
       throw new Error(result.error.message)
     }
-    toast.success('邮箱已删除')
+    toast.success(t('mailboxesAdmin.statusDeleted'))
     setDeleting(null)
     await refresh()
   }
@@ -179,27 +183,27 @@ function AdminMailboxes() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="邮箱管理"
-        description="查看本站所有邮箱。停用后该地址不再收信，用户侧不能继续使用收发；删除会墓碑化地址并进入保留期。"
+        title={t('mailboxesAdmin.title')}
+        description={t('mailboxesAdmin.description')}
         actions={
           <div className="flex items-end gap-2">
             <Input
-              aria-label="搜索邮箱"
-              placeholder="搜索邮箱或用户"
+              aria-label={t('mailboxesAdmin.searchAria')}
+              placeholder={t('mailboxesAdmin.searchPlaceholder')}
               className="w-full sm:w-64"
               leadingIcon={RiSearchLine}
               value={q}
               onChange={setQ}
             />
             <Button variant="secondary" size="small" onClick={submitSearch}>
-              搜索
+              {t('mailboxesAdmin.search')}
             </Button>
           </div>
         }
       >
         <div className="mb-4 flex flex-wrap items-end gap-2">
           <Select
-            aria-label="邮箱类型"
+            aria-label={t('mailboxesAdmin.kindAria')}
             size="sm"
             selectedKey={kind}
             onSelectionChange={(key) => {
@@ -208,12 +212,14 @@ function AdminMailboxes() {
               resetPage()
             }}
           >
-            <SelectItem id="all">全部类型</SelectItem>
-            <SelectItem id="permanent">主邮箱</SelectItem>
-            <SelectItem id="temp">别名邮箱</SelectItem>
+            <SelectItem id="all">{t('mailboxesAdmin.allKinds')}</SelectItem>
+            <SelectItem id="permanent">
+              {t('mailboxesAdmin.permanent')}
+            </SelectItem>
+            <SelectItem id="temp">{t('mailboxesAdmin.temp')}</SelectItem>
           </Select>
           <Select
-            aria-label="邮箱状态"
+            aria-label={t('mailboxesAdmin.statusAria')}
             size="sm"
             selectedKey={status}
             onSelectionChange={(key) => {
@@ -222,14 +228,22 @@ function AdminMailboxes() {
               resetPage()
             }}
           >
-            <SelectItem id="all">全部状态</SelectItem>
-            <SelectItem id="active">正常</SelectItem>
-            <SelectItem id="expired">已过期</SelectItem>
-            <SelectItem id="disabled">已停用</SelectItem>
-            <SelectItem id="deleted">已删除</SelectItem>
+            <SelectItem id="all">{t('mailboxesAdmin.allStatuses')}</SelectItem>
+            <SelectItem id="active">
+              {t('mailboxesAdmin.statusActive')}
+            </SelectItem>
+            <SelectItem id="expired">
+              {t('mailboxesAdmin.statusExpired')}
+            </SelectItem>
+            <SelectItem id="disabled">
+              {t('mailboxesAdmin.statusDisabled')}
+            </SelectItem>
+            <SelectItem id="deleted">
+              {t('mailboxesAdmin.statusDeleted')}
+            </SelectItem>
           </Select>
           <Select
-            aria-label="所属域名"
+            aria-label={t('mailboxesAdmin.domainAria')}
             size="sm"
             selectedKey={domainId ?? 'all'}
             onSelectionChange={(key) => {
@@ -238,7 +252,7 @@ function AdminMailboxes() {
               resetPage()
             }}
           >
-            <SelectItem id="all">全部域名</SelectItem>
+            <SelectItem id="all">{t('mailboxesAdmin.allDomains')}</SelectItem>
             {(domains.data ?? []).map((item) => (
               <SelectItem key={item.id} id={item.id} textValue={item.hostname}>
                 {item.hostname}
@@ -256,14 +270,16 @@ function AdminMailboxes() {
         {query.isError ? (
           <ErrorState
             error={query.error}
-            title="邮箱列表加载失败"
+            title={t('mailboxesAdmin.loadFailed')}
             onRetry={() => void query.refetch()}
           />
         ) : null}
 
         {!query.isLoading && !query.isError && rows.length === 0 ? (
           <EmptyHint>
-            {filtering ? '没有匹配的邮箱' : '本站还没有创建任何邮箱'}
+            {filtering
+              ? t('mailboxesAdmin.emptyFiltered')
+              : t('mailboxesAdmin.empty')}
           </EmptyHint>
         ) : null}
 
@@ -287,18 +303,28 @@ function AdminMailboxes() {
                         {address}
                       </span>
                       <Chip color={row.kind === 'permanent' ? 'blue' : 'cyan'}>
-                        {row.kind === 'permanent' ? '主邮箱' : '别名邮箱'}
+                        {row.kind === 'permanent'
+                          ? t('mailboxesAdmin.permanent')
+                          : t('mailboxesAdmin.temp')}
                       </Chip>
-                      {row.retained ? <Chip color="purple">已保留</Chip> : null}
+                      {row.retained ? (
+                        <Chip color="purple">
+                          {t('mailboxesAdmin.retained')}
+                        </Chip>
+                      ) : null}
                       <Chip color={STATUS_CHIP_COLOR[row.status]}>
-                        {STATUS_LABEL[row.status]}
+                        {t(STATUS_KEYS[row.status] as never)}
                       </Chip>
                       <Chip variant="caption" color="gray">
-                        邮件 {row.messageCount}
+                        {t('mailboxesAdmin.messageCount', {
+                          count: row.messageCount,
+                        })}
                       </Chip>
                       {row.unreadCount > 0 ? (
                         <Chip variant="caption" color="blue">
-                          未读 {row.unreadCount}
+                          {t('mailboxesAdmin.unreadCount', {
+                            count: row.unreadCount,
+                          })}
                         </Chip>
                       ) : null}
                       {row.displayName ? (
@@ -310,7 +336,10 @@ function AdminMailboxes() {
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption-1-regular text-text-tertiary">
                       <span className="min-w-0 break-all">
-                        所有者 {row.ownerName || '未知用户'}
+                        {t('mailboxesAdmin.owner', {
+                          name:
+                            row.ownerName || t('mailboxesAdmin.unknownUser'),
+                        })}
                         {row.ownerEmail ? (
                           <>
                             {' · '}
@@ -318,13 +347,22 @@ function AdminMailboxes() {
                           </>
                         ) : null}
                       </span>
-                      <span>域名 {row.domain || '—'}</span>
-                      <span>创建于 {formatDateTime(row.createdAt)}</span>
                       <span>
-                        最近收信{' '}
-                        {row.lastReceivedAt
-                          ? formatDateTime(row.lastReceivedAt)
-                          : '—'}
+                        {t('mailboxesAdmin.domainLabel', {
+                          domain: row.domain || '—',
+                        })}
+                      </span>
+                      <span>
+                        {t('mailboxesAdmin.createdAt', {
+                          time: formatDateTime(row.createdAt, i18n.language),
+                        })}
+                      </span>
+                      <span>
+                        {t('mailboxesAdmin.lastReceived', {
+                          time: row.lastReceivedAt
+                            ? formatDateTime(row.lastReceivedAt, i18n.language)
+                            : '—',
+                        })}
                       </span>
                       {row.kind === 'temp' &&
                       !row.retained &&
@@ -336,11 +374,17 @@ function AdminMailboxes() {
                               : undefined
                           }
                         >
-                          考察期至 {formatDateTime(row.expiresAt)}
+                          {t('mailboxesAdmin.expiresAt', {
+                            time: formatDateTime(row.expiresAt, i18n.language),
+                          })}
                         </span>
                       ) : null}
                       {row.status === 'deleted' && row.deletedAt !== null ? (
-                        <span>删除于 {formatDateTime(row.deletedAt)}</span>
+                        <span>
+                          {t('mailboxesAdmin.deletedAt', {
+                            time: formatDateTime(row.deletedAt, i18n.language),
+                          })}
+                        </span>
                       ) : null}
                     </div>
                   </div>
@@ -353,14 +397,16 @@ function AdminMailboxes() {
                         disabled={busyId === row.id}
                         onClick={() => void toggle(row)}
                       >
-                        {row.status === 'disabled' ? '启用' : '停用'}
+                        {row.status === 'disabled'
+                          ? t('mailboxesAdmin.enable')
+                          : t('mailboxesAdmin.disable')}
                       </Button>
                     ) : null}
                     {row.status !== 'deleted' ? (
                       <Button
                         size="small"
                         variant="ghost"
-                        aria-label={`删除邮箱 ${address}`}
+                        aria-label={t('mailboxesAdmin.deleteAria', { address })}
                         onClick={() => setDeleting({ id: row.id, address })}
                       >
                         <RiDeleteBinLine className="size-4" aria-hidden />
@@ -380,7 +426,7 @@ function AdminMailboxes() {
             count={rows.length}
             hasMore={query.data?.hasMore}
             onChange={setOffset}
-            unit="个邮箱"
+            unit={t('mailboxesAdmin.unit')}
             total={total}
           />
         ) : null}
@@ -391,13 +437,13 @@ function AdminMailboxes() {
         onOpenChange={(next) => {
           if (!next) setDeleting(null)
         }}
-        title="删除邮箱"
+        title={t('mailboxesAdmin.deleteTitle')}
         description={
           deleting
-            ? `确定删除「${deleting.address}」吗？删除后该地址立即停止收发，用户侧也会隐藏；邮件会随已删除邮箱的保留期一并清理。`
+            ? t('mailboxesAdmin.deleteConfirm', { address: deleting.address })
             : ''
         }
-        pendingLabel="删除中…"
+        pendingLabel={t('mailboxesAdmin.deleting')}
         onConfirm={remove}
       />
       <AlertDialog
@@ -405,15 +451,17 @@ function AdminMailboxes() {
         onOpenChange={(open) => {
           if (!open) setConfirming(null)
         }}
-        title="停用邮箱"
+        title={t('mailboxesAdmin.disableTitle')}
         description={
           confirming
-            ? `确定停用「${confirming.address}」吗？停用后该邮箱立即停止收信；用户仍可查看、导出并删除该邮箱。`
+            ? t('mailboxesAdmin.disableConfirm', {
+                address: confirming.address,
+              })
             : ''
         }
-        confirmLabel="停用"
-        cancelLabel="取消"
-        pendingLabel="处理中…"
+        confirmLabel={t('mailboxesAdmin.disable')}
+        cancelLabel={t('mailboxesAdmin.cancel')}
+        pendingLabel={t('mailboxesAdmin.processing')}
         onConfirm={async () => {
           if (!confirming) return
           const target = confirming
