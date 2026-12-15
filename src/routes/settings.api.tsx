@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { RiBookOpenLine, RiKey2Line, RiLinksLine } from '@remixicon/react'
 
 import { ApiKeyPanel } from '#/components/developer/api-key-panel'
@@ -9,19 +10,20 @@ import { cx } from '#/utils/cx'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/settings/api')({
-  head: pageHead('API 访问 · 个人设置'),
+  head: pageHead('settings:api.pageTitle'),
   component: ApiPage,
 })
 
 const rootApi = getRouteApi('__root__')
 
 const SECTIONS = [
-  { id: 'api-keys', label: 'API Key', icon: RiKey2Line },
-  { id: 'bitwarden', label: 'Bitwarden 集成', icon: RiLinksLine },
-  { id: 'docs', label: 'API 文档', icon: RiBookOpenLine },
+  { id: 'api-keys', labelKey: 'api.apiKeys', icon: RiKey2Line },
+  { id: 'bitwarden', labelKey: 'api.bitwarden', icon: RiLinksLine },
+  { id: 'docs', labelKey: 'api.docs', icon: RiBookOpenLine },
 ] as const
 
 function ApiPage() {
+  const { t } = useTranslation('settings')
   const { site } = rootApi.useLoaderData()
   // 服务端渲染时没有 window;先留空,水合后取真实 origin,避免把 localhost 写死
   const [baseUrl, setBaseUrl] = useState('')
@@ -33,18 +35,19 @@ function ApiPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-title-2-medium text-text-primary">API 访问</h2>
+        <h2 className="text-title-2-medium text-text-primary">
+          {t('api.heading')}
+        </h2>
         <p className="mt-1 text-body-regular text-text-secondary">
-          管理 API Key、查看接口文档,并在 Bitwarden 中使用 addy.io
-          兼容接口创建别名邮箱
+          {t('api.description')}
         </p>
       </div>
 
       <nav
-        aria-label="本页导航"
+        aria-label={t('api.navLabel')}
         className="flex flex-wrap items-center gap-1 rounded-2xl border border-border-button-default bg-background-secondary-default p-1"
       >
-        {SECTIONS.map(({ id, label, icon: Icon }) => (
+        {SECTIONS.map(({ id, labelKey, icon: Icon }) => (
           <a
             key={id}
             href={`#${id}`}
@@ -55,7 +58,7 @@ function ApiPage() {
             )}
           >
             <Icon className="size-4" aria-hidden />
-            {label}
+            {t(labelKey as never)}
           </a>
         ))}
       </nav>
