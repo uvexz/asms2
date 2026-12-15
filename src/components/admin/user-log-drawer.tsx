@@ -591,7 +591,7 @@ function ActivityItem({ row }: { row: ActivityRow }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <p className="text-body-regular text-text-primary">
-            {activityLabel(row.action, t as never)}
+            {activityLabel(row.action, t)}
           </p>
           {failed ? (
             <Chip variant="caption" color="rose">
