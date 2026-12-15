@@ -58,7 +58,7 @@ function ApiPage() {
             )}
           >
             <Icon className="size-4" aria-hidden />
-            {t(labelKey as never)}
+            {t(labelKey)}
           </a>
         ))}
       </nav>

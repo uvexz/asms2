@@ -42,13 +42,14 @@ import { queryKeys } from '#/lib/query-keys'
 import { cx } from '#/utils/cx'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
+import type { TranslationKey } from '#/i18n/types'
 
 export const Route = createFileRoute('/admin/domains')({
   head: pageHead('admin:domains.pageTitle'),
   component: AdminDomains,
 })
 
-const STATUS_KEYS: Record<string, string> = {
+const STATUS_KEYS: Partial<Record<string, TranslationKey<'admin'>>> = {
   pending: 'domains.statusPending',
   verified: 'domains.statusVerified',
   failed: 'domains.statusFailed',
@@ -106,6 +107,11 @@ function moveId(
 
 function AdminDomains() {
   const { t } = useTranslation('admin')
+
+  function statusLabel(status: string) {
+    const key = STATUS_KEYS[status]
+    return key ? t(key) : status
+  }
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -174,9 +180,7 @@ function AdminDomains() {
     }
     toast.success(
       t('domains.verifyStatus', {
-        status: STATUS_KEYS[result.data.status]
-          ? t(STATUS_KEYS[result.data.status] as never)
-          : result.data.status,
+        status: statusLabel(result.data.status),
       }),
     )
     await refresh()
@@ -397,6 +401,11 @@ function DomainCard({
   onUpdate: (id: string, patch: Record<string, unknown>) => Promise<void>
 }) {
   const { t } = useTranslation('admin')
+
+  function statusLabel(status: string) {
+    const key = STATUS_KEYS[status]
+    return key ? t(key) : status
+  }
   const [expanded, setExpanded] = useState(false)
   const records = parseDnsRecords(item.dnsRecordsJson)
   const panelId = `domain-panel-${item.id}`
@@ -467,9 +476,7 @@ function DomainCard({
                   : 'yellow'
             }
           >
-            {STATUS_KEYS[item.status]
-              ? t(STATUS_KEYS[item.status] as never)
-              : item.status}
+            {statusLabel(item.status)}
           </Chip>
           <Chip color="gray">{item.providerLabel}</Chip>
           <Chip color={item.allowPermanentCreate ? 'blue' : 'neutral'}>

@@ -23,6 +23,7 @@ import { queryKeys } from '#/lib/query-keys'
 import { unwrap } from '#/lib/api'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
+import type { TranslationKey } from '#/i18n/types'
 import { SPAM_PROVIDER_PRESETS } from '#/lib/spam-providers'
 import type { SpamProviderPreset } from '#/lib/spam-providers'
 import {
@@ -37,7 +38,7 @@ export const Route = createFileRoute('/settings/spam')({
   component: SpamPage,
 })
 
-const ACTION_KEYS: Record<SpamAction, string> = {
+const ACTION_KEYS: Record<SpamAction, TranslationKey<'settings'>> = {
   spam: 'spam.actionSpam',
   trash: 'spam.actionTrash',
   archive: 'spam.actionArchive',
@@ -259,7 +260,7 @@ function SpamPage() {
 
           <p className="text-pretty text-caption-1-regular text-text-tertiary">
             {t('spam.actionExplain', {
-              action: t(ACTION_KEYS[action] as never),
+              action: t(ACTION_KEYS[action]),
             })}
           </p>
 

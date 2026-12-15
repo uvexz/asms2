@@ -174,6 +174,7 @@ export const mail = {
       failed: '寄送失敗',
       uncertain: '結果未知，請核對服務商後台',
     },
+    statusAt: '{{status}}（{{time}}）',
     body: {
       title: '內文',
       view: '內文檢視',

@@ -21,13 +21,14 @@ import { formatDateTime, unwrap } from '#/lib/api'
 import { auditActionKey } from '#/lib/audit-labels'
 import { queryKeys } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
+import type { TranslationKey } from '#/i18n/types'
 
 export const Route = createFileRoute('/admin/logs')({
   head: pageHead('admin:logs.pageTitle'),
   component: AdminLogs,
 })
 
-const TARGET_TYPE_KEYS: Record<string, string> = {
+const TARGET_TYPE_KEYS: Partial<Record<string, TranslationKey<'admin'>>> = {
   auth_provider: 'logs.targetAuthProvider',
   domain: 'logs.targetDomain',
   level_upgrade_code: 'logs.targetUpgradeCode',
@@ -39,14 +40,14 @@ const TARGET_TYPE_KEYS: Record<string, string> = {
   webhook: 'logs.targetWebhook',
 }
 
-const WEBHOOK_STATUS_KEYS: Record<string, string> = {
+const WEBHOOK_STATUS_KEYS: Partial<Record<string, TranslationKey<'admin'>>> = {
   processed: 'logs.webhookProcessed',
   failed: 'logs.webhookFailed',
   ignored: 'logs.webhookIgnored',
   received: 'logs.webhookReceived',
 }
 
-const UNROUTED_REASON_KEYS: Record<string, string> = {
+const UNROUTED_REASON_KEYS: Partial<Record<string, TranslationKey<'admin'>>> = {
   unknown: 'logs.reasonUnknown',
   expired: 'logs.reasonExpired',
   domain_disabled: 'logs.reasonDomainDisabled',
@@ -57,7 +58,7 @@ const UNROUTED_REASON_KEYS: Record<string, string> = {
   spam: 'logs.reasonSpam',
 }
 
-function targetTypeKey(type: string | null): string | null {
+function targetTypeKey(type: string | null): TranslationKey<'admin'> | null {
   return type ? (TARGET_TYPE_KEYS[type] ?? null) : null
 }
 
@@ -69,6 +70,21 @@ function AdminLogs() {
   const { t, i18n } = useTranslation('admin')
   const [tab, setTab] = useState<Tab>('audit')
   const [offset, setOffset] = useState(0)
+
+  function actionLabel(action: string) {
+    const key = auditActionKey(action)
+    return key ? t(key) : action
+  }
+
+  function webhookStatusLabel(status: string) {
+    const key = WEBHOOK_STATUS_KEYS[status]
+    return key ? t(key) : status
+  }
+
+  function unroutedReasonLabel(reason: string) {
+    const key = UNROUTED_REASON_KEYS[reason]
+    return key ? t(key) : reason
+  }
 
   const audit = useQuery({
     queryKey: queryKeys.admin.audit(offset),
@@ -158,33 +174,36 @@ function AdminLogs() {
           <>
             <div className="flex flex-col divide-y divide-separator-border">
               {tab === 'audit'
-                ? audit.data?.rows.map((row) => (
-                    <div
-                      key={row.id}
-                      className="flex items-center justify-between gap-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-body-regular text-text-primary">
-                          {t(auditActionKey(row.action) as never)}
-                          {row.targetId ? (
-                            <span className="text-text-tertiary">
-                              {' '}
-                              · {row.targetId}
-                            </span>
-                          ) : null}
-                        </p>
-                        <p className="truncate text-caption-1-regular text-text-tertiary">
-                          {row.actorEmail ?? t('logs.system')} ·{' '}
-                          {formatDateTime(row.createdAt, i18n.language)}
-                        </p>
+                ? audit.data?.rows.map((row) => {
+                    const targetKey = targetTypeKey(row.targetType)
+                    return (
+                      <div
+                        key={row.id}
+                        className="flex items-center justify-between gap-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-body-regular text-text-primary">
+                            {actionLabel(row.action)}
+                            {row.targetId ? (
+                              <span className="text-text-tertiary">
+                                {' '}
+                                · {row.targetId}
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="truncate text-caption-1-regular text-text-tertiary">
+                            {row.actorEmail ?? t('logs.system')} ·{' '}
+                            {formatDateTime(row.createdAt, i18n.language)}
+                          </p>
+                        </div>
+                        <Chip className="shrink-0" color="gray">
+                          {targetKey
+                            ? t(targetKey)
+                            : (row.targetType ?? t('logs.system'))}
+                        </Chip>
                       </div>
-                      <Chip className="shrink-0" color="gray">
-                        {targetTypeKey(row.targetType)
-                          ? t(targetTypeKey(row.targetType) as never)
-                          : (row.targetType ?? t('logs.system'))}
-                      </Chip>
-                    </div>
-                  ))
+                    )
+                  })
                 : null}
 
               {tab === 'webhook'
@@ -212,9 +231,7 @@ function AdminLogs() {
                               : 'gray'
                         }
                       >
-                        {WEBHOOK_STATUS_KEYS[row.status]
-                          ? t(WEBHOOK_STATUS_KEYS[row.status] as never)
-                          : row.status}
+                        {webhookStatusLabel(row.status)}
                       </Chip>
                     </div>
                   ))
@@ -253,9 +270,7 @@ function AdminLogs() {
                         </p>
                       </div>
                       <Chip className="shrink-0" color="yellow">
-                        {UNROUTED_REASON_KEYS[row.reason]
-                          ? t(UNROUTED_REASON_KEYS[row.reason] as never)
-                          : row.reason}
+                        {unroutedReasonLabel(row.reason)}
                       </Chip>
                     </div>
                   ))

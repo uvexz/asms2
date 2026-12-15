@@ -18,11 +18,12 @@ import {
 /* ------------------------------------------------------------- sessions ui */
 
 import type { SessionView } from '#/server/fns/account'
+import type { Translate } from '#/i18n/types'
 
 /** 把 UA 压成人能读的设备名；识别不出就截断原文，避免长串撑爆列表 */
 function describeDevice(
   userAgent: string | null | undefined,
-  t: (key: string) => string,
+  t: Translate<'settings'>,
 ): string {
   const ua = userAgent?.trim()
   if (!ua) return t('security.unknownDevice')
@@ -149,7 +150,7 @@ export function SessionsSection() {
             >
               <div className="flex min-w-0 flex-col">
                 <span className="flex items-center gap-2 truncate text-body-medium text-text-primary">
-                  {describeDevice(row.userAgent, t as never)}
+                  {describeDevice(row.userAgent, t)}
                   {row.id === currentId ? (
                     <Chip color="blue">{t('security.currentDevice')}</Chip>
                   ) : null}

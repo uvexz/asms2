@@ -367,7 +367,7 @@ Authorization: Bearer $ASMS_API_KEY`}
                       {row.status}
                     </td>
                     <td className="px-3 py-2 align-top text-caption-1-regular text-text-secondary">
-                      {t(row.descriptionKey as never)}
+                      {t(row.descriptionKey)}
                     </td>
                   </tr>
                 ))}

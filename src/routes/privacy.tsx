@@ -9,6 +9,7 @@ import {
 } from '#/components/marketing/legal-page'
 import type { LegalSection } from '#/components/marketing/legal-page'
 import { pageHead } from '#/lib/page-title'
+import type { ArrayTranslationKey } from '#/i18n/types'
 
 const rootApi = getRouteApi('__root__')
 
@@ -20,8 +21,8 @@ export const Route = createFileRoute('/privacy')({
 function PrivacyPage() {
   const { site } = rootApi.useLoaderData()
   const { t } = useTranslation('marketing')
-  const list = (key: string): string[] =>
-    t(key as never, { returnObjects: true } as never) as unknown as string[]
+  const list = (key: ArrayTranslationKey<'marketing'>): string[] =>
+    t(key, { returnObjects: true }) as unknown as string[]
 
   const sections: LegalSection[] = [
     {

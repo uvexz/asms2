@@ -146,13 +146,13 @@ export function AddMethodModal({
             >
               {available.map((id) => (
                 <SelectItem key={id} id={id}>
-                  {t(METHOD_META[id].labelKey as never)}
+                  {t(METHOD_META[id].labelKey)}
                 </SelectItem>
               ))}
             </Select>
 
             <p className="text-caption-1-regular text-text-tertiary">
-              {t(meta.hintKey as never)}
+              {t(meta.hintKey)}
             </p>
 
             {isOAuth(selected ?? '') ? (
@@ -305,7 +305,7 @@ export function EditMethodModal({
         <>
           <ModalHeader
             title={t('authAdmin.editTitle', {
-              name: meta ? t(meta.labelKey as never) : t('authAdmin.empty'),
+              name: meta ? t(meta.labelKey) : t('authAdmin.empty'),
             })}
             description={t('authAdmin.editDesc')}
           />

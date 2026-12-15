@@ -1,6 +1,6 @@
 # 实现状态
 
-最后更新：2026-12-14
+最后更新：2026-12-15
 
 ## 1. 已完成
 
@@ -8,7 +8,8 @@
 
 | 模块     | 状态 | 说明                                                                                                                   |
 | -------- | ---- | ---------------------------------------------------------------------------------------------------------------------- |
-| 基础工程 | ✅   | BoardUI 组件与样式、`#/` 与 `@/` 别名、libSQL 驱动                                                                     |
+| 基础工程 | ✅   | BoardUI 组件与样式、`#/` 别名、libSQL 驱动                                                                             |
+| 国际化   | ✅   | 简体中文 / 繁體中文 / English；cookie + Accept-Language，SSR 按语言渲染，系统邮件与 Telegram 文案跟随语言              |
 | 认证     | ✅   | 邮箱密码（可开关邮箱验证、注册域名白名单）、动态 Google/GitHub/OIDC、Passkey、第三方账号绑定、admin 角色、对外 API Key |
 | 站点配置 | ✅   | 站点资料、注册开关、考察期、保留策略、时区（配额与前缀长度在等级中配置）                                               |
 | 邮箱     | ✅   | 主/别名创建、配额、域名级新建开关、软删与冷却                                                                          |
@@ -45,7 +46,6 @@
 | 管理员读信 UI | 不提供；`admin_can_read_mail` 列仅因 SQLite 迁移约束保留，已废弃                                    |
 | 邮箱变更验证  | 改地址要走的验证流程没做。找回密码已经有了（`/forgot-password`、`/reset-password`，走系统邮件通道） |
 | Telegram 群组 | 只支持私聊；回复推送已支持发信                                                                      |
-| i18n          | 仅中文，BoardUI 内置文案用字典翻译                                                                  |
 
 ## 4. 已知风险与运维注意
 
@@ -85,7 +85,7 @@
 - 域名：一域一商，新建权限按域名、按类型各管各的。
 - 权限：管理员默认读不到正文、不能代发，也不做邮箱共享。
 - 实时性：SSE + 轮询兜底；多实例部署时事件总线不跨实例，靠轮询收敛。
-- 前端：只做中文，写信支持 Markdown（工具栏 + 预览），纯文本模式按空行转段落。
+- 前端：原定只做中文（2026-12-15 已完成三语化，见第 22 节），写信支持 Markdown（工具栏 + 预览），纯文本模式按空行转段落。
 - Telegram：Webhook 接入（固定路径 + Secret 请求头）、绑定码 10 分钟一次性、只支持私聊、推送 best-effort。允许在 TG 里删别名邮箱，主邮箱和邮件不删。
 
 ## 7. 2026-11-21 安全审计修复
@@ -191,7 +191,7 @@
 
 ## 16. 2026-12-10 下一轮施工（P0 + 客户端 + 运维）
 
-无新迁移；`app_meta` 复用现有表。清单与勾选见 [next-build.md](./next-build.md)。
+无新迁移；`app_meta` 复用现有表。清单与结果见下。
 
 - **P0 修复**：Webhook 超限改为 413 并写 `webhook_event(failed, payload_too_large)`；`uncertain` 发件可按幂等键查询并在设置页列出；停用的别名邮箱纳入过期回收；底部回复补 `inReplyTo`；`Reply-To` 用于回复目标；发件附件不再伪装可下载；附件下载复用邮箱可见性；会话取最近 50 封并返回总数；线程计数过滤不可见邮箱；引导管理员无条件要求邮箱验证；停用邮箱可读可删。
 - **客户端**：写信支持附件与密送；回复全部/转发；新写信草稿存本机并可恢复/清除；侧栏星标/未读视图；列表计数、轮询、未读同步、阅读器滚动修正；落地页与条款文案对齐。
@@ -239,7 +239,7 @@
 
 ## 21. 2026-12-14 全量审计修复
 
-完整报告见 [audits/2026-12-14-full-audit.md](./audits/2026-12-14-full-audit.md)。需要发布时执行 `db:migrate`（0032 性能索引）。
+2026-12-14 执行了一次全量审计并逐项修复（修复摘要如下）。需要发布时执行 `db:migrate`（0032 性能索引）。
 
 - **引导管理员**：验证邮件对 `BOOTSTRAP_ADMIN_EMAIL` 候选账号无条件发送，修复默认配置下永远无法提权的问题；`/verify-email` 对该账号开放重发入口。
 - **安全**：用户级反垃圾 Base URL 复用 SSRF 校验并禁止跳转/回显响应体；修改 Base URL 必须重填 Key；账号注销显式删除 `spam_filter`；拦截 Better Auth 通用 `/unlink-account` 对 credential 的解绑；恢复敏感端点会话新鲜度（设备列表改走自建 server fn）；密码重置撤销 API Key 与 Passkey；地址冷却期按墓碑自身类型计算。
@@ -247,3 +247,12 @@
 - **数据与缓存**：邮件头按字段截断后序列化；SSE 重连带 `Last-Event-ID`、不再永久放弃；补齐 send/mailbox/mail.changed 的失效；设置/等级/认证缓存在 TTL 到期后强制重载；sweep 租约加 owner token 并每小时才做一次 FTS 孤儿清理。
 - **UI/UX**：写信 Tab 不再截获焦点；修复 `⌘K` 冲突与命令面板跨路由丢失；发送晚返回不再关闭新窗口、网络错误进入待确认；管理端高风险操作加确认与 pending 复位；Switch 补可访问名称；暗色次级/三级文本对比度提升；创建邮箱错误态、命令面板滚动淡出、主区域 landmark 等。
 - **运维/测试**：生产环境启动校验必需变量与占位值；CI 用 production 构建并冒烟启动 Node 产物；移除 `db:push`/`db:pull`；seed-demo 拒绝远程库；purge-orphans 远程库需 `--yes`；新增注销、SSRF、租约回归测试与性能索引。
+
+## 22. 2026-12-15 i18n 收尾与类型债清理
+
+无新迁移（0033 `telegram_link.locale` 已随三语迁移加入）。
+
+- **类型债**：`NAMESPACES` 补齐 `mail` / `developer` / `marketing`（此前遗漏导致 `t` 类型不完整）；新增 `src/i18n/types.ts` 提供 `TranslationKey<Ns>`、`ArrayTranslationKey<Ns>` 与 `Translate<Ns>`；UI 与路由里的 i18n `as never` 全部清除，改为给 key 映射表、辅助函数参数标类型；`auditActionKey` 未知 action 返回 `null`，由调用方回退显示原始 action。
+- **残留硬编码**：写信状态时间改用本地化模板 `compose.statusAt` 并按当前语言格式化日期；用户日志列表分隔符改用 `userLog.listSeparator`；Telegram 通知的标签冒号改用 `telegram.labels.separator`（英文不再出现全角冒号）。
+- **测试**：新增 `tests/unit/i18n-locales.test.ts`（三语 key 集合、叶子非空、插值变量一致、命名空间覆盖）、`tests/unit/i18n-behavior.test.ts`（locale 归一、`Accept-Language` 解析、实例隔离、系统邮件与 Telegram 文案跟随语言）、`tests/unit/i18n-server.test.ts`（cookie 优先于请求头、非法值回退、请求上下文缺失回退）。
+- **文档**：README、`docs/status.md`、`docs/development.md` 同步三语支持与 i18n 开发约定，移除指向不存在文件的链接（`docs/audits/`、`docs/next-build.md`）。

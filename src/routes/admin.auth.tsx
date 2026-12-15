@@ -217,7 +217,7 @@ function AdminAuth() {
                       ? t('authAdmin.on')
                       : t('authAdmin.off'),
                   })
-                : t(meta.hintKey as never)
+                : t(meta.hintKey)
 
             return (
               <div
@@ -231,7 +231,7 @@ function AdminAuth() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-body-medium text-text-primary">
-                        {method.displayName || t(meta.labelKey as never)}
+                        {method.displayName || t(meta.labelKey)}
                       </p>
                       <p className="truncate text-caption-1-regular text-text-tertiary">
                         {detail}
@@ -269,7 +269,7 @@ function AdminAuth() {
                       size="small"
                       variant="ghost"
                       aria-label={t('authAdmin.deleteAria', {
-                        name: method.displayName || t(meta.labelKey as never),
+                        name: method.displayName || t(meta.labelKey),
                       })}
                       onClick={() => setDeleting(method)}
                     >
@@ -355,7 +355,7 @@ function AdminAuth() {
             ? t('authAdmin.disableMethodConfirm', {
                 name:
                   confirmDisable.displayName ||
-                  t(methodMeta(confirmDisable.kind).labelKey as never),
+                  t(methodMeta(confirmDisable.kind).labelKey),
               })
             : ''
         }
@@ -379,8 +379,7 @@ function AdminAuth() {
           deleting
             ? t('authAdmin.deleteMethodConfirm', {
                 name:
-                  deleting.displayName ||
-                  t(methodMeta(deleting.kind).labelKey as never),
+                  deleting.displayName || t(methodMeta(deleting.kind).labelKey),
               })
             : ''
         }

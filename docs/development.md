@@ -37,6 +37,7 @@ src/
     fns/                # 面板 server functions
   routes/               # /login /mail /settings* /admin/* /api/*
   lib/                  # 客户端查询与格式化
+  i18n/                 # react-i18next 资源（zh-CN / zh-TW / en）、类型与 SSR 语言解析
 drizzle/                # 迁移（提交）
 scripts/seed-demo.ts    # 仅本地演示
 ```
@@ -104,7 +105,14 @@ src/routes / src/components → server/fns → server/{mail,webhooks,jobs} → p
 - 类名合并用 `#/utils/cx`；图标从 `@remixicon/react` 传组件引用。
 - 完整规则见根目录 [AGENTS.md](../AGENTS.md) 的 BoardUI 块。
 
-## 8. 质量门
+## 8. 多语言（i18n）
+
+- 支持 `zh-CN`（默认）、`zh-TW`、`en`。资源在 `src/i18n/locales/<locale>/<namespace>.ts`，由 `src/i18n/resources.ts` 汇总；三种语言的 key 集合与插值变量必须一致（测试会检查）。
+- 组件用 `useTranslation('namespace')` 或 `useTranslation(['a', 'b'])`，`t` 的 key 受 `CustomTypeOptions` 类型约束。动态 key 映射表用 `Record<K, TranslationKey<'ns'>>` 标注，传给辅助函数的 `t` 用 `Translate<'ns'>`（见 `src/i18n/types.ts`）；数组型文案用 `ArrayTranslationKey<'ns'>` 配 `returnObjects: true`。不要用 `as never` 绕过类型检查。
+- 服务端请求期语言用 `getServerLocale()`（cookie → `Accept-Language` → 默认），系统邮件与 Telegram 用 `getServerT(locale)`；SSR 在 `src/routes/__root.tsx` 注入 `I18nextProvider` 并设置 `<html lang>`。
+- 新增文案时三种语言同时补齐，再跑 `bun run test`（i18n 测试会校验 key 集合、插值变量与服务端语言解析）。
+
+## 9. 质量门
 
 提交前：
 

@@ -161,8 +161,8 @@ export function DangerZoneSection() {
         isKeyboardDismissDisabled={deleting}
       >
         <ModalHeader
-          title={t(current.titleKey as never)}
-          description={t(current.descKey as never)}
+          title={t(current.titleKey)}
+          description={t(current.descKey)}
           icon={RiErrorWarningLine}
           tone="danger"
           showCloseButton={false}

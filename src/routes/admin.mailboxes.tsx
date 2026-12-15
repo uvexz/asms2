@@ -27,6 +27,7 @@ import { queryKeys } from '#/lib/query-keys'
 import type { AdminMailboxFilters } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
+import type { TranslationKey } from '#/i18n/types'
 
 export const Route = createFileRoute('/admin/mailboxes')({
   head: pageHead('admin:mailboxesAdmin.pageTitle'),
@@ -39,7 +40,7 @@ type KindFilter = AdminMailboxFilters['kind']
 type StatusFilter = AdminMailboxFilters['status']
 type MailboxStatus = 'active' | 'expired' | 'disabled' | 'deleted'
 
-const STATUS_KEYS: Record<MailboxStatus, string> = {
+const STATUS_KEYS: Record<MailboxStatus, TranslationKey<'admin'>> = {
   active: 'mailboxesAdmin.statusActive',
   expired: 'mailboxesAdmin.statusExpired',
   disabled: 'mailboxesAdmin.statusDisabled',
@@ -314,7 +315,7 @@ function AdminMailboxes() {
                         </Chip>
                       ) : null}
                       <Chip color={STATUS_CHIP_COLOR[row.status]}>
-                        {t(STATUS_KEYS[row.status] as never)}
+                        {t(STATUS_KEYS[row.status])}
                       </Chip>
                       <Chip variant="caption" color="gray">
                         {t('mailboxesAdmin.messageCount', {

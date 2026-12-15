@@ -35,6 +35,7 @@ import { formatDateTime, unwrap } from '#/lib/api'
 import { auditActionKey } from '#/lib/audit-labels'
 import { queryKeys } from '#/lib/query-keys'
 import { cx } from '#/utils/cx'
+import type { Translate, TranslationKey } from '#/i18n/types'
 
 const LOG_PAGE_SIZE = 50
 
@@ -56,7 +57,7 @@ type IconComponent = ComponentType<{
 }>
 type ActivityFilter = 'all' | 'account' | 'mailbox' | 'mail' | 'security'
 
-const FILTERS: { id: ActivityFilter; labelKey: string }[] = [
+const FILTERS: { id: ActivityFilter; labelKey: TranslationKey<'admin'> }[] = [
   { id: 'all', labelKey: 'userLog.filterAll' },
   { id: 'account', labelKey: 'userLog.filterAccount' },
   { id: 'mailbox', labelKey: 'userLog.filterMailbox' },
@@ -64,7 +65,7 @@ const FILTERS: { id: ActivityFilter; labelKey: string }[] = [
   { id: 'security', labelKey: 'userLog.filterSecurity' },
 ]
 
-const ACTIVITY_KEYS: Record<string, string> = {
+const ACTIVITY_KEYS: Partial<Record<string, TranslationKey<'admin'>>> = {
   'auth.sign_in': 'userLog.activitySignIn',
   'mailbox.create': 'userLog.activityMailboxCreate',
   'mailbox.delete': 'userLog.activityMailboxDelete',
@@ -79,7 +80,9 @@ const ACTIVITY_KEYS: Record<string, string> = {
   'account.self_delete': 'userLog.activityAccountSelfDelete',
 }
 
-const MAILBOX_STATUS_KEYS: Record<string, string> = {
+const MAILBOX_STATUS_KEYS: Partial<
+  Record<string, TranslationKey<'admin'>>
+> = {
   active: 'userLog.statusActive',
   expired: 'userLog.statusExpired',
   disabled: 'userLog.statusDisabled',
@@ -104,12 +107,10 @@ function activityCategory(action: string): Exclude<ActivityFilter, 'all'> {
 
 function activityLabel(
   action: string,
-  t: (key: never) => string,
+  t: Translate<'admin'>,
 ): string {
-  const key = ACTIVITY_KEYS[action]
-  return key
-    ? String(t(key as never))
-    : String(t(auditActionKey(action) as never))
+  const key = ACTIVITY_KEYS[action] ?? auditActionKey(action)
+  return key ? String(t(key)) : action
 }
 
 function activityIcon(action: string): IconComponent {
@@ -134,7 +135,7 @@ function readString(value: unknown, max = 160): string | null {
 function activitySummary(
   action: string,
   detail: Record<string, unknown> | null,
-  t: (key: never, options?: never) => string,
+  t: Translate<'admin'>,
 ): string | null {
   if (!detail) return null
   switch (action) {
@@ -142,14 +143,13 @@ function activitySummary(
     case 'mailbox.delete':
       return readString(detail.address)
     case 'mail.send': {
-      const subject =
-        readString(detail.subject) ?? t('userLog.noSubject' as never)
+      const subject = readString(detail.subject) ?? t('userLog.noSubject')
       const to = Array.isArray(detail.to)
         ? detail.to
             .map((item) => readString(item, 320))
             .filter((item): item is string => Boolean(item))
             .slice(0, 3)
-            .join('、')
+            .join(t('userLog.listSeparator'))
         : ''
       return to ? `${subject} → ${to}` : subject
     }
@@ -253,6 +253,11 @@ function UserLogContent({
 }) {
   const { t, i18n } = useTranslation('admin')
   const [filter, setFilter] = useState<ActivityFilter>('all')
+
+  function mailboxStatusLabel(status: string) {
+    const key = MAILBOX_STATUS_KEYS[status]
+    return key ? t(key) : status
+  }
 
   const query = useInfiniteQuery({
     queryKey: [...queryKeys.admin.users.log(userId), 'pages'],
@@ -386,7 +391,7 @@ function UserLogContent({
           >
             {FILTERS.map((item) => (
               <SegmentedControlItem key={item.id} id={item.id}>
-                {t(item.labelKey as never)}
+                {t(item.labelKey)}
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
@@ -527,9 +532,7 @@ function UserLogContent({
                     variant="caption"
                     color={MAILBOX_STATUS_COLORS[item.status] ?? 'gray'}
                   >
-                    {MAILBOX_STATUS_KEYS[item.status]
-                      ? t(MAILBOX_STATUS_KEYS[item.status] as never)
-                      : item.status}
+                    {mailboxStatusLabel(item.status)}
                   </Chip>
                 </div>
               </div>
@@ -573,7 +576,7 @@ function SectionTitle({ title, hint }: { title: string; hint?: string }) {
 function ActivityItem({ row }: { row: ActivityRow }) {
   const { t, i18n } = useTranslation('admin')
   const Icon = activityIcon(row.action)
-  const summary = activitySummary(row.action, row.detail, t as never)
+  const summary = activitySummary(row.action, row.detail, t)
   const failed = row.action.endsWith('_failed')
 
   return (
@@ -626,12 +629,13 @@ function AuditItem({ row }: { row: AuditRow }) {
   const { t, i18n } = useTranslation('admin')
   const summary = auditMetaSummary(row.meta)
   const isAdmin = row.direction === 'admin'
+  const actionKey = auditActionKey(row.action)
 
   return (
     <div className="flex flex-col gap-0.5 py-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <p className="text-body-regular text-text-primary">
-          {t(auditActionKey(row.action) as never)}
+          {actionKey ? t(actionKey) : row.action}
         </p>
         <Chip variant="caption" color={isAdmin ? 'blue' : 'neutral'}>
           {isAdmin

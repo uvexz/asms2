@@ -180,6 +180,7 @@ export const mail = {
       failed: 'Send failed',
       uncertain: 'Result unknown; check the provider dashboard',
     },
+    statusAt: '{{status}} ({{time}})',
     body: {
       title: 'Body',
       view: 'Body view',

@@ -23,8 +23,9 @@ import {
   removeBlockEntryFn,
 } from '#/server/fns/mail'
 import type { BlockEntryView, BlockKind } from '#/server/mail/blocklist'
+import type { TranslationKey } from '#/i18n/types'
 
-const KIND_KEYS: Record<BlockKind, string> = {
+const KIND_KEYS: Record<BlockKind, TranslationKey<'settings'>> = {
   address: 'blocklist.kindAddress',
   domain: 'blocklist.kindDomain',
   pattern: 'blocklist.kindPattern',
@@ -183,9 +184,7 @@ export function BlocklistSection() {
                     >
                       {labelOf(entry)}
                     </span>
-                    <Chip color="gray">
-                      {t(KIND_KEYS[entry.kind] as never)}
-                    </Chip>
+                    <Chip color="gray">{t(KIND_KEYS[entry.kind])}</Chip>
                   </div>
                   <span className="text-caption-1-regular text-text-tertiary">
                     {t('blocklist.blockedOn', {

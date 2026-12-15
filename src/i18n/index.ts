@@ -55,7 +55,11 @@ export function translateForLocale(
   key: string,
   options?: Record<string, unknown>,
 ): string {
-  return String(getI18n(normalizeLocale(locale)).t(key, options as never))
+  const t = getI18n(normalizeLocale(locale)).t as unknown as (
+    key: string,
+    options?: Record<string, unknown>,
+  ) => string
+  return String(t(key, options))
 }
 
 // 兜底导出：调用方明确需要英文资源类型时使用

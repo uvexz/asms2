@@ -106,14 +106,14 @@ export function renderInboundNotification(
       : t('telegram:kind.permanent')
   const lines = [
     `<b>${escapeHtml(t('telegram:inbound.title', { kind }))}</b>`,
-    `${escapeHtml(t('telegram:labels.to'))}：<code>${escapeHtml(input.mailboxAddress)}</code>`,
-    `${escapeHtml(t('telegram:labels.from'))}：${escapeHtml(from)}`,
-    `${escapeHtml(t('telegram:labels.subject'))}：${escapeHtml(input.subject?.trim() || t('telegram:labels.noSubject'))}`,
+    `${escapeHtml(t('telegram:labels.to'))}${escapeHtml(t('telegram:labels.separator'))}<code>${escapeHtml(input.mailboxAddress)}</code>`,
+    `${escapeHtml(t('telegram:labels.from'))}${escapeHtml(t('telegram:labels.separator'))}${escapeHtml(from)}`,
+    `${escapeHtml(t('telegram:labels.subject'))}${escapeHtml(t('telegram:labels.separator'))}${escapeHtml(input.subject?.trim() || t('telegram:labels.noSubject'))}`,
   ]
 
   if (input.code) {
     lines.push(
-      `${escapeHtml(t('telegram:labels.code'))}：<b>${escapeHtml(input.code)}</b>`,
+      `${escapeHtml(t('telegram:labels.code'))}${escapeHtml(t('telegram:labels.separator'))}<b>${escapeHtml(input.code)}</b>`,
     )
   }
 
@@ -149,16 +149,16 @@ export function renderMessageDetail(input: MessageDetailInput): string {
     : input.fromAddress
   const head = [
     `<b>${escapeHtml(input.subject?.trim() || t('telegram:labels.noSubject'))}</b>`,
-    `${escapeHtml(t('telegram:labels.from'))}：${escapeHtml(from)}`,
-    `${escapeHtml(t('telegram:labels.to'))}：${escapeHtml(input.mailboxAddress)}`,
+    `${escapeHtml(t('telegram:labels.from'))}${escapeHtml(t('telegram:labels.separator'))}${escapeHtml(from)}`,
+    `${escapeHtml(t('telegram:labels.to'))}${escapeHtml(t('telegram:labels.separator'))}${escapeHtml(input.mailboxAddress)}`,
   ]
   if (input.to.length > 1) {
     head.push(
-      `${escapeHtml(t('telegram:labels.otherRecipients'))}：${escapeHtml(input.to.slice(1).join(', '))}`,
+      `${escapeHtml(t('telegram:labels.otherRecipients'))}${escapeHtml(t('telegram:labels.separator'))}${escapeHtml(input.to.slice(1).join(', '))}`,
     )
   }
   head.push(
-    `${escapeHtml(t('telegram:labels.time'))}：${escapeHtml(formatShortTime(input.receivedAt, input.timezone, input.locale))}`,
+    `${escapeHtml(t('telegram:labels.time'))}${escapeHtml(t('telegram:labels.separator'))}${escapeHtml(formatShortTime(input.receivedAt, input.timezone, input.locale))}`,
   )
   if (input.attachmentCount > 0) {
     head.push(

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { TranslationKey } from './types'
 
 /**
  * BoardUI 模板文案的翻译器：`TemplateCopyProvider` 以英文源串为键，
@@ -8,11 +9,8 @@ export function useAuthTemplateTranslator(): (text: string) => string {
   const { t } = useTranslation('auth')
   return (text: string) =>
     String(
-      t(
-        `templateCopy.${text}` as never,
-        {
-          defaultValue: text,
-        } as never,
-      ),
+      t(`templateCopy.${text}` as TranslationKey<'auth'>, {
+        defaultValue: text,
+      }),
     )
 }

@@ -741,6 +741,7 @@ export const admin = {
   userLog: {
     drawerTitle: '用户日志',
     close: '关闭',
+    listSeparator: '、',
     loadFailed: '用户日志加载失败',
     admin: '管理员',
     banned: '已封禁',

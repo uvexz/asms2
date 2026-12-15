@@ -4,6 +4,7 @@ export const telegram = {
     temp: 'Alias',
   },
   labels: {
+    separator: ': ',
     to: 'To',
     from: 'From',
     subject: 'Subject',

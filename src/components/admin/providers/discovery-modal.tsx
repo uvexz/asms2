@@ -29,6 +29,10 @@ export function DiscoveryModal({
     ? state.domains.length > 0 && state.selected.length === state.domains.length
     : false
   const someSelected = state ? state.selected.length > 0 && !allSelected : false
+  function statusLabel(status: string) {
+    const key = DOMAIN_STATUS_KEYS[status]
+    return key ? t(key) : status
+  }
 
   return (
     <Modal isOpen={Boolean(state)} onOpenChange={onOpenChange} size="lg">
@@ -75,9 +79,7 @@ export function DiscoveryModal({
                       <span dir="ltr">{item.hostname}</span>
                     </Checkbox>
                     <Chip color={DOMAIN_STATUS_COLOR[item.status] ?? 'gray'}>
-                      {DOMAIN_STATUS_KEYS[item.status]
-                        ? t(DOMAIN_STATUS_KEYS[item.status] as never)
-                        : item.status}
+                      {statusLabel(item.status)}
                     </Chip>
                   </div>
                 ))}

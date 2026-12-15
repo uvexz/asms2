@@ -23,6 +23,7 @@ import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { listSsoAccountsFn, unlinkSsoAccountFn } from '#/server/fns/account'
 import { localizeError } from '#/i18n/errors'
+import type { TranslationKey } from '#/i18n/types'
 
 const routeApi = getRouteApi('/settings/security')
 
@@ -48,7 +49,7 @@ const SSO_ICONS: Record<SsoKind, ComponentType<{ className?: string }>> = {
 }
 
 /** OAuth 回调失败时 better-auth 会带 `?error=<code>` 回到本页 */
-const SSO_ERROR_KEYS: Record<string, string> = {
+const SSO_ERROR_KEYS: Partial<Record<string, TranslationKey<'settings'>>> = {
   email_does_not_match: 'security.ssoEmailMismatch',
   account_already_linked_to_different_user: 'security.ssoAlreadyLinked',
   unable_to_link_account: 'security.ssoUnableToLink',
@@ -83,9 +84,10 @@ export function SsoSection() {
     if (!key || handled.current === key) return
     handled.current = key
     if (search.error) {
+      const errorKey = SSO_ERROR_KEYS[search.error]
       toast.error(
-        SSO_ERROR_KEYS[search.error]
-          ? t(SSO_ERROR_KEYS[search.error] as never)
+        errorKey
+          ? t(errorKey)
           : t('security.ssoLinkFailed', { error: search.error }),
       )
     } else {

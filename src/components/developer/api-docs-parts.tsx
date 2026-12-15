@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Chip } from '#/components/base/badges/chip'
 import type { ChipColor } from '#/components/base/badges/chip'
+import type { TranslationKey } from '#/i18n/types'
 
 export interface Field {
   name: string
@@ -113,7 +114,7 @@ export function SubHeading({ children }: { children: ReactNode }) {
 export const ERROR_ROWS: {
   code: string
   status: string
-  descriptionKey: string
+  descriptionKey: TranslationKey<'developer'>
 }[] = [
   {
     code: 'unauthorized',

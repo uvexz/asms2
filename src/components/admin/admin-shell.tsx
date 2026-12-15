@@ -20,8 +20,14 @@ import {
 import { IconButton } from '#/components/base/buttons/icon-button'
 import { NavShell } from '#/components/shell/nav-shell'
 import type { NavShellItem } from '#/components/shell/nav-shell'
+import type { TranslationKey } from '#/i18n/types'
 
-const NAV: { to: string; labelKey: string; icon: typeof RiMailLine; exact?: boolean }[] = [
+const NAV: {
+  to: string
+  labelKey: TranslationKey<'admin'>
+  icon: typeof RiMailLine
+  exact?: boolean
+}[] = [
   { to: '/admin', labelKey: 'nav.overview', icon: RiShieldKeyholeLine, exact: true },
   { to: '/admin/site', labelKey: 'nav.site', icon: RiSettings4Line },
   { to: '/admin/domains', labelKey: 'nav.domains', icon: RiGlobalLine },
@@ -41,7 +47,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin')
   const items: NavShellItem[] = NAV.map((item) => ({
     to: item.to as NavShellItem['to'],
-    label: t(item.labelKey as never),
+    label: t(item.labelKey),
     icon: item.icon,
     exact: item.exact,
   }))

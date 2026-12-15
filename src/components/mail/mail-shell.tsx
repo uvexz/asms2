@@ -59,6 +59,7 @@ import { queryKeys } from '#/lib/query-keys'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { removeMailboxFn } from '#/server/fns/mail'
 import { localizeError } from '#/i18n/errors'
+import type { Translate } from '#/i18n/types'
 
 import { ComposeModal } from './compose-modal'
 import { ComposeContext } from './compose-context'
@@ -173,7 +174,7 @@ function RailContent({
           <SidebarNavButton
             key={folder.key}
             icon={folder.icon}
-            label={t(folder.labelKey as never)}
+            label={t(folder.labelKey)}
             active={search.folder === folder.key}
             onClick={() => select({ folder: folder.key, messageId: undefined })}
             trailing={
@@ -249,14 +250,14 @@ function RailContent({
               {permanent.length > 0 ? (
                 <ComboBoxSection title={t('permanent')}>
                   {permanent.map((item) =>
-                    renderMailboxOption(item, t as never, i18n.language),
+                    renderMailboxOption(item, t, i18n.language),
                   )}
                 </ComboBoxSection>
               ) : null}
               {temp.length > 0 ? (
                 <ComboBoxSection title={t('temp')}>
                   {temp.map((item) =>
-                    renderMailboxOption(item, t as never, i18n.language),
+                    renderMailboxOption(item, t, i18n.language),
                   )}
                 </ComboBoxSection>
               ) : null}
@@ -399,7 +400,7 @@ function RailContent({
 
 function renderMailboxOption(
   item: MailboxView,
-  t: (key: never, options?: never) => string,
+  t: Translate<['mail', 'common']>,
   locale: string,
 ) {
   const expired = item.status === 'expired'
@@ -420,13 +421,13 @@ function renderMailboxOption(
             {item.retained ? (
               <>
                 <RiCheckLine className="size-3 text-accent-600" aria-hidden />
-                {t('mail:retained' as never)}
+                {t('mail:retained')}
               </>
             ) : (
               <>
                 <RiTimeLine className="size-3" aria-hidden />
                 {expired
-                  ? t('mail:expired' as never)
+                  ? t('mail:expired')
                   : remainingLabel(item.expiresAt, locale)}
               </>
             )}

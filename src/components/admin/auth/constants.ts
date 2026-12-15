@@ -7,6 +7,8 @@ import {
   RiMailLine,
 } from '@remixicon/react'
 
+import type { TranslationKey } from '#/i18n/types'
+
 export type LoginMethodKind = 'email' | 'google' | 'github' | 'oidc' | 'passkey'
 
 export interface LoginMethodRow {
@@ -23,7 +25,11 @@ export interface LoginMethodRow {
 
 export const METHOD_META: Record<
   LoginMethodKind,
-  { labelKey: string; icon: ComponentType<{ className?: string }>; hintKey: string }
+  {
+    labelKey: TranslationKey<'admin'>
+    icon: ComponentType<{ className?: string }>
+    hintKey: TranslationKey<'admin'>
+  }
 > = {
   email: {
     labelKey: 'authAdmin.methodEmail',

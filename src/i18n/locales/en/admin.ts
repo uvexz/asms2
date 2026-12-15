@@ -777,6 +777,7 @@ export const admin = {
   userLog: {
     drawerTitle: 'User logs',
     close: 'Close',
+    listSeparator: ', ',
     loadFailed: 'Failed to load user logs',
     admin: 'Administrator',
     banned: 'Banned',

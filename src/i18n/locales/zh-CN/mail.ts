@@ -174,6 +174,7 @@ export const mail = {
       failed: '发送失败',
       uncertain: '结果未知，请核对服务商后台',
     },
+    statusAt: '{{status}}（{{time}}）',
     body: {
       title: '正文',
       view: '正文视图',

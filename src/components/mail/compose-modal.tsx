@@ -14,7 +14,7 @@ import {
 } from '#/components/base/modal/modal'
 import { Select, SelectItem } from '#/components/base/select/select'
 import { toast } from '#/components/base/toast/toast'
-import { formatBytes, quotaQuery } from '#/lib/api'
+import { formatBytes, formatDateTime, quotaQuery } from '#/lib/api'
 import {
   MAX_HTML_CHARS,
   MAX_MARKDOWN_CHARS,
@@ -79,7 +79,7 @@ export function ComposeModal({
   /** 本机草稿按用户隔离，避免共享浏览器上串号 */
   draftOwnerId?: string
 }) {
-  const { t } = useTranslation(['mail', 'common'])
+  const { t, i18n } = useTranslation(['mail', 'common'])
   const queryClient = useQueryClient()
   const quota = useQuery({ ...quotaQuery, enabled: isOpen })
   // 发件与发送附件权限按等级解析；加载完成前不禁用，最终以服务端校验为准
@@ -405,9 +405,10 @@ export function ComposeModal({
       uncertain: t('compose.status.uncertain'),
     }
     setStatusText(
-      `${labels[result.data.status] ?? result.data.status}（${new Date(
-        result.data.updatedAt,
-      ).toLocaleString()}）`,
+      t('compose.statusAt', {
+        status: labels[result.data.status] ?? result.data.status,
+        time: formatDateTime(result.data.updatedAt, i18n.language),
+      }),
     )
   }
 

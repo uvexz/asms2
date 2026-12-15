@@ -18,6 +18,7 @@ import { isValidTimeZone } from '#/lib/timezone'
 import type { SiteSettings } from '#/server/settings'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
+import type { TranslationKey } from '#/i18n/types'
 
 export const Route = createFileRoute('/admin/site')({
   head: pageHead('admin:site.pageTitle'),
@@ -26,8 +27,8 @@ export const Route = createFileRoute('/admin/site')({
 
 const NUMBER_FIELDS: {
   key: keyof SiteSettings
-  labelKey: string
-  hintKey?: string
+  labelKey: TranslationKey<'admin'>
+  hintKey?: TranslationKey<'admin'>
 }[] = [
   {
     key: 'tempTtlMinutes',
@@ -56,8 +57,8 @@ const NUMBER_FIELDS: {
 
 const BOOLEAN_FIELDS: {
   key: keyof SiteSettings
-  labelKey: string
-  hintKey?: string
+  labelKey: TranslationKey<'admin'>
+  hintKey?: TranslationKey<'admin'>
 }[] = [
   {
     key: 'registrationEnabled',
@@ -240,8 +241,8 @@ function AdminSite() {
           {NUMBER_FIELDS.map((field) => (
             <Input
               key={String(field.key)}
-              label={t(field.labelKey as never)}
-              hint={field.hintKey ? t(field.hintKey as never) : undefined}
+              label={t(field.labelKey)}
+              hint={field.hintKey ? t(field.hintKey) : undefined}
               type="number"
               value={String(form[field.key] ?? 0)}
               onChange={(value) => set(field.key, Number(value || 0) as never)}
@@ -269,16 +270,16 @@ function AdminSite() {
             >
               <div>
                 <p className="text-body-medium text-text-primary">
-                  {t(field.labelKey as never)}
+                  {t(field.labelKey)}
                 </p>
                 {field.hintKey ? (
                   <p className="text-caption-1-regular text-text-tertiary">
-                    {t(field.hintKey as never)}
+                    {t(field.hintKey)}
                   </p>
                 ) : null}
               </div>
               <Switch
-                aria-label={t(field.labelKey as never)}
+                aria-label={t(field.labelKey)}
                 isSelected={Boolean(form[field.key])}
                 onChange={(selected) => set(field.key, selected as never)}
               />

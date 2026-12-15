@@ -132,7 +132,7 @@ export function AddProviderModal({
               label="API Key"
               placeholder={
                 meta.keyPlaceholderKey
-                  ? t(meta.keyPlaceholderKey as never)
+                  ? t(meta.keyPlaceholderKey)
                   : meta.keyPlaceholder
               }
               type="password"
@@ -164,7 +164,7 @@ export function AddProviderModal({
               }
             />
             <p className="text-caption-1-regular text-text-tertiary">
-              {t(meta.hintKey as never)}
+              {t(meta.hintKey)}
             </p>
             <label className="flex items-center justify-between gap-2">
               <span className="text-body-regular text-text-secondary">

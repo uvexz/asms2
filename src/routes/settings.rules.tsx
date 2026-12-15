@@ -30,19 +30,20 @@ import type {
 } from '#/server/mail/blocklist'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
+import type { TranslationKey } from '#/i18n/types'
 
 export const Route = createFileRoute('/settings/rules')({
   head: pageHead('settings:rules.pageTitle'),
   component: InboundRulesPage,
 })
 
-const KIND_KEYS: Record<BlockKind, string> = {
+const KIND_KEYS: Record<BlockKind, TranslationKey<'settings'>> = {
   address: 'rules.kindAddress',
   domain: 'rules.kindDomain',
   pattern: 'rules.kindPattern',
 }
 
-const ACTION_KEYS: Record<InboundRuleAction, string> = {
+const ACTION_KEYS: Record<InboundRuleAction, TranslationKey<'settings'>> = {
   archive: 'rules.actionArchive',
   star: 'rules.actionStar',
   mark_read: 'rules.actionMarkRead',
@@ -230,12 +231,8 @@ function InboundRulesSection() {
                       >
                         {formatMatch(rule.matchKind, rule.matchValue)}
                       </span>
-                      <Chip color="gray">
-                        {t(KIND_KEYS[rule.matchKind] as never)}
-                      </Chip>
-                      <Chip color="neutral">
-                        {t(ACTION_KEYS[rule.action] as never)}
-                      </Chip>
+                      <Chip color="gray">{t(KIND_KEYS[rule.matchKind])}</Chip>
+                      <Chip color="neutral">{t(ACTION_KEYS[rule.action])}</Chip>
                     </div>
                     <span className="text-caption-1-regular text-text-tertiary">
                       {rule.subjectContains

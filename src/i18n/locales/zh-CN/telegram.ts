@@ -6,6 +6,7 @@ export const telegram = {
     temp: '别名邮箱',
   },
   labels: {
+    separator: '：',
     to: '收件',
     from: '发件',
     subject: '主题',

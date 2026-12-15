@@ -486,8 +486,8 @@ async function handleReply(
         result.replayed
           ? t('telegram:status.alreadySent')
           : t('telegram:status.sent'),
-        `${t('telegram:labels.to')}：<code>${escapeHtml(result.to.join(', '))}</code>`,
-        `${t('telegram:labels.subject')}：${escapeHtml(result.subject)}`,
+        `${t('telegram:labels.to')}${t('telegram:labels.separator')}<code>${escapeHtml(result.to.join(', '))}</code>`,
+        `${t('telegram:labels.subject')}${t('telegram:labels.separator')}${escapeHtml(result.subject)}`,
       ].join('\n'),
     )
   } catch (error) {

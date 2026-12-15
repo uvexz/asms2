@@ -45,6 +45,7 @@ import {
   CREATE_MAILBOX_EVENT,
 } from '#/lib/ui-events'
 import { cx } from '#/utils/cx'
+import type { TranslationKey } from '#/i18n/types'
 
 const rootApi = getRouteApi('__root__')
 
@@ -67,7 +68,7 @@ type FolderKey =
   'inbox' | 'starred' | 'unread' | 'sent' | 'archive' | 'spam' | 'trash'
 
 const FOLDER_COMMANDS: {
-  labelKey: string
+  labelKey: TranslationKey<'common'>
   folder: FolderKey
   icon: IconComponent
 }[] = [
@@ -238,7 +239,7 @@ export function CommandPalette() {
     for (const item of FOLDER_COMMANDS) {
       result.push({
         id: `folder-${item.folder}`,
-        label: t(item.labelKey as never),
+        label: t(item.labelKey),
         group: t('commandPalette.groups.navigation'),
         icon: item.icon,
         keywords: `folder ${item.folder}`,

@@ -16,6 +16,7 @@ import { ErrorState } from '#/components/application/errors/error-state'
 import { PageSection } from '#/components/application/ui/page-section'
 import { domainsQuery } from '#/lib/api'
 import { CodeBlock } from '#/components/developer/code-block'
+import type { Translate } from '#/i18n/types'
 
 function StepRow({
   step,
@@ -41,14 +42,11 @@ function StepRow({
   )
 }
 
-function ttlLabel(
-  minutes: number,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
+function ttlLabel(minutes: number, t: Translate<'developer'>): string {
   if (minutes % 60 === 0) {
-    return t('developer:addy.ttlHours', { count: minutes / 60 })
+    return t('addy.ttlHours', { count: minutes / 60 })
   }
-  return t('developer:addy.ttlMinutes', { count: minutes })
+  return t('addy.ttlMinutes', { count: minutes })
 }
 
 export function AddyIntegrationSection({
@@ -96,7 +94,7 @@ export function AddyIntegrationSection({
           </div>
           <p className="mt-1 text-caption-1-regular text-accent-800">
             {t('addy.noForwarding', {
-              ttl: ttlLabel(tempTtlMinutes, t as never),
+              ttl: ttlLabel(tempTtlMinutes, t),
             })}
           </p>
         </div>

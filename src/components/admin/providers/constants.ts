@@ -2,6 +2,7 @@ import type {
   adminListProvidersFn,
   adminListWebhooksFn,
 } from '#/server/fns/admin'
+import type { TranslationKey } from '#/i18n/types'
 
 
 export type ProvidersResult = Awaited<ReturnType<typeof adminListProvidersFn>>
@@ -22,7 +23,9 @@ export type DiscoveryState = {
   selected: string[]
 }
 
-export const DOMAIN_STATUS_KEYS: Record<string, string> = {
+export const DOMAIN_STATUS_KEYS: Partial<
+  Record<string, TranslationKey<'admin'>>
+> = {
   pending: 'providersAdmin.statusPending',
   verified: 'providersAdmin.statusVerified',
   failed: 'providersAdmin.statusFailed',
@@ -50,12 +53,12 @@ export type ProviderKind =
 export const PROVIDER_KINDS: {
   id: ProviderKind
   label: string
-  labelKey?: string
+  labelKey?: TranslationKey<'admin'>
   name: string
-  nameKey?: string
+  nameKey?: TranslationKey<'admin'>
   keyPlaceholder: string
-  keyPlaceholderKey?: string
-  hintKey: string
+  keyPlaceholderKey?: TranslationKey<'admin'>
+  hintKey: TranslationKey<'admin'>
   needsAccountId?: boolean
   needsBaseUrl?: boolean
 }[] = [
@@ -122,4 +125,3 @@ export const PROVIDER_KINDS: {
     needsBaseUrl: true,
   },
 ]
-
