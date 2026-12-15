@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -19,6 +20,7 @@ export function EditWebhookModal({
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
+  const { t } = useTranslation('admin')
   const [label, setLabel] = useState('')
   const [secret, setSecret] = useState('')
   const [enabled, setEnabled] = useState(true)
@@ -34,7 +36,7 @@ export function EditWebhookModal({
   async function submit() {
     if (!webhook) return
     if (!label.trim()) {
-      toast.error('请填写名称')
+      toast.error(t('providers.nameRequired'))
       return
     }
     setSaving(true)
@@ -51,7 +53,7 @@ export function EditWebhookModal({
       toast.error(result.error.message)
       return
     }
-    toast.success('Webhook 已更新')
+    toast.success(t('providers.webhookUpdated'))
     setSecret('')
     onOpenChange(false)
     onSaved()
@@ -67,32 +69,32 @@ export function EditWebhookModal({
       {({ close }) => (
         <>
           <ModalHeader
-            title="编辑 Webhook 端点"
-            description="签名密钥留空表示不修改"
+            title={t('providers.editWebhookTitle')}
+            description={t('providers.editWebhookDesc')}
           />
           <ModalBody className="flex flex-col gap-4">
-            <Input label="名称" value={label} onChange={setLabel} />
+            <Input label={t('providers.name')} value={label} onChange={setLabel} />
             <Input
-              label="签名密钥"
+              label={t('providers.signingSecret')}
               type="password"
-              placeholder={webhook?.hasSecret ? '已保存，留空不修改' : ''}
+              placeholder={webhook?.hasSecret ? t('providers.secretSavedHint') : ''}
               value={secret}
               onChange={setSecret}
               inputDir="ltr"
             />
             <label className="flex items-center justify-between gap-2">
               <span className="text-body-regular text-text-secondary">
-                启用该端点
+                {t('providers.enableEndpoint')}
               </span>
               <Switch isSelected={enabled} onChange={setEnabled} />
             </label>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={close}>
-              取消
+              {t('providers.cancel')}
             </Button>
             <Button onClick={() => void submit()} disabled={saving}>
-              {saving ? '保存中…' : '保存'}
+              {saving ? t('providers.saving') : t('providers.save')}
             </Button>
           </ModalFooter>
         </>

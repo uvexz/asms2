@@ -138,6 +138,143 @@ export const admin = {
     errToggle: 'Enable at least one mailbox creation permission',
     created: 'Domain created. Configure DNS as prompted, then click Verify.',
   },
+  providers: {
+    pageTitle: 'Email providers · Admin',
+    title: 'Email providers',
+    description:
+      'Connect third-party email providers for sending and receiving. Secrets are stored encrypted; only the last four characters are shown for verification.',
+    addProvider: 'Add provider',
+    listLoadFailed: 'Failed to load providers',
+    empty:
+      'No provider is configured yet. Add a Resend, AhaSend, UnitPost, or other provider key to enable sending and receiving.',
+    deleted: 'Provider deleted',
+    webhookDeleted: 'Webhook endpoint deleted',
+    noNewDomains: 'No new domains to add under {{provider}}',
+    discoverFailed: 'Failed to discover domains: {{message}}',
+    imported: 'Added {{count}} domains',
+    kindLine: '{{kind}} · ends with {{last4}} · ',
+    capSend: 'Send',
+    capReceive: 'Receive',
+    capDomain: 'Domain API',
+    defaultSend: 'Default sender',
+    discoverDomains: 'Discover domains',
+    reading: 'Reading…',
+    edit: 'Edit',
+    deleteProviderAria: 'Delete provider {{label}}',
+    webhookTitle: 'Inbound webhooks',
+    webhookDescription:
+      'Configure inbound callbacks to receive mail collected by the provider. Creating an endpoint pre-generates the callback URL: create the webhook in the provider dashboard first, then return and save the signing secret.',
+    newEndpoint: 'New endpoint',
+    webhookLoadFailed: 'Failed to load webhooks',
+    webhookEmpty:
+      'No inbound callback endpoint is configured. To receive external mail, create an endpoint and bind it in the provider dashboard.',
+    enabled: 'Enabled',
+    disabled: 'Disabled',
+    events: 'Received {{count}} events',
+    enable: 'Enable',
+    copyUrl: 'Copy URL',
+    copyUrlSuccess: 'Webhook URL copied',
+    deleteWebhookAria: 'Delete webhook {{label}}',
+    deleteProviderTitle: 'Delete provider',
+    deleteProviderConfirm:
+      'Delete “{{label}}”? Deletion is refused while domains are still bound.',
+    deleteWebhookTitle: 'Delete webhook endpoint',
+    deleteWebhookConfirm:
+      'Delete “{{label}}”? The address stops receiving events immediately.',
+    delete: 'Delete',
+    cancel: 'Cancel',
+    deleting: 'Deleting…',
+    apiKeyRequired: 'Please enter an API Key',
+    accountIdRequired: '{{label}} requires an Account ID',
+    baseUrlRequired: 'A custom gateway requires an API Base URL',
+    added: 'Provider added',
+    discoverFailedShort: 'Could not auto-discover domains: {{message}}',
+    saveFailedNetwork: 'Save failed. Check your connection and try again.',
+    addTitle: 'Add provider',
+    addDesc:
+      'The secret is stored encrypted; only the last four characters are shown for verification (see the project docs for detailed setup).',
+    type: 'Type',
+    name: 'Name',
+    keyHint:
+      'The full secret cannot be viewed after saving; only the last four are shown',
+    accountIdHint:
+      'The account UUID from the AhaSend console → Settings, used to identify your account',
+    resendBaseUrlHint: 'Required: a Resend-compatible service URL',
+    optionalBaseUrlHint:
+      'Optional: leave blank for the official default; use this for self-hosted or proxy services',
+    setDefault: 'Set as default sender',
+    creating: 'Saving…',
+    syncing: 'Syncing domains…',
+    save: 'Save',
+    webhookDefaultLabel: 'Inbound callback',
+    secretHintAha:
+      'AhaSend: events use aha-whsec-, inbound routes use aha-rsec- (paste verbatim, do not decode)',
+    secretHintUnitPost:
+      'UnitPost: the svix key in the endpoint details, like whsec_...',
+    secretHintGroundmail:
+      'Groundmail: the secret returned only once when creating the endpoint, like whsec_... (paste verbatim, do not decode)',
+    secretHintMailtrap:
+      'Mailtrap: the signing secret in webhook details, a 32-character hex string; paste verbatim',
+    secretHintPlunk:
+      'Plunk: no signature; enter the X-Plunk-Secret value you set in the workflow webhook step (paste verbatim)',
+    secretHintReloop:
+      'Reloop: the signing secret in webhook details, like whsec_... (paste verbatim, do not decode)',
+    secretHintResend:
+      'Resend: the Signing Secret on the webhook details page, like whsec_...',
+    webhookSelectRequired: 'Select a provider and enter the signing secret',
+    webhookAddressPending:
+      'The callback URL is not ready yet. Please wait or click retry.',
+    webhookCreated: 'Endpoint created; the callback URL is now active',
+    createFailedNetwork: 'Create failed. Check your connection and try again.',
+    newWebhookTitle: 'New webhook endpoint',
+    newWebhookDesc:
+      'Opening the dialog pre-generates a dedicated callback URL. Copy it to the provider dashboard to create the webhook, then paste the signing secret back here and save. Unsaved addresses are discarded when the dialog closes.',
+    provider: 'Provider',
+    selectProvider: 'Select a provider',
+    callbackAddress:
+      'Callback URL (copy to the provider dashboard first to create the webhook)',
+    callbackCopySuccess: 'Callback URL copied',
+    selectProviderToShow: 'Select a provider to show the full URL',
+    generating: 'Generating callback URL…',
+    generateFailed: 'Failed to generate the callback URL',
+    retry: 'Retry',
+    signingSecret: 'Signing secret',
+    eventsHint:
+      'In the provider dashboard, subscribe only to mail-received and delivery-status events to reduce noise.',
+    creating2: 'Creating…',
+    discoverTitle: 'Discover provider domains',
+    discoverDesc:
+      '{{provider}} has {{count}} domains not added to this site; select the ones you want to use.',
+    selectAll: 'Select all',
+    selectedCount: 'Selected {{selected}} / {{count}}',
+    importHint:
+      'Imported domains keep their verification status and DNS records from the provider; new mailbox creation is allowed by default, while send/receive toggles are off—enable them under “Domains”.',
+    notNow: 'Not now',
+    adding: 'Adding…',
+    addSelected: 'Add selected domains ({{count}})',
+    nameRequired: 'Please enter a name',
+    updated: 'Provider updated',
+    editTitle: 'Edit provider',
+    editDesc:
+      'Leave the API Key blank to keep it; only the last four characters are shown.',
+    savedLast4: 'Saved (ends with {{last4}}); leave blank to keep',
+    newApiKey: 'Enter a new API Key',
+    optionalDefaultUrl:
+      'Optional; leave blank for the provider’s official default',
+    accountIdPlaceholder:
+      'AhaSend account UUID; leave blank for other providers',
+    accountIdHint2: 'Required for AhaSend; optional projectId for Plunk',
+    status: 'Status',
+    statusActive: 'Active',
+    statusInvalid: 'Mark invalid',
+    statusDisabled: 'Disabled',
+    saving: 'Saving…',
+    webhookUpdated: 'Webhook updated',
+    editWebhookTitle: 'Edit webhook endpoint',
+    editWebhookDesc: 'Leave the signing secret blank to keep it.',
+    secretSavedHint: 'Saved; leave blank to keep',
+    enableEndpoint: 'Enable this endpoint',
+  },
   audit: {
     webhookCreate: 'Create webhook',
     webhookUpdate: 'Update webhook',

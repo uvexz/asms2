@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   RiAddLine,
   RiDeleteBinLine,
@@ -47,11 +48,12 @@ import type {
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/providers')({
-  head: pageHead('发信服务 · 管理后台'),
+  head: pageHead('admin:providers.pageTitle'),
   component: AdminProviders,
 })
 
 function AdminProviders() {
+  const { t } = useTranslation('admin')
   const queryClient = useQueryClient()
   const [providerOpen, setProviderOpen] = useState(false)
   const [webhookOpen, setWebhookOpen] = useState(false)
@@ -130,7 +132,7 @@ function AdminProviders() {
       toast.error(result.error.message)
       throw new Error(result.error.message)
     }
-    toast.success('服务商已删除')
+    toast.success(t('providers.deleted'))
     setDeletingProvider(null)
     await refresh()
   }
@@ -144,7 +146,7 @@ function AdminProviders() {
       toast.error(result.error.message)
       throw new Error(result.error.message)
     }
-    toast.success('Webhook 端点已删除')
+    toast.success(t('providers.webhookDeleted'))
     setDeletingWebhook(null)
     await refresh()
   }
@@ -155,7 +157,7 @@ function AdminProviders() {
     domains: DiscoveredDomain[],
   ) {
     if (domains.length === 0) {
-      toast.info(`${providerLabel} 账号下没有需要添加的新域名`)
+      toast.info(t('providers.noNewDomains', { provider: providerLabel }))
       return
     }
     setDiscovery({
@@ -173,7 +175,9 @@ function AdminProviders() {
     })
     setDiscoveringId(null)
     if (!result.ok) {
-      toast.error(`发现域名失败：${result.error.message}`)
+      toast.error(
+        t('providers.discoverFailed', { message: result.error.message }),
+      )
       return
     }
     openDiscovery(providerId, providerLabel, result.data.domains)
@@ -219,7 +223,7 @@ function AdminProviders() {
       toast.error(result.error.message)
       return
     }
-    toast.success(`已添加 ${result.data.imported} 个域名`)
+    toast.success(t('providers.imported', { count: result.data.imported }))
     setDiscovery(null)
     await queryClient.invalidateQueries({ queryKey: queryKeys.admin.domains })
   }
@@ -227,11 +231,11 @@ function AdminProviders() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="发信服务"
-        description="接入第三方邮件服务商以提供发信与收件能力。密钥加密保存，界面仅展示末四位用于核对"
+        title={t('providers.title')}
+        description={t('providers.description')}
         actions={
           <Button leadingIcon={RiAddLine} onClick={() => setProviderOpen(true)}>
-            添加服务商
+            {t('providers.addProvider')}
           </Button>
         }
       >
@@ -243,7 +247,7 @@ function AdminProviders() {
         {providers.isError ? (
           <ErrorState
             error={providers.error}
-            title="服务商列表加载失败"
+            title={t('providers.listLoadFailed')}
             onRetry={() => void providers.refetch()}
           />
         ) : null}
@@ -271,11 +275,18 @@ function AdminProviders() {
                     {item.label}
                   </p>
                   <p className="text-caption-1-regular text-text-tertiary">
-                    {item.kind} · 末四位 {item.apiKeyLast4 ?? '****'} ·{' '}
+                    {t('providers.kindLine', {
+                      kind: item.kind,
+                      last4: item.apiKeyLast4 ?? '****',
+                    })}
                     {[
-                      item.capabilities.send ? '发件' : null,
-                      item.capabilities.receive ? '收件' : null,
-                      item.capabilities.domainApi ? '域名 API' : null,
+                      item.capabilities.send ? t('providers.capSend') : null,
+                      item.capabilities.receive
+                        ? t('providers.capReceive')
+                        : null,
+                      item.capabilities.domainApi
+                        ? t('providers.capDomain')
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(' / ')}
@@ -285,7 +296,7 @@ function AdminProviders() {
                   {item.status}
                 </Chip>
                 {item.isDefaultForSend ? (
-                  <Chip color="blue">默认发件</Chip>
+                  <Chip color="blue">{t('providers.defaultSend')}</Chip>
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -297,11 +308,13 @@ function AdminProviders() {
                     onClick={() => void discover(item.id, item.label)}
                     disabled={discoveringId === item.id}
                   >
-                    {discoveringId === item.id ? '读取中…' : '发现域名'}
+                    {discoveringId === item.id
+                      ? t('providers.reading')
+                      : t('providers.discoverDomains')}
                   </Button>
                 ) : null}
                 <label className="flex items-center gap-2 text-caption-1-regular text-text-secondary">
-                  默认发件
+                  {t('providers.defaultSend')}
                   <Switch
                     isSelected={item.isDefaultForSend}
                     isDisabled={pendingId === item.id}
@@ -316,12 +329,14 @@ function AdminProviders() {
                   leadingIcon={RiEditLine}
                   onClick={() => setEditingProvider(item)}
                 >
-                  编辑
+                  {t('providers.edit')}
                 </Button>
                 <Button
                   size="small"
                   variant="ghost"
-                  aria-label={`删除服务商 ${item.label}`}
+                  aria-label={t('providers.deleteProviderAria', {
+                    label: item.label,
+                  })}
                   onClick={() => setDeletingProvider(item)}
                 >
                   <RiDeleteBinLine className="size-4" aria-hidden />
@@ -333,15 +348,15 @@ function AdminProviders() {
       </PageSection>
 
       <PageSection
-        title="收件 Webhook"
-        description="配置收件回调以接收服务商代收的邮件。新建端点时会先预生成回调地址,先在服务商控制台创建 Webhook,再回来填写签名密钥保存"
+        title={t('providers.webhookTitle')}
+        description={t('providers.webhookDescription')}
         actions={
           <Button
             variant="secondary"
             leadingIcon={RiAddLine}
             onClick={() => setWebhookOpen(true)}
           >
-            新建端点
+            {t('providers.newEndpoint')}
           </Button>
         }
       >
@@ -353,16 +368,14 @@ function AdminProviders() {
         {webhooks.isError ? (
           <ErrorState
             error={webhooks.error}
-            title="Webhook 列表加载失败"
+            title={t('providers.webhookLoadFailed')}
             onRetry={() => void webhooks.refetch()}
           />
         ) : null}
         {!webhooks.isLoading &&
         !webhooks.isError &&
         (webhooks.data ?? []).length === 0 ? (
-          <EmptyHint>
-            暂未配置收件回调端点。若需接收外部来信，请先新建端点并在服务商控制台完成绑定。
-          </EmptyHint>
+          <EmptyHint>{t('providers.webhookEmpty')}</EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-4">
@@ -380,15 +393,17 @@ function AdminProviders() {
                     </p>
                     <Chip color="gray">{item.providerLabel}</Chip>
                     <Chip color={item.enabled ? 'lime' : 'rose'}>
-                      {item.enabled ? '启用' : '停用'}
+                      {item.enabled
+                        ? t('providers.enabled')
+                        : t('providers.disabled')}
                     </Chip>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-caption-1-regular text-text-tertiary">
-                      已收 {item.eventCount} 个事件
+                      {t('providers.events', { count: item.eventCount })}
                     </span>
                     <label className="flex items-center gap-1.5 text-caption-1-regular text-text-secondary">
-                      启用
+                      {t('providers.enable')}
                       <Switch
                         size="sm"
                         isSelected={item.enabled}
@@ -399,8 +414,8 @@ function AdminProviders() {
                     </label>
                     <CopyButton
                       text={`${window.location.origin}${path}`}
-                      label="复制 URL"
-                      successMessage="Webhook URL 已复制"
+                      label={t('providers.copyUrl')}
+                      successMessage={t('providers.copyUrlSuccess')}
                     />
                     <Button
                       size="small"
@@ -408,12 +423,14 @@ function AdminProviders() {
                       leadingIcon={RiEditLine}
                       onClick={() => setEditingWebhook(item)}
                     >
-                      编辑
+                      {t('providers.edit')}
                     </Button>
                     <Button
                       size="small"
                       variant="ghost"
-                      aria-label={`删除 Webhook ${item.label}`}
+                      aria-label={t('providers.deleteWebhookAria', {
+                        label: item.label,
+                      })}
                       onClick={() => setDeletingWebhook(item)}
                     >
                       <RiDeleteBinLine className="size-4" aria-hidden />
@@ -473,15 +490,17 @@ function AdminProviders() {
         onOpenChange={(open) => {
           if (!open) setDeletingProvider(null)
         }}
-        title="删除服务商"
+        title={t('providers.deleteProviderTitle')}
         description={
           deletingProvider
-            ? `确定删除「${deletingProvider.label}」吗？仍有域名绑定时会被拒绝。`
+            ? t('providers.deleteProviderConfirm', {
+                label: deletingProvider.label,
+              })
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
-        pendingLabel="删除中…"
+        confirmLabel={t('providers.delete')}
+        cancelLabel={t('providers.cancel')}
+        pendingLabel={t('providers.deleting')}
         onConfirm={removeProvider}
       />
 
@@ -490,15 +509,17 @@ function AdminProviders() {
         onOpenChange={(open) => {
           if (!open) setDeletingWebhook(null)
         }}
-        title="删除 Webhook 端点"
+        title={t('providers.deleteWebhookTitle')}
         description={
           deletingWebhook
-            ? `确定删除「${deletingWebhook.label}」吗？删除后该地址立即停止接收事件。`
+            ? t('providers.deleteWebhookConfirm', {
+                label: deletingWebhook.label,
+              })
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
-        pendingLabel="删除中…"
+        confirmLabel={t('providers.delete')}
+        cancelLabel={t('providers.cancel')}
+        pendingLabel={t('providers.deleting')}
         onConfirm={removeWebhook}
       />
     </div>

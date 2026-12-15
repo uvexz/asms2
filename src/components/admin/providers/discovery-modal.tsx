@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 
 import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
@@ -23,6 +24,7 @@ export function DiscoveryModal({
   onToggleAll: (selected: boolean) => void
   onImport: () => void
 }) {
+  const { t } = useTranslation('admin')
   const allSelected = state
     ? state.domains.length > 0 && state.selected.length === state.domains.length
     : false
@@ -34,8 +36,11 @@ export function DiscoveryModal({
         state ? (
           <>
             <ModalHeader
-              title="发现服务商域名"
-              description={`${state.providerLabel} 账号下还有 ${state.domains.length} 个域名未添加到本站，勾选后可以直接使用`}
+              title={t('providers.discoverTitle')}
+              description={t('providers.discoverDesc', {
+            provider: state.providerLabel,
+            count: state.domains.length,
+          })}
             />
             <ModalBody className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
@@ -44,10 +49,13 @@ export function DiscoveryModal({
                   isIndeterminate={someSelected}
                   onChange={onToggleAll}
                 >
-                  全选
+                  {t('providers.selectAll')}
                 </Checkbox>
                 <span className="text-caption-1-regular text-text-tertiary">
-                  已选 {state.selected.length} / {state.domains.length}
+                  {t('providers.selectedCount', {
+              selected: state.selected.length,
+              count: state.domains.length,
+            })}
                 </span>
               </div>
               <div className="flex flex-col gap-2">
@@ -79,15 +87,15 @@ export function DiscoveryModal({
             </ModalBody>
             <ModalFooter>
               <Button variant="secondary" onClick={renderProps.close}>
-                暂不添加
+                {t('providers.notNow')}
               </Button>
               <Button
                 onClick={onImport}
                 disabled={importing || state.selected.length === 0}
               >
                 {importing
-                  ? '添加中…'
-                  : `添加所选域名（${state.selected.length}）`}
+                  ? t('providers.adding')
+                  : t('providers.addSelected', { count: state.selected.length })}
               </Button>
             </ModalFooter>
           </>

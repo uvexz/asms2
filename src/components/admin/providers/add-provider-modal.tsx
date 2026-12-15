@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Button } from '#/components/base/buttons/button'
 import { Input } from '#/components/base/input/input'
@@ -27,6 +28,7 @@ export function AddProviderModal({
     domains: DiscoveredDomain[],
   ) => void
 }) {
+  const { t } = useTranslation('admin')
   const [kind, setKind] = useState<ProviderKind>('resend')
   const [label, setLabel] = useState('Resend')
   const [apiKey, setApiKey] = useState('')
@@ -50,15 +52,15 @@ export function AddProviderModal({
 
   async function submit() {
     if (!apiKey.trim()) {
-      toast.error('请填写 API Key')
+      toast.error(t('providers.apiKeyRequired'))
       return
     }
     if (meta.needsAccountId && !accountId.trim()) {
-      toast.error(`${meta.label} 需要填写 Account ID`)
+      toast.error(t('providers.accountIdRequired', { label: meta.label }))
       return
     }
     if (meta.needsBaseUrl && !apiBaseUrl.trim()) {
-      toast.error('自定义网关需要填写 API Base URL')
+      toast.error(t('providers.baseUrlRequired'))
       return
     }
     const providerLabel = label.trim() || meta.name
@@ -79,7 +81,7 @@ export function AddProviderModal({
         return
       }
 
-      toast.success('服务商已添加')
+      toast.success(t('providers.added'))
       onCreated()
 
       // 保存成功后立刻按账号读一次域名，失败不阻塞服务商创建
@@ -93,12 +95,12 @@ export function AddProviderModal({
       onOpenChange(false)
 
       if (!discovered.ok) {
-        toast.error(`未能自动发现域名：${discovered.error.message}`)
+        toast.error(t('providers.discoverFailedShort', { message: discovered.error.message }))
         return
       }
       onDiscovered(result.data.id, providerLabel, discovered.data.domains)
     } catch {
-      toast.error('保存失败，请检查网络后重试')
+      toast.error(t('providers.saveFailedNetwork'))
     } finally {
       setPhase('idle')
     }
@@ -109,12 +111,12 @@ export function AddProviderModal({
       {(renderProps) => (
         <>
           <ModalHeader
-            title="添加服务商"
-            description="密钥将加密保存，后续界面仅展示末四位用于核对（详细接入步骤可参考项目文档）"
+            title={t('providers.addTitle')}
+            description={t('providers.addDesc')}
           />
           <ModalBody className="flex flex-col gap-4">
             <Select
-              label="类型"
+              label={t('providers.type')}
               selectedKey={kind}
               onSelectionChange={(key) => changeKind(key as ProviderKind)}
             >
@@ -124,7 +126,7 @@ export function AddProviderModal({
                 </SelectItem>
               ))}
             </Select>
-            <Input label="名称" value={label} onChange={setLabel} />
+            <Input label={t('providers.name')} value={label} onChange={setLabel} />
             <Input
               label="API Key"
               placeholder={meta.keyPlaceholder}
@@ -132,7 +134,7 @@ export function AddProviderModal({
               value={apiKey}
               onChange={setApiKey}
               inputDir="ltr"
-              hint="保存后不可查看完整密钥，仅显示末四位"
+              hint={t('providers.keyHint')}
             />
             {meta.needsAccountId ? (
               <Input
@@ -141,7 +143,7 @@ export function AddProviderModal({
                 value={accountId}
                 onChange={setAccountId}
                 inputDir="ltr"
-                hint="AhaSend 控制台 → 设置里的账号 UUID，用于识别你的接入账号"
+                hint={t('providers.accountIdHint')}
               />
             ) : null}
             <Input
@@ -152,8 +154,8 @@ export function AddProviderModal({
               inputDir="ltr"
               hint={
                 meta.needsBaseUrl
-                  ? '必填：兼容 Resend 协议的服务地址'
-                  : '可选：留空则使用官方默认地址；使用自建或代理服务时可在此填写'
+                  ? t('providers.resendBaseUrlHint')
+                  : t('providers.optionalBaseUrlHint')
               }
             />
             <p className="text-caption-1-regular text-text-tertiary">
@@ -161,21 +163,21 @@ export function AddProviderModal({
             </p>
             <label className="flex items-center justify-between gap-2">
               <span className="text-body-regular text-text-secondary">
-                设为默认发件服务商
+                {t('providers.setDefault')}
               </span>
               <Switch isSelected={isDefault} onChange={setIsDefault} />
             </label>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
-              取消
+              {t('providers.cancel')}
             </Button>
             <Button onClick={submit} disabled={phase !== 'idle'}>
               {phase === 'saving'
-                ? '保存中…'
+                ? t('providers.creating')
                 : phase === 'discovering'
-                  ? '同步域名…'
-                  : '保存'}
+                  ? t('providers.syncing')
+                  : t('providers.save')}
             </Button>
           </ModalFooter>
         </>

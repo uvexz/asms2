@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -23,8 +24,9 @@ export function AddWebhookModal({
   providers: { id: string; label: string; kind: string }[]
   onCreated: () => void
 }) {
+  const { t } = useTranslation('admin')
   const [providerId, setProviderId] = useState<string | null>(null)
-  const [label, setLabel] = useState('收件回调')
+  const [label, setLabel] = useState(t('providers.webhookDefaultLabel'))
   const [secret, setSecret] = useState('')
   const [loading, setLoading] = useState(false)
   // 打开弹窗先向服务端预生成一个端点 ID:服务商控制台要求先填回调地址,
@@ -67,26 +69,26 @@ export function AddWebhookModal({
       : ''
   const secretHint =
     selectedKind === 'ahasend'
-      ? 'AhaSend：事件用 aha-whsec-，入站路由用 aha-rsec-（原文粘贴，不要解码）'
+      ? t('providers.secretHintAha')
       : selectedKind === 'unitpost'
-        ? 'UnitPost：端点详情里的 svix 密钥，形如 whsec_...'
+        ? t('providers.secretHintUnitPost')
         : selectedKind === 'groundmail'
-          ? 'Groundmail：创建端点时只返回一次的 secret，形如 whsec_...（原文粘贴，不要解码）'
+          ? t('providers.secretHintGroundmail')
           : selectedKind === 'mailtrap'
-            ? 'Mailtrap：Webhook 详情里的 signing secret，32 位十六进制，原文粘贴'
+            ? t('providers.secretHintMailtrap')
             : selectedKind === 'plunk'
-              ? 'Plunk：没有签名，填你在工作流 Webhook 步骤里自己写的 X-Plunk-Secret 值（原文粘贴）'
+              ? t('providers.secretHintPlunk')
               : selectedKind === 'reloop'
-                ? 'Reloop：Webhook 详情里的签名密钥，形如 whsec_...（原文粘贴，不要解码）'
-                : 'Resend：Webhook 详情页的 Signing Secret，形如 whsec_...'
+                ? t('providers.secretHintReloop')
+                : t('providers.secretHintResend')
 
   async function submit() {
     if (!providerId || !secret.trim()) {
-      toast.error('请选择服务商并填写签名密钥')
+      toast.error(t('providers.webhookSelectRequired'))
       return
     }
     if (!reservedId) {
-      toast.error('回调地址尚未生成,请稍候或点击重试')
+      toast.error(t('providers.webhookAddressPending'))
       return
     }
     setLoading(true)
@@ -95,7 +97,7 @@ export function AddWebhookModal({
         data: {
           id: reservedId,
           providerConfigId: providerId,
-          label: label.trim() || '收件回调',
+          label: label.trim() || t('providers.webhookDefaultLabel'),
           signingSecret: secret.trim(),
         },
       })
@@ -103,12 +105,12 @@ export function AddWebhookModal({
         toast.error(result.error.message)
         return
       }
-      toast.success('端点已创建,回调地址已生效')
+      toast.success(t('providers.webhookCreated'))
       setSecret('')
       onCreated()
       onOpenChange(false)
     } catch {
-      toast.error('创建失败，请检查网络后重试')
+      toast.error(t('providers.createFailedNetwork'))
     } finally {
       setLoading(false)
     }
@@ -119,13 +121,13 @@ export function AddWebhookModal({
       {(renderProps) => (
         <>
           <ModalHeader
-            title="新建 Webhook 端点"
-            description="打开窗口时会预生成专属回调地址;先复制到服务商控制台创建 Webhook,再把拿到的签名密钥填回这里保存。关闭窗口后未保存的地址不会保留"
+            title={t('providers.newWebhookTitle')}
+            description={t('providers.newWebhookDesc')}
           />
           <ModalBody className="flex flex-col gap-4">
             <Select
-              label="服务商"
-              placeholder="选择服务商"
+              label={t('providers.provider')}
+              placeholder={t('providers.selectProvider')}
               selectedKey={providerId}
               onSelectionChange={(key) => setProviderId(String(key))}
             >
@@ -135,10 +137,10 @@ export function AddWebhookModal({
                 </SelectItem>
               ))}
             </Select>
-            <Input label="名称" value={label} onChange={setLabel} />
+            <Input label={t('providers.name')} value={label} onChange={setLabel} />
             <div className="flex flex-col gap-2 rounded-lg bg-background-secondary-default px-3 py-2">
               <span className="text-caption-1-regular text-text-tertiary">
-                回调地址(先复制到服务商控制台创建 Webhook)
+                {t('providers.callbackAddress')}
               </span>
               {reservedId ? (
                 providerId ? (
@@ -152,36 +154,36 @@ export function AddWebhookModal({
                     <CopyButton
                       text={callbackUrl}
                       size="xs"
-                      successMessage="回调地址已复制"
+                      successMessage={t('providers.callbackCopySuccess')}
                     />
                   </div>
                 ) : (
                   <p className="text-caption-1-regular text-text-tertiary">
-                    选择服务商后显示完整地址
+                    {t('providers.selectProviderToShow')}
                   </p>
                 )
               ) : reserving ? (
                 <span className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
                   <Spinner className="size-4" />
-                  正在生成回调地址...
+                  {t('providers.generating')}
                 </span>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-caption-1-regular text-text-error-primary">
-                    {reserveError ?? '回调地址生成失败'}
+                    {reserveError ?? t('providers.generateFailed')}
                   </span>
                   <Button
                     size="xs"
                     variant="secondary"
                     onClick={() => setReserveAttempt((value) => value + 1)}
                   >
-                    重试
+                    {t('providers.retry')}
                   </Button>
                 </div>
               )}
             </div>
             <Input
-              label="签名密钥"
+              label={t('providers.signingSecret')}
               placeholder="whsec_..."
               type="password"
               value={secret}
@@ -191,15 +193,15 @@ export function AddWebhookModal({
             />
             <Divider />
             <p className="text-caption-1-regular text-text-tertiary">
-              建议在服务商控制台仅勾选邮件接收与投递状态事件，以减少无效请求干扰。
+              {t('providers.eventsHint')}
             </p>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
-              取消
+              {t('providers.cancel')}
             </Button>
             <Button onClick={submit} disabled={loading || !reservedId}>
-              {loading ? '创建中…' : '创建'}
+              {loading ? t('providers.creating2') : t('providers.save')}
             </Button>
           </ModalFooter>
         </>

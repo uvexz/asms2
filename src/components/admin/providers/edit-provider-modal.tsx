@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -20,6 +21,7 @@ export function EditProviderModal({
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
+  const { t } = useTranslation('admin')
   const [label, setLabel] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [apiBaseUrl, setApiBaseUrl] = useState('')
@@ -47,7 +49,7 @@ export function EditProviderModal({
   async function submit() {
     if (!provider) return
     if (!label.trim()) {
-      toast.error('请填写名称')
+      toast.error(t('providers.nameRequired'))
       return
     }
     setSaving(true)
@@ -67,12 +69,12 @@ export function EditProviderModal({
         toast.error(result.error.message)
         return
       }
-      toast.success('服务商已更新')
+      toast.success(t('providers.updated'))
       setApiKey('')
       onOpenChange(false)
       onSaved()
     } catch {
-      toast.error('保存失败，请检查网络后重试')
+      toast.error(t('providers.saveFailedNetwork'))
     } finally {
       setSaving(false)
     }
@@ -88,18 +90,18 @@ export function EditProviderModal({
       {({ close }) => (
         <>
           <ModalHeader
-            title="编辑服务商"
-            description="API Key 留空表示不修改；界面只显示末四位"
+            title={t('providers.editTitle')}
+            description={t('providers.editDesc')}
           />
           <ModalBody className="flex flex-col gap-4">
-            <Input label="名称" value={label} onChange={setLabel} />
+            <Input label={t('providers.name')} value={label} onChange={setLabel} />
             <Input
               label="API Key"
               type="password"
               placeholder={
                 provider?.apiKeyLast4
-                  ? `已保存（末四位 ${provider.apiKeyLast4}），留空不修改`
-                  : '填写新的 API Key'
+                  ? t('providers.savedLast4', { last4: provider.apiKeyLast4 })
+                  : t('providers.newApiKey')
               }
               value={apiKey}
               onChange={setApiKey}
@@ -111,40 +113,40 @@ export function EditProviderModal({
               value={apiBaseUrl}
               onChange={setApiBaseUrl}
               inputDir="ltr"
-              hint="可选；留空则使用服务商官方默认地址"
+              hint={t('providers.optionalDefaultUrl')}
             />
             <Input
               label="Account ID"
-              placeholder="AhaSend 账号 UUID；其它服务商可留空"
+              placeholder={t('providers.accountIdPlaceholder')}
               value={accountId}
               onChange={setAccountId}
               inputDir="ltr"
-              hint="AhaSend 必填；Plunk 可选填 projectId"
+              hint={t('providers.accountIdHint2')}
             />
             <Select
-              label="状态"
+              label={t('providers.status')}
               selectedKey={status}
               onSelectionChange={(key) =>
                 setStatus(key as 'active' | 'invalid' | 'disabled')
               }
             >
-              <SelectItem id="active">正常</SelectItem>
-              <SelectItem id="invalid">标记为无效</SelectItem>
-              <SelectItem id="disabled">停用</SelectItem>
+              <SelectItem id="active">{t('providers.statusActive')}</SelectItem>
+              <SelectItem id="invalid">{t('providers.statusInvalid')}</SelectItem>
+              <SelectItem id="disabled">{t('providers.statusDisabled')}</SelectItem>
             </Select>
             <label className="flex items-center justify-between gap-2">
               <span className="text-body-regular text-text-secondary">
-                设为默认发件服务商
+                {t('providers.setDefault')}
               </span>
               <Switch isSelected={isDefault} onChange={setIsDefault} />
             </label>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={close}>
-              取消
+              {t('providers.cancel')}
             </Button>
             <Button onClick={() => void submit()} disabled={saving}>
-              {saving ? '保存中…' : '保存'}
+              {saving ? t('providers.saving') : t('providers.save')}
             </Button>
           </ModalFooter>
         </>
