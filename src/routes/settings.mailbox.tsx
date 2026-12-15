@@ -202,8 +202,10 @@ function MailboxSettingsPage() {
                   ) : null}
                 </div>
                 <span className="text-caption-1-regular text-text-tertiary">
-                  {item.displayName ? `${item.displayName} · ` : ''}创建于{' '}
-                  {formatDateTime(item.createdAt)}
+                  {item.displayName ? `${item.displayName} · ` : ''}
+                  {t('mailbox.createdOn', {
+                    time: formatDateTime(item.createdAt, i18n.language),
+                  })}
                 </span>
               </div>
               <div className="flex items-center gap-1">
