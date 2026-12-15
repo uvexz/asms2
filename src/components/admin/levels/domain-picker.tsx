@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 import { Checkbox } from '#/components/base/checkbox/checkbox'
 
 export function DomainPicker({
@@ -9,10 +11,11 @@ export function DomainPicker({
   selected: string[]
   onToggle: (id: string) => void
 }) {
+  const { t } = useTranslation('admin')
   if (options.length === 0) {
     return (
       <p className="text-caption-1-regular text-text-tertiary">
-        暂无可选域名（请先在域名管理中添加）。
+        {t('levelsAdmin.noDomains')}
       </p>
     )
   }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   RiAddLine,
   RiDeleteBinLine,
@@ -36,7 +37,7 @@ import { queryKeys } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/upgrade-codes')({
-  head: pageHead('升级码 · 管理后台'),
+  head: pageHead('admin:upgradeCodes.pageTitle'),
   component: AdminUpgradeCodes,
 })
 
@@ -87,6 +88,7 @@ function toTimestamp(value: string): number | null {
 }
 
 function AdminUpgradeCodes() {
+  const { t, i18n } = useTranslation('admin')
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<CodeRow | null>(null)
@@ -116,9 +118,9 @@ function AdminUpgradeCodes() {
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text)
-      toast.success('已复制')
+      toast.success(t('upgradeCodes.copied'))
     } catch {
-      toast.error('复制失败，请手动选择')
+      toast.error(t('upgradeCodes.copyFailed'))
     }
   }
 
@@ -134,7 +136,7 @@ function AdminUpgradeCodes() {
       }
       await refresh()
     } catch {
-      toast.error('操作失败，请检查网络后重试')
+      toast.error(t('upgradeCodes.opFailed'))
     } finally {
       setBusy(null)
     }
@@ -146,7 +148,7 @@ function AdminUpgradeCodes() {
       toast.error(result.error.message)
       throw new Error(result.error.message)
     }
-    toast.success('升级码已删除')
+    toast.success(t('upgradeCodes.deleted'))
     setDeleting(null)
     await refresh()
   }
@@ -156,11 +158,11 @@ function AdminUpgradeCodes() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="升级码"
-        description="用户填入升级码后升到指定等级；同一用户对同一升级码只能兑换一次，且只会升到比当前更高的等级"
+        title={t('upgradeCodes.title')}
+        description={t('upgradeCodes.description')}
         actions={
           <Button leadingIcon={RiAddLine} onClick={() => setCreating(true)}>
-            新建升级码
+            {t('upgradeCodes.newCode')}
           </Button>
         }
       >
@@ -173,13 +175,13 @@ function AdminUpgradeCodes() {
         {codes.isError ? (
           <ErrorState
             error={codes.error}
-            title="升级码列表加载失败"
+            title={t('upgradeCodes.loadFailed')}
             onRetry={() => void codes.refetch()}
           />
         ) : null}
 
         {!codes.isLoading && !codes.isError && rows.length === 0 ? (
-          <EmptyHint>还没有升级码。新建一个并把码发给用户即可。</EmptyHint>
+          <EmptyHint>{t('upgradeCodes.empty')}</EmptyHint>
         ) : null}
 
         <div className="flex flex-col gap-3">
@@ -198,11 +200,18 @@ function AdminUpgradeCodes() {
                   </code>
                   <Chip color="purple">{row.levelName}</Chip>
                   <Chip color={row.enabled ? 'lime' : 'gray'}>
-                    {row.enabled ? '启用中' : '已停用'}
+                    {row.enabled
+                      ? t('upgradeCodes.enabledOn')
+                      : t('upgradeCodes.disabled')}
                   </Chip>
                   <Chip color="neutral">
-                    已用 {row.usedCount}
-                    {row.maxUses === null ? ' / 不限' : ` / ${row.maxUses}`}
+                    {t('upgradeCodes.used', {
+                      used: row.usedCount,
+                      max:
+                        row.maxUses === null
+                          ? t('upgradeCodes.unlimited')
+                          : row.maxUses,
+                    })}
                   </Chip>
                 </div>
                 <div className="flex items-center gap-1">
@@ -212,20 +221,24 @@ function AdminUpgradeCodes() {
                     leadingIcon={RiFileCopyLine}
                     onClick={() => void copy(formatCode(row.code))}
                   >
-                    复制
+                    {t('upgradeCodes.copy')}
                   </Button>
                   <Switch
                     size="sm"
                     isSelected={row.enabled}
                     onChange={(value) => void toggleEnabled(row, value)}
-                    aria-label={`启用升级码 ${formatCode(row.code)}`}
+                    aria-label={t('upgradeCodes.enableAria', {
+                      code: formatCode(row.code),
+                    })}
                   >
-                    启用
+                    {t('upgradeCodes.enable')}
                   </Switch>
                   <Button
                     size="small"
                     variant="ghost"
-                    aria-label={`删除升级码 ${formatCode(row.code)}`}
+                    aria-label={t('upgradeCodes.deleteAria', {
+                      code: formatCode(row.code),
+                    })}
                     onClick={() => setDeleting(row)}
                     disabled={busy === row.id}
                   >
@@ -236,13 +249,23 @@ function AdminUpgradeCodes() {
 
               <div className="mt-3 grid gap-2 text-caption-1-regular text-text-secondary sm:grid-cols-2">
                 <span>
-                  生效：{row.startsAt ? formatDateTime(row.startsAt) : '立即'}
+                  {row.startsAt
+                    ? t('upgradeCodes.activeAt', {
+                        time: formatDateTime(row.startsAt, i18n.language),
+                      })
+                    : t('upgradeCodes.activeNow')}
                 </span>
                 <span>
-                  失效：{row.endsAt ? formatDateTime(row.endsAt) : '长期有效'}
+                  {row.endsAt
+                    ? t('upgradeCodes.expiresAt', {
+                        time: formatDateTime(row.endsAt, i18n.language),
+                      })
+                    : t('upgradeCodes.longTerm')}
                 </span>
                 {row.note ? (
-                  <span className="sm:col-span-2">备注：{row.note}</span>
+                  <span className="sm:col-span-2">
+                    {t('upgradeCodes.note', { note: row.note })}
+                  </span>
                 ) : null}
               </div>
             </div>
@@ -266,15 +289,18 @@ function AdminUpgradeCodes() {
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="删除升级码"
+        title={t('upgradeCodes.deleteTitle')}
         description={
           deleting
-            ? `确定删除升级码「${formatCode(deleting.code)}」吗？已兑换 ${deleting.usedCount} 次，兑换记录会一并删除，已升级的用户等级不变。`
+            ? t('upgradeCodes.deleteConfirm', {
+                code: formatCode(deleting.code),
+                count: deleting.usedCount,
+              })
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
-        pendingLabel="删除中…"
+        confirmLabel={t('upgradeCodes.delete')}
+        cancelLabel={t('upgradeCodes.cancel')}
+        pendingLabel={t('upgradeCodes.deleting')}
         onConfirm={async () => {
           if (deleting) await remove(deleting)
         }}
@@ -292,6 +318,7 @@ function CodeEditor({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { t } = useTranslation('admin')
   const [form, setForm] = useState<CodeForm>(emptyForm())
   const [saving, setSaving] = useState(false)
 
@@ -302,21 +329,21 @@ function CodeEditor({
   async function save() {
     if (saving) return
     if (!form.levelId) {
-      toast.error('请选择升级到的等级')
+      toast.error(t('upgradeCodes.errLevel'))
       return
     }
 
     const maxUsesRaw = form.maxUses.trim()
     const maxUses = maxUsesRaw === '' ? null : Number(maxUsesRaw)
     if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) {
-      toast.error('使用次数必须是大于 0 的整数，留空表示不限')
+      toast.error(t('upgradeCodes.errMaxUses'))
       return
     }
 
     const startsAt = toTimestamp(form.startsAt)
     const endsAt = toTimestamp(form.endsAt)
     if (startsAt !== null && endsAt !== null && endsAt <= startsAt) {
-      toast.error('失效时间必须晚于生效时间')
+      toast.error(t('upgradeCodes.errEnds'))
       return
     }
 
@@ -336,10 +363,12 @@ function CodeEditor({
         toast.error(result.error.message)
         return
       }
-      toast.success(`升级码已创建：${formatCode(result.data.code)}`)
+      toast.success(
+        t('upgradeCodes.created', { code: formatCode(result.data.code) }),
+      )
       onSaved()
     } catch {
-      toast.error('创建失败，请检查网络后重试')
+      toast.error(t('upgradeCodes.createFailed'))
     } finally {
       setSaving(false)
     }
@@ -354,14 +383,14 @@ function CodeEditor({
       {(renderProps) => (
         <>
           <ModalHeader
-            title="新建升级码"
-            description="码留空则随机生成；生效与失效时间都可留空"
+            title={t('upgradeCodes.newTitle')}
+            description={t('upgradeCodes.newDesc')}
             icon={RiKey2Line}
           />
           <ModalBody className="flex flex-col gap-4">
             <Select
-              label="升级到的等级"
-              placeholder="请选择等级"
+              label={t('upgradeCodes.level')}
+              placeholder={t('upgradeCodes.selectLevel')}
               selectedKey={form.levelId || null}
               onSelectionChange={(key) => patch({ levelId: String(key) })}
             >
@@ -374,16 +403,16 @@ function CodeEditor({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
-                label="使用次数上限（留空 = 不限）"
+                label={t('upgradeCodes.maxUses')}
                 type="number"
                 value={form.maxUses}
                 onChange={(value) => patch({ maxUses: value })}
               />
               <Input
-                label="自定义码（可选）"
+                label={t('upgradeCodes.customCode')}
                 value={form.code}
                 onChange={(value) => patch({ code: value })}
-                placeholder="6-32 位字母或数字"
+                placeholder={t('upgradeCodes.codePlaceholder')}
                 autoCorrect="off"
                 spellCheck="false"
               />
@@ -391,13 +420,13 @@ function CodeEditor({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
-                label="生效时间（留空 = 立即）"
+                label={t('upgradeCodes.startsAt')}
                 type="datetime-local"
                 value={form.startsAt}
                 onChange={(value) => patch({ startsAt: value })}
               />
               <Input
-                label="失效时间（留空 = 长期有效）"
+                label={t('upgradeCodes.endsAt')}
                 type="datetime-local"
                 value={form.endsAt}
                 onChange={(value) => patch({ endsAt: value })}
@@ -405,18 +434,18 @@ function CodeEditor({
             </div>
 
             <Input
-              label="备注（仅后台可见）"
+              label={t('upgradeCodes.noteLabel')}
               value={form.note}
               onChange={(value) => patch({ note: value })}
-              placeholder="如：双十一活动 / 补偿码"
+              placeholder={t('upgradeCodes.notePlaceholder')}
             />
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
-              取消
+              {t('upgradeCodes.cancel')}
             </Button>
             <Button onClick={save} disabled={saving}>
-              {saving ? '创建中…' : '创建'}
+              {saving ? t('upgradeCodes.creating') : t('upgradeCodes.create')}
             </Button>
           </ModalFooter>
         </>
