@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiAddLine, RiForbidLine, RiRefreshLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -14,6 +15,7 @@ import {
   PageSection,
 } from '#/components/application/ui/page-section'
 import { formatDateTime, unwrap } from '#/lib/api'
+import { localizeError } from '#/i18n/errors'
 import { queryKeys } from '#/lib/query-keys'
 import {
   addBlockEntryFn,
@@ -22,14 +24,11 @@ import {
 } from '#/server/fns/mail'
 import type { BlockEntryView, BlockKind } from '#/server/mail/blocklist'
 
-const KIND_LABEL: Record<BlockKind, string> = {
-  address: '地址',
-  domain: '域名',
-  pattern: '通配',
+const KIND_KEYS: Record<BlockKind, string> = {
+  address: 'blocklist.kindAddress',
+  domain: 'blocklist.kindDomain',
+  pattern: 'blocklist.kindPattern',
 }
-
-const MATCH_HINT =
-  '自动识别：完整地址精确匹配；example.com 或 @example.com 匹配该域名及子域名；含 * 为通配（如 noreply-*@*.example.com），不区分大小写'
 
 function formatMatch(kind: BlockKind, value: string) {
   return kind === 'domain' ? `@${value}` : value
@@ -40,6 +39,7 @@ function labelOf(entry: BlockEntryView) {
 }
 
 export function BlocklistSection() {
+  const { t, i18n } = useTranslation('settings')
   const queryClient = useQueryClient()
   const [value, setValue] = useState('')
   const [removing, setRemoving] = useState<BlockEntryView | null>(null)
@@ -57,16 +57,19 @@ export function BlocklistSection() {
       setValue('')
       toast.success(
         !result.created
-          ? `${labelOf(result.entry)} 已在黑名单中`
+          ? t('blocklist.alreadyBlocked', { value: labelOf(result.entry) })
           : result.trashedCount > 0
-            ? `已拉黑 ${labelOf(result.entry)}，${result.trashedCount} 封邮件移入回收站`
-            : `已拉黑 ${labelOf(result.entry)}`,
+            ? t('blocklist.blockedWithCount', {
+                value: labelOf(result.entry),
+                count: result.trashedCount,
+              })
+            : t('blocklist.blocked', { value: labelOf(result.entry) }),
       )
       void queryClient.invalidateQueries({ queryKey: queryKeys.blocklist })
       void queryClient.invalidateQueries({ queryKey: queryKeys.mailboxes })
       void queryClient.invalidateQueries({ queryKey: queryKeys.messages.all })
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => toast.error(localizeError(t, error)),
   })
 
   const removeMutation = useMutation({
@@ -77,7 +80,7 @@ export function BlocklistSection() {
   function submit() {
     const trimmed = value.trim()
     if (!trimmed) {
-      toast.error('请填写要拉黑的地址、域名或通配规则')
+      toast.error(t('blocklist.pleaseEnter'))
       return
     }
     addMutation.mutate({ value: trimmed })
@@ -87,12 +90,10 @@ export function BlocklistSection() {
     try {
       await removeMutation.mutateAsync(entry.id)
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : '解除失败，请稍后重试',
-      )
+      toast.error(localizeError(t, error))
       throw error
     }
-    toast.success(`已解除拉黑 ${labelOf(entry)}`)
+    toast.success(t('blocklist.unblocked', { value: labelOf(entry) }))
     setRemoving(null)
     void queryClient.invalidateQueries({ queryKey: queryKeys.blocklist })
   }
@@ -102,14 +103,14 @@ export function BlocklistSection() {
   return (
     <>
       <PageSection
-        title="黑名单"
-        description="拉黑后新邮件直接丢弃，不会进入任何文件夹；拉黑时已有的邮件会移入回收站"
+        title={t('blocklist.title')}
+        description={t('blocklist.description')}
       >
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-end gap-3">
             <Input
-              label="地址 / 域名 / 通配"
-              placeholder="spammer@example.com、example.com 或 noreply-*@*.example.com"
+              label={t('blocklist.valueLabel')}
+              placeholder={t('blocklist.valuePlaceholder')}
               value={value}
               onChange={setValue}
               className="min-w-0 flex-1 basis-64 max-w-md"
@@ -122,18 +123,20 @@ export function BlocklistSection() {
               onClick={submit}
               disabled={addMutation.isPending}
             >
-              {addMutation.isPending ? '添加中…' : '添加'}
+              {addMutation.isPending
+                ? t('blocklist.adding')
+                : t('blocklist.add')}
             </Button>
           </div>
           <p className="text-pretty text-caption-1-regular text-text-tertiary">
-            {MATCH_HINT}
+            {t('blocklist.matchHint')}
           </p>
         </div>
       </PageSection>
 
       <PageSection
-        title="已拉黑"
-        description="解除后新邮件恢复接收；已移入回收站的邮件不会自动恢复，需要时请到回收站手动移回"
+        title={t('blocklist.entriesTitle')}
+        description={t('blocklist.entriesDesc')}
         actions={
           <Button
             size="small"
@@ -141,20 +144,20 @@ export function BlocklistSection() {
             leadingIcon={RiRefreshLine}
             onClick={() => void query.refetch()}
           >
-            刷新
+            {t('blocklist.refresh')}
           </Button>
         }
       >
         {query.isLoading ? (
           <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-            <Spinner className="size-4" /> 加载中…
+            <Spinner className="size-4" /> {t('blocklist.loading')}
           </div>
         ) : null}
 
         {query.isError ? (
           <ErrorState
             compact
-            title="读取黑名单失败"
+            title={t('blocklist.loadFailed')}
             error={query.error}
             onRetry={() => void query.refetch()}
             className="py-4"
@@ -162,9 +165,7 @@ export function BlocklistSection() {
         ) : null}
 
         {query.isSuccess && entries.length === 0 ? (
-          <EmptyHint>
-            还没有拉黑任何发件人。可以在邮件详情右上角点「拉黑发件人」，或在这里手动添加。
-          </EmptyHint>
+          <EmptyHint>{t('blocklist.empty')}</EmptyHint>
         ) : null}
 
         {entries.length > 0 ? (
@@ -182,19 +183,25 @@ export function BlocklistSection() {
                     >
                       {labelOf(entry)}
                     </span>
-                    <Chip color="gray">{KIND_LABEL[entry.kind]}</Chip>
+                    <Chip color="gray">
+                      {t(KIND_KEYS[entry.kind] as never)}
+                    </Chip>
                   </div>
                   <span className="text-caption-1-regular text-text-tertiary">
-                    拉黑于 {formatDateTime(entry.createdAt)}
+                    {t('blocklist.blockedOn', {
+                      time: formatDateTime(entry.createdAt, i18n.language),
+                    })}
                   </span>
                 </div>
                 <Button
                   size="small"
                   variant="ghost"
-                  aria-label={`解除拉黑 ${labelOf(entry)}`}
+                  aria-label={t('blocklist.unblockAria', {
+                    value: labelOf(entry),
+                  })}
                   onClick={() => setRemoving(entry)}
                 >
-                  解除
+                  {t('blocklist.unblock')}
                 </Button>
               </div>
             ))}
@@ -207,17 +214,17 @@ export function BlocklistSection() {
         onOpenChange={(open) => {
           if (!open) setRemoving(null)
         }}
-        title="解除拉黑"
+        title={t('blocklist.unblockTitle')}
         icon={RiForbidLine}
         variant="default"
         description={
           removing
-            ? `解除后，来自「${labelOf(removing)}」的新邮件会恢复接收；已移入回收站的邮件不会自动恢复。`
+            ? t('blocklist.unblockConfirm', { value: labelOf(removing) })
             : ''
         }
-        confirmLabel="解除拉黑"
-        cancelLabel="取消"
-        pendingLabel="解除中…"
+        confirmLabel={t('blocklist.unblock')}
+        cancelLabel={t('blocklist.cancel')}
+        pendingLabel={t('blocklist.unblocking')}
         onConfirm={async () => {
           if (removing) await remove(removing)
         }}

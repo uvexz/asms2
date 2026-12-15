@@ -234,6 +234,108 @@ export const settings = {
     dangerDeleted: 'Account deleted',
     dangerFailed: 'Deletion failed. Check your connection and try again.',
   },
+  spam: {
+    pageTitle: 'Anti-spam · Settings',
+    heading: 'Anti-spam',
+    description:
+      'Connect your own TypeSafe decision model (System One API) to classify incoming mail automatically and handle it as you choose. Manual blocklist is managed here too.',
+    autoBlock: 'Automatic blocking',
+    autoBlockDesc:
+      'Once enabled and saved, incoming mail is first judged by the model; failures or timeouts let it through so normal delivery is unaffected.',
+    enabled: 'Enabled',
+    needsConfig: 'Needs configuration',
+    disabled: 'Disabled',
+    autoSwitch: 'Detect and block spam automatically',
+    baseUrl: 'Base URL',
+    baseUrlHint: 'Enter the TypeSafe root URL, or the full /v1/systemone URL.',
+    model: 'Model',
+    modelHint: 'See GET /v1/models on TypeSafe for available models.',
+    apiKey: 'API Key',
+    apiKeySaved: 'Saved (ends with {{last4}}); leave blank to keep',
+    apiKeyPlaceholder: 'Enter a TypeSafe API Key',
+    apiKeyHint: 'The key is stored encrypted and never returned in plain text.',
+    action: 'Action when matched',
+    actionSpam: 'Move to spam',
+    actionTrash: 'Move to trash',
+    actionArchive: 'Archive directly',
+    actionReject: 'Reject (discard)',
+    actionExplain:
+      'Current action: {{action}}. “Reject” cannot bounce to the sender; the message is discarded with only a tombstone record. Other actions keep the original message and only change the folder.',
+    save: 'Save settings',
+    saving: 'Saving…',
+    test: 'Test model',
+    testing: 'Testing…',
+    testResult:
+      'Test result: spam probability {{probability}}%, classified as {{verdict}} (model {{model}})',
+    verdictSpam: 'spam',
+    verdictHam: 'not spam',
+    presetsTitle: 'Recommended free providers',
+    presetsDesc:
+      'These services are compatible with the System One API; click “Use this config” to fill the Base URL and model.',
+    free: 'Free',
+    getKey: 'Get key',
+    usePreset: 'Use this config',
+    disclaimer:
+      'Disclaimer: these free models were found online by the developer and do not constitute an endorsement. The developer is not responsible for content leakage. Evaluate each provider’s privacy and security policy, or find a better service.',
+    integrationTitle: 'Integration notes',
+    integrationDesc:
+      'Anti-spam relies on TypeSafe System One API yes/no (noul) decisions.',
+    integration1:
+      'The system sends the sender, subject, and first 6000 characters of the body to the model and asks whether it is spam.',
+    integration2:
+      'A noul probability ≥ 0.5 is treated as spam. Errors, timeouts, or malformed responses are treated as not spam so normal mail is not harmed.',
+    integration3:
+      'The Base URL is appended with /v1/systemone by default; if it already ends with /v1, /systemone is appended.',
+    savedEnabled: 'Anti-spam settings saved and enabled',
+    saved: 'Anti-spam settings saved',
+    loading: 'Loading…',
+    loadFailed: 'Failed to load anti-spam settings',
+    errBaseUrl: 'Enter a Base URL before enabling automatic blocking',
+    errModel: 'Enter a model name before enabling automatic blocking',
+    errApiKey: 'Enter an API Key before enabling automatic blocking',
+    errTestBaseUrl: 'Enter a Base URL first',
+    errTestModel: 'Enter a model name first',
+    errTestApiKey: 'Enter an API Key first',
+    presetApplied: 'Filled in the {{name}} config. Add an API Key, then test.',
+    testSuccess: 'Test succeeded: spam probability {{probability}}%',
+  },
+  blocklist: {
+    title: 'Blocklist',
+    description:
+      'Blocked senders are discarded immediately and never enter any folder; existing messages are moved to trash when blocking.',
+    kindAddress: 'Address',
+    kindDomain: 'Domain',
+    kindPattern: 'Pattern',
+    matchHint:
+      'Auto-detected: a full address matches exactly; example.com or @example.com matches that domain and subdomains; * makes a pattern (e.g. noreply-*@*.example.com), case-insensitive.',
+    valueLabel: 'Address / domain / pattern',
+    valuePlaceholder:
+      'spammer@example.com, example.com, or noreply-*@*.example.com',
+    add: 'Add',
+    adding: 'Adding…',
+    alreadyBlocked: '{{value}} is already blocked',
+    blockedWithCount: 'Blocked {{value}}; {{count}} messages moved to trash',
+    blocked: 'Blocked {{value}}',
+    pleaseEnter: 'Enter an address, domain, or pattern to block',
+    unblocked: 'Unblocked {{value}}',
+    unblockFailed: 'Unblock failed. Please try again later.',
+    entriesTitle: 'Blocked senders',
+    entriesDesc:
+      'Unblocking restores delivery for new mail; messages already moved to trash are not restored automatically.',
+    refresh: 'Refresh',
+    loadFailed: 'Failed to load blocklist',
+    empty:
+      'No senders are blocked yet. Use “Block sender” in the message view, or add one here.',
+    blockedOn: 'Blocked {{time}}',
+    unblock: 'Unblock',
+    unblockAria: 'Unblock {{value}}',
+    unblockTitle: 'Unblock sender',
+    unblockConfirm:
+      'After unblocking, new mail from “{{value}}” will be received again; messages already moved to trash are not restored automatically.',
+    cancel: 'Cancel',
+    unblocking: 'Unblocking…',
+    loading: 'Loading…',
+  },
   telegram: {
     title: 'Telegram notifications',
     description:
