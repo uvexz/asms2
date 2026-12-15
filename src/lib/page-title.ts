@@ -47,8 +47,12 @@ export function pageTitle(
 ): string {
   const siteName = siteNameFromMatches(matches)
   const locale = localeFromMatches(matches)
-  const trimmed = translateForLocale(locale, titleKey).trim()
-  if (!trimmed || trimmed === titleKey) return siteName
+  // 翻译缺失时 i18next 返回去掉命名空间前缀的 key（而非原样返回），
+  // 所以用 defaultValue 让缺失翻译变成空串，走下方空值兜底，避免 key 泄漏进标题。
+  const trimmed = translateForLocale(locale, titleKey, {
+    defaultValue: '',
+  }).trim()
+  if (!trimmed) return siteName
   if (trimmed === siteName || trimmed.endsWith(` · ${siteName}`)) {
     return trimmed
   }

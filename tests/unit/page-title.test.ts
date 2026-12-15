@@ -24,26 +24,30 @@ describe('siteNameFromMatches', () => {
 })
 
 describe('pageTitle', () => {
-  it('页面名后追加站点名', () => {
-    expect(pageTitle('登录', matches)).toBe('登录 · 邮件站')
-    expect(pageTitle('管理概览 · 管理后台', matches)).toBe(
+  it('翻译键解析后追加站点名', () => {
+    expect(pageTitle('auth:login.title', matches)).toBe('登录 · 邮件站')
+    expect(pageTitle('admin:overview.pageTitle', matches)).toBe(
       '管理概览 · 管理后台 · 邮件站',
     )
   })
 
   it('重复调用不叠加站点名', () => {
-    const once = pageTitle('登录', matches)
-    expect(pageTitle(once, matches)).toBe(once)
+    const once = pageTitle('auth:login.title', matches)
+    expect(pageTitle('auth:login.title', matches)).toBe(once)
   })
 
-  it('空页面名只显示站点名', () => {
+  it('翻译缺失时只显示站点名', () => {
+    expect(pageTitle('auth:nonexistent.title', matches)).toBe('邮件站')
+  })
+
+  it('空标题只显示站点名', () => {
     expect(pageTitle('  ', matches)).toBe('邮件站')
   })
 })
 
 describe('pageHead', () => {
   it('生成带站点名的 head meta', () => {
-    expect(pageHead('登录')({ matches })).toEqual({
+    expect(pageHead('auth:login.title')({ matches })).toEqual({
       meta: [{ title: '登录 · 邮件站' }],
     })
   })
