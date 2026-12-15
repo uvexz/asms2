@@ -6,6 +6,7 @@ import { email as enEmail } from './locales/en/email'
 import { telegram as enTelegram } from './locales/en/telegram'
 import { admin as enAdmin } from './locales/en/admin'
 import { mail as enMail } from './locales/en/mail'
+import { developer as enDeveloper } from './locales/en/developer'
 import { common as zhCNCommon } from './locales/zh-CN/common'
 import { errors as zhCNErrors } from './locales/zh-CN/errors'
 import { auth as zhCNAuth } from './locales/zh-CN/auth'
@@ -14,6 +15,7 @@ import { email as zhCNEmail } from './locales/zh-CN/email'
 import { telegram as zhCNTelegram } from './locales/zh-CN/telegram'
 import { admin as zhCNAAdmin } from './locales/zh-CN/admin'
 import { mail as zhCNMail } from './locales/zh-CN/mail'
+import { developer as zhCNDDeveloper } from './locales/zh-CN/developer'
 import { common as zhTWCommon } from './locales/zh-TW/common'
 import { errors as zhTWErrors } from './locales/zh-TW/errors'
 import { auth as zhTWAuth } from './locales/zh-TW/auth'
@@ -22,6 +24,7 @@ import { email as zhTWEmail } from './locales/zh-TW/email'
 import { telegram as zhTWTelegram } from './locales/zh-TW/telegram'
 import { admin as zhTWAdmin } from './locales/zh-TW/admin'
 import { mail as zhTWMail } from './locales/zh-TW/mail'
+import { developer as zhTWDeveloper } from './locales/zh-TW/developer'
 
 export const NAMESPACES = [
   'common',
@@ -44,6 +47,7 @@ export const enResources = {
   telegram: enTelegram,
   admin: enAdmin,
   mail: enMail,
+  developer: enDeveloper,
 }
 
 export const zhCNResources = {
@@ -55,6 +59,7 @@ export const zhCNResources = {
   telegram: zhCNTelegram,
   admin: zhCNAAdmin,
   mail: zhCNMail,
+  developer: zhCNDDeveloper,
 }
 
 export const zhTWResources = {
@@ -66,6 +71,7 @@ export const zhTWResources = {
   telegram: zhTWTelegram,
   admin: zhTWAdmin,
   mail: zhTWMail,
+  developer: zhTWDeveloper,
 }
 
 export const resources = {

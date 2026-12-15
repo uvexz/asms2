@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { RiCheckLine, RiFileCopyLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -18,6 +19,7 @@ export function CodeBlock({
   label?: string
   className?: string
 }) {
+  const { t } = useTranslation('developer')
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -32,11 +34,11 @@ export function CodeBlock({
     try {
       await navigator.clipboard.writeText(code.trim())
       setCopied(true)
-      toast.success('已复制')
+      toast.success(t('codeBlock.copied'))
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(() => setCopied(false), 1600)
     } catch {
-      toast.error('复制失败,请手动选择')
+      toast.error(t('codeBlock.copyFailed'))
     }
   }
 
@@ -60,7 +62,7 @@ export function CodeBlock({
           leadingIcon={copied ? RiCheckLine : RiFileCopyLine}
           onClick={() => void copy()}
         >
-          {copied ? '已复制' : '复制'}
+          {copied ? t('codeBlock.copied') : t('codeBlock.copy')}
         </Button>
       </div>
       <pre className="overflow-x-auto p-3 text-caption-1-regular">

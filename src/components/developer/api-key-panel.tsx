@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiDeleteBinLine, RiFileCopyLine, RiKey2Line } from '@remixicon/react'
 
 import { Chip } from '#/components/base/badges/chip'
@@ -49,6 +50,7 @@ function timeOf(value: string | Date | null | undefined): number | null {
 }
 
 export function ApiKeyPanel() {
+  const { t, i18n } = useTranslation('developer')
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [newKey, setNewKey] = useState<string | null>(null)
@@ -60,7 +62,7 @@ export function ApiKeyPanel() {
     queryFn: async () => {
       const result = await apiKeyClient().list()
       if (result.error) {
-        throw new Error(result.error.message ?? '读取 API Key 失败')
+        throw new Error(result.error.message ?? t('apiKey.readFailed'))
       }
       return result.data?.apiKeys ?? []
     },
@@ -74,10 +76,10 @@ export function ApiKeyPanel() {
       // 限流参数是 server-only 字段,由服务端插件统一配置(120 次/分钟)
       const result = await apiKeyClient().create({ name: label })
       if (result.error || !result.data?.key) {
-        const message = result.error?.message ?? '创建失败'
+        const message = result.error?.message ?? t('apiKey.createFailed')
         toast.error(
           /SESSION_NOT_FRESH|fresh/i.test(message)
-            ? '当前登录已超过 24 小时，请退出后重新登录再创建 Key'
+            ? t('apiKey.sessionNotFresh')
             : message,
         )
         return
@@ -96,9 +98,9 @@ export function ApiKeyPanel() {
         },
         ...(old ?? []),
       ])
-      toast.success('API Key 已创建,请立即保存')
+      toast.success(t('apiKey.created'))
     } catch {
-      toast.error('创建失败,请检查网络后重试')
+      toast.error(t('apiKey.createFailedNetwork'))
     } finally {
       setCreating(false)
     }
@@ -108,9 +110,9 @@ export function ApiKeyPanel() {
     if (!newKey) return
     try {
       await navigator.clipboard.writeText(newKey)
-      toast.success('已复制')
+      toast.success(t('apiKey.copied'))
     } catch {
-      toast.error('复制失败,请手动选择')
+      toast.error(t('apiKey.copyFailed'))
     }
   }
 
@@ -120,31 +122,28 @@ export function ApiKeyPanel() {
     try {
       result = await apiKeyClient().delete({ keyId: revoking.id })
     } catch {
-      toast.error('删除失败,请检查网络后重试')
+      toast.error(t('apiKey.deleteFailedNetwork'))
       throw new Error('API key deletion request failed')
     }
     if (result.error) {
-      toast.error(result.error.message ?? '删除失败')
-      throw new Error(result.error.message ?? '删除失败')
+      toast.error(result.error.message ?? t('apiKey.deleteFailed'))
+      throw new Error(result.error.message ?? t('apiKey.deleteFailed'))
     }
     queryClient.setQueryData<ApiKeyRow[]>(queryKeys.apiKeys, (old) =>
       (old ?? []).filter((item) => item.id !== revoking.id),
     )
     setRevoking(null)
-    toast.success('已吊销')
+    toast.success(t('apiKey.revoked'))
   }
 
   const keys = keysQuery.data ?? []
 
   return (
-    <PageSection
-      title="API Key"
-      description="用于脚本、第三方程序或 Bitwarden 等客户端调用本站接口。密钥只在创建时显示一次,请妥善保存"
-    >
+    <PageSection title="API Key" description={t('apiKey.description')}>
       <div className="flex flex-wrap items-end gap-3">
         <Input
-          label="名称"
-          placeholder="例如:Bitwarden / 自动化脚本"
+          label={t('apiKey.name')}
+          placeholder={t('apiKey.namePlaceholder')}
           value={name}
           onChange={setName}
           className="max-w-xs"
@@ -157,7 +156,7 @@ export function ApiKeyPanel() {
           onClick={() => void createKey()}
           disabled={creating}
         >
-          {creating ? '创建中...' : '创建 Key'}
+          {creating ? t('apiKey.creating') : t('apiKey.create')}
         </Button>
       </div>
 
@@ -166,8 +165,7 @@ export function ApiKeyPanel() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-caption-1-regular text-accent-800">
-                请立即复制并保存此 API
-                Key,关闭或刷新页面后将无法再次查看完整内容:
+                {t('apiKey.saveNow')}
               </p>
               <code
                 className="mt-1 block break-all font-mono text-caption-1-medium text-accent-900"
@@ -183,11 +181,11 @@ export function ApiKeyPanel() {
                 leadingIcon={RiFileCopyLine}
                 onClick={() => void copyKey()}
               >
-                复制
+                {t('apiKey.copy')}
               </Button>
               <CloseButton
                 size="xs"
-                aria-label="关闭密钥提示"
+                aria-label={t('apiKey.closeAria')}
                 onClick={() => setNewKey(null)}
               />
             </div>
@@ -198,14 +196,14 @@ export function ApiKeyPanel() {
       <div className="mt-4 flex flex-col gap-2">
         {keysQuery.isLoading ? (
           <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-            <Spinner className="size-4" /> 加载 API Key...
+            <Spinner className="size-4" /> {t('apiKey.loading')}
           </div>
         ) : null}
 
         {keysQuery.isError ? (
           <ErrorState
             compact
-            title="读取 API Key 失败"
+            title={t('apiKey.loadFailedTitle')}
             error={keysQuery.error}
             onRetry={() => void keysQuery.refetch()}
             className="py-4"
@@ -214,7 +212,7 @@ export function ApiKeyPanel() {
 
         {!keysQuery.isLoading && !keysQuery.isError && keys.length === 0 ? (
           <p className="text-caption-1-regular text-text-tertiary">
-            暂未创建 API Key。需要调用接口时,在上方新建一个。
+            {t('apiKey.empty')}
           </p>
         ) : null}
 
@@ -228,30 +226,36 @@ export function ApiKeyPanel() {
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="truncate text-body-medium text-text-primary">
-                  {key.name || '未命名'}
+                  {key.name || t('apiKey.unnamed')}
                 </span>
                 <Chip color="gray" variant="caption">
                   {key.start ?? '...'}
                 </Chip>
                 {key.enabled === false ? (
                   <Chip color="yellow" variant="caption">
-                    已停用
+                    {t('apiKey.disabled')}
                   </Chip>
                 ) : null}
                 <span className="text-caption-1-regular text-text-tertiary">
                   {created
-                    ? `创建于 ${formatDateTime(created)}`
-                    : '创建时间未知'}
+                    ? t('apiKey.createdOn', {
+                        time: formatDateTime(created, i18n.language),
+                      })
+                    : t('apiKey.createdUnknown')}
                   {' · '}
                   {lastUsed
-                    ? `最近使用 ${formatDateTime(lastUsed)}`
-                    : '尚未使用'}
+                    ? t('apiKey.lastUsed', {
+                        time: formatDateTime(lastUsed, i18n.language),
+                      })
+                    : t('apiKey.neverUsed')}
                 </span>
               </div>
               <Button
                 size="small"
                 variant="ghost"
-                aria-label={`吊销 ${key.name || 'API Key'}`}
+                aria-label={t('apiKey.revokeAria', {
+                  name: key.name || 'API Key',
+                })}
                 onClick={() => setRevoking(key)}
               >
                 <RiDeleteBinLine className="size-4" aria-hidden />
@@ -266,15 +270,17 @@ export function ApiKeyPanel() {
         onOpenChange={(open) => {
           if (!open) setRevoking(null)
         }}
-        title="吊销 API Key"
+        title={t('apiKey.revokeTitle')}
         description={
           revoking
-            ? `确定吊销「${revoking.name || '未命名'}」吗?吊销后所有使用此密钥的程序将立即失去访问权限,且无法恢复。`
+            ? t('apiKey.revokeConfirm', {
+                name: revoking.name || t('apiKey.unnamed'),
+              })
             : ''
         }
-        confirmLabel="吊销"
-        cancelLabel="取消"
-        pendingLabel="吊销中..."
+        confirmLabel={t('apiKey.revoke')}
+        cancelLabel={t('apiKey.cancel')}
+        pendingLabel={t('apiKey.revoking')}
         onConfirm={revokeKey}
       />
     </PageSection>
