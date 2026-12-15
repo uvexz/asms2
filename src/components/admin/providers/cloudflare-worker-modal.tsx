@@ -187,7 +187,9 @@ export function CloudflareWorkerModal({
       {({ close }) => (
         <>
           <ModalHeader
-            title={t('providers.cloudflareTitle')}
+            title={t('providers.cloudflareTitle', {
+              provider: provider?.label ?? '',
+            })}
             description={t('providers.cloudflareDesc', {
               provider: provider?.label ?? '',
             })}
