@@ -37,6 +37,7 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
     await db
       .select({
         userId: message.userId,
+        folder: message.folder,
         fromName: message.fromName,
         fromAddress: message.fromAddress,
         subject: message.subject,
@@ -56,6 +57,14 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
   ).at(0)
   // 封禁账号的 Telegram 绑定不会被删除，这里停止推送
   if (!row || row.banned) return 0
+  // 被反垃圾命中（或用户规则）投进垃圾箱/回收站的邮件不推送，
+  // 否则「已判定为垃圾」的邮件仍会打扰用户。
+  if (row.folder === 'spam' || row.folder === 'trash') {
+    console.warn(
+      `[telegram] notify skipped for ${messageId}: message in ${row.folder}`,
+    )
+    return 0
+  }
   if (!(await isEmailVerificationSatisfied(row.emailVerified))) return 0
 
   const links = await db
