@@ -81,6 +81,114 @@ export const developer = {
     example: 'Generated addresses look like xxxx@{{domain}}',
     endpointExample: 'Endpoint example',
   },
+  docs: {
+    title: 'API docs',
+    description:
+      'REST API for scripts and third-party integrations. The panel itself uses server functions and does not go through here.',
+    baseUrl: 'Base URL',
+    apiPrefix: 'All endpoints start with /api/v1',
+    auth: 'Authentication',
+    authDesc:
+      'Use either request header. Each key is rate-limited to 120 requests/minute by default; keys are stored hashed and never returned in plain text.',
+    authHeaderNote:
+      'After a key is bound to metadata.mailboxId, it can only operate on that mailbox: listing messages and mailboxes only shows it, and it cannot create new mailboxes or aliases.',
+    endpoints: 'Endpoints',
+    mailboxesList: 'List your mailboxes',
+    mailboxesListOffset: 'Zero-based offset; at most 200 per page',
+    mailboxesCreate: 'Create a mailbox',
+    fieldKind: 'kind',
+    fieldKindDefault: 'Defaults to permanent',
+    fieldLocalPart: 'localPart',
+    fieldLocalPartDesc: 'Mailbox prefix; lowercase letters and digits only',
+    fieldDomainId: 'domainId',
+    fieldDomainIdDesc: 'Optional; effective when the site allows domain choice',
+    fieldDisplayName: 'displayName',
+    fieldDisplayNameDesc: 'Optional, up to 60 characters',
+    prefixNote:
+      'Prefix length: the minimum depends on your level, and the maximum is fixed at 32. The domain must be verified, have receiving enabled, and allow creation for this mailbox type.',
+    messagesList: 'Read the message list or detail',
+    fieldId: 'id',
+    fieldIdDesc:
+      'If provided, returns a single message detail (body and attachment metadata)',
+    fieldFolder: 'folder',
+    fieldFolderDesc: 'inbox (default) / sent / trash / spam / archive',
+    fieldMailboxId: 'mailboxId',
+    fieldMailboxIdDesc:
+      'Restrict to a mailbox; used automatically when the key is bound',
+    fieldQ: 'q',
+    fieldQDesc: 'Fuzzy match on subject or sender',
+    fieldCursor: 'cursor',
+    fieldCursorDesc: 'nextCursor from the previous page',
+    fieldLimit: 'limit',
+    fieldLimitDesc: '1–50, default 30',
+    send: 'Send mail',
+    fieldFrom: 'fromMailboxId',
+    fieldFromDesc: 'Must be your own mailbox; optional when the key is bound',
+    fieldTo: 'to',
+    fieldToDesc: 'Recipients; to + cc + bcc deduplicated, at most 20',
+    fieldCcBcc: 'cc / bcc',
+    fieldCcBccDesc: 'Optional Cc and Bcc',
+    fieldSubject: 'subject',
+    fieldSubjectDesc: 'Uses “(no subject)” when empty',
+    fieldTextHtml: 'text / html',
+    fieldTextHtmlDesc: 'At least one; if html is provided it takes precedence',
+    fieldAttachments: 'attachments',
+    fieldAttachmentsDesc:
+      'At most 3, 10MB total per message, content is base64',
+    fieldIdempotency: 'idempotencyKey',
+    fieldIdempotencyDesc: 'Must be reused when retrying the same message',
+    quotaNote:
+      'Alias mailboxes cannot send by default. The daily send quota resets at midnight in the site timezone; exceeding it returns 429.',
+    sendStatus: 'Check send status',
+    fieldIdemKey: 'idempotencyKey',
+    fieldIdemKeyDesc: 'The idempotency key used when sending',
+    fieldFromRequired: 'fromMailboxId',
+    fieldFromRequiredDesc: 'Sending mailbox; optional when the key is bound',
+    statusNote:
+      'Returns status: pending / processing / submitted / succeeded / failed / uncertain. uncertain means the provider may have accepted it; do not resend with a new idempotency key.',
+    aliases: 'addy.io-compatible alias creation',
+    aliasesDesc:
+      'Bitwarden’s Addy.io integration calls this endpoint. It is equivalent to creating an alias mailbox with a random prefix; the response follows the addy.io format under data.email. See the Bitwarden config above.',
+    fieldDomain: 'domain',
+    fieldDomainDesc:
+      'Optional. Alias creation must be enabled; defaults to the site’s default alias domain',
+    fieldDescription: 'description',
+    fieldDescriptionDesc:
+      'Optional, up to 200 characters; Bitwarden sends the source site',
+    errors: 'Error codes',
+    errorsDesc:
+      'Errors share the structure below. The addy.io-compatible endpoint also includes a top-level message field.',
+    code: 'code',
+    http: 'HTTP',
+    scenario: 'Scenario',
+    webhook: 'Inbound webhook',
+    webhookDesc:
+      'Called by the provider, without an API key. Signature failures return 401; recoverable errors return 5xx so the provider retries.',
+    field: 'Field',
+    type: 'Type',
+    colDescription: 'Description',
+    errUnauthorized: 'Missing or invalid API key',
+    errForbidden:
+      'Permission denied, account banned, email unverified, or key bound to a single mailbox',
+    errValidation:
+      'Invalid parameters: prefix too short, domain unavailable, etc.',
+    errNotFound: 'Mailbox or message not found, or alias mailbox expired',
+    errAddressTaken:
+      'Address taken, or still in the cooldown period after deletion',
+    errMailboxLimit: 'Permanent mailbox limit reached',
+    errQuota: 'Daily send quota used up',
+    errRateLimited: 'Too many requests or alias creations',
+    errProviderError: 'Email provider call failed',
+    errProviderRetryable:
+      'Provider explicitly did not accept; retry with the same idempotency key',
+    errSendUncertain:
+      'Provider may have accepted; check the dashboard first and do not resend with a new key',
+    errConflict: 'Idempotency key already used for different content',
+    errNotImplemented: 'Provider capability not integrated',
+    exampleText: 'Plain text body',
+    errQuotaExample: 'Daily send quota used up (5/day)',
+    errInternal: 'Unexpected error',
+  },
 }
 
 export type DeveloperResource = typeof developer

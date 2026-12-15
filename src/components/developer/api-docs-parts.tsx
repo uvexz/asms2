@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Chip } from '#/components/base/badges/chip'
 import type { ChipColor } from '#/components/base/badges/chip'
@@ -11,6 +12,7 @@ export interface Field {
 }
 
 export function FieldTable({ fields }: { fields: Field[] }) {
+  const { t } = useTranslation('developer')
   return (
     <div className="overflow-x-auto rounded-xl border border-border-table">
       <table className="min-w-full text-start">
@@ -20,19 +22,19 @@ export function FieldTable({ fields }: { fields: Field[] }) {
               scope="col"
               className="px-3 py-2 text-start text-caption-1-semibold text-text-secondary"
             >
-              字段
+              {t('docs.field')}
             </th>
             <th
               scope="col"
               className="px-3 py-2 text-start text-caption-1-semibold text-text-secondary"
             >
-              类型
+              {t('docs.type')}
             </th>
             <th
               scope="col"
               className="px-3 py-2 text-start text-caption-1-semibold text-text-secondary"
             >
-              说明
+              {t('docs.colDescription')}
             </th>
           </tr>
         </thead>
@@ -111,56 +113,64 @@ export function SubHeading({ children }: { children: ReactNode }) {
 export const ERROR_ROWS: {
   code: string
   status: string
-  description: string
+  descriptionKey: string
 }[] = [
-  { code: 'unauthorized', status: '401', description: '缺少或无效的 API Key' },
+  {
+    code: 'unauthorized',
+    status: '401',
+    descriptionKey: 'docs.errUnauthorized',
+  },
   {
     code: 'forbidden',
     status: '403',
-    description: '越权、账号被封禁、邮箱未验证、Key 绑定了单邮箱',
+    descriptionKey: 'docs.errForbidden',
   },
   {
     code: 'validation_failed',
     status: '400',
-    description: '参数不合法:前缀过短、域名不可用等',
+    descriptionKey: 'docs.errValidation',
   },
   {
     code: 'not_found',
     status: '404',
-    description: '邮箱或邮件不存在,别名邮箱已失效',
+    descriptionKey: 'docs.errNotFound',
   },
   {
     code: 'address_taken',
     status: '409',
-    description: '地址被占用,或仍在删除后的冷却期',
+    descriptionKey: 'docs.errAddressTaken',
   },
   {
     code: 'mailbox_limit_reached',
     status: '409',
-    description: '主邮箱达到账号上限',
+    descriptionKey: 'docs.errMailboxLimit',
   },
-  { code: 'quota_exceeded', status: '429', description: '当日发件额度已用完' },
+  { code: 'quota_exceeded', status: '429', descriptionKey: 'docs.errQuota' },
   {
     code: 'rate_limited',
     status: '429',
-    description: '请求或别名邮箱创建过于频繁',
+    descriptionKey: 'docs.errRateLimited',
   },
-  { code: 'provider_error', status: '502', description: '发信服务商调用失败' },
+  {
+    code: 'provider_error',
+    status: '502',
+    descriptionKey: 'docs.errProviderError',
+  },
   {
     code: 'provider_retryable',
     status: '503',
-    description: '服务商明确未受理,可用同一幂等键重试',
+    descriptionKey: 'docs.errProviderRetryable',
   },
   {
     code: 'send_uncertain',
     status: '503',
-    description: '服务商可能已受理,先核对后台,不要换新幂等键重发',
+    descriptionKey: 'docs.errSendUncertain',
   },
-  { code: 'conflict', status: '409', description: '幂等键已用于另一份内容' },
+  { code: 'conflict', status: '409', descriptionKey: 'docs.errConflict' },
   {
     code: 'not_implemented',
     status: '501',
-    description: '服务商能力未接入',
+    descriptionKey: 'docs.errNotImplemented',
   },
-  { code: 'internal', status: '500', description: '未预期错误' },
+  { code: 'internal', status: '500', descriptionKey: 'docs.errInternal' },
 ]
