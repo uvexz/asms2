@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { RiAttachment2, RiSearchLine } from '@remixicon/react'
 
 import { Avatar } from '#/components/base/avatar/avatar'
@@ -15,13 +16,14 @@ import { cx } from '#/utils/cx'
 import { Frame, FOLDERS, MAILBOXES, MESSAGES } from './shared'
 
 export function InboxExhibit() {
+  const { t } = useTranslation('marketing')
   return (
     <Frame>
       <div className="flex md:h-[27rem]">
         <aside className="hidden w-46 shrink-0 flex-col border-e border-separator-border md:flex">
           <div className="flex flex-col gap-0.5 p-2.5">
             <p className="px-1.5 pb-1 font-mono text-caption-2-regular text-text-tertiary">
-              邮箱
+              {t('exhibits.mailboxes')}
             </p>
             {MAILBOXES.map((box) => (
               <div
@@ -88,13 +90,13 @@ export function InboxExhibit() {
           </div>
 
           <p className="mt-auto border-t border-separator-border px-3 py-2.5 font-mono text-caption-2-regular text-text-tertiary">
-            主 2 / 5 · 别名 3
+            {t('exhibits.mailboxes')}
           </p>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col lg:w-72 lg:flex-none lg:border-e lg:border-separator-border">
           <div className="flex items-center gap-2 border-b border-separator-border px-3 py-2.5">
-            <span className="text-body-2-medium text-text-primary">收件箱</span>
+            <span className="text-body-2-medium text-text-primary">{t('exhibits.inbox')}</span>
             <span className="font-mono text-caption-2-regular text-text-tertiary">
               4
             </span>
@@ -155,7 +157,7 @@ export function InboxExhibit() {
 
         <div className="hidden min-w-0 flex-1 flex-col lg:flex">
           <div className="border-b border-separator-border px-4 py-3">
-            <p className="text-body-medium text-text-primary">请验证你的设备</p>
+            <p className="text-body-medium text-text-primary">{t('exhibits.verifyDevice')}</p>
             <div className="mt-2 flex items-center gap-2">
               <Avatar size="xs" initials="G" />
               <span className="min-w-0 truncate text-caption-1-regular text-text-secondary">
@@ -168,8 +170,8 @@ export function InboxExhibit() {
           </div>
 
           <div className="flex items-center gap-4 border-b border-separator-border px-4 py-2 text-caption-1-regular text-text-secondary">
-            <span>回复</span>
-            <span>转发</span>
+            <span>{t('exhibits.reply')}</span>
+            <span>{t('exhibits.forward')}</span>
             <span className="ms-auto truncate font-mono text-caption-2-regular text-text-tertiary">
               k7fq2m9x@mail.example.com
             </span>
@@ -177,7 +179,7 @@ export function InboxExhibit() {
 
           <div className="flex flex-1 flex-col gap-3 px-4 py-4">
             <p className="text-body-2-regular text-text-secondary">
-              我们收到了来自新设备的登录请求，请输入下面的验证码完成验证：
+              {t('exhibits.verifyBody')}
             </p>
             <p
               dir="ltr"
@@ -186,15 +188,15 @@ export function InboxExhibit() {
               482 913
             </p>
             <p className="text-body-2-regular text-text-secondary">
-              如果不是你本人操作，忽略这封邮件即可。
+              {t('exhibits.ignore')}
             </p>
 
             <div className="rounded-lg border border-separator-border bg-background-secondary-default px-3 py-2">
               <p className="text-caption-1-semibold text-text-primary">
-                不是你发起的登录？
+                {t('exhibits.notYou')}
               </p>
               <p className="mt-0.5 text-caption-1-regular text-text-secondary">
-                改掉密码，再到安全设置里检查已授权的设备。
+                {t('exhibits.changePassword')}
               </p>
             </div>
 
@@ -204,7 +206,7 @@ export function InboxExhibit() {
 
             <div className="mt-auto flex items-center gap-1.5 border-t border-separator-border pt-2.5 text-caption-1-regular text-text-tertiary">
               <RiAttachment2 className="size-3.5 shrink-0" aria-hidden />2
-              个附件 · 仅显示名称与大小
+              {t('exhibits.attachmentsMeta')}
             </div>
           </div>
         </div>

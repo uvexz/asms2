@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 
 import { StatusDot } from '#/components/base/badges/status-dot'
 
@@ -12,12 +13,13 @@ import { StatusDot } from '#/components/base/badges/status-dot'
 import { Frame } from './shared'
 
 const PROVIDERS = [
-  { name: 'Resend', role: '发件 · 收件', key: 're_••••7f2a' },
-  { name: 'AhaSend', role: '发件', key: 'ah_••••31c9' },
-  { name: 'UnitPost', role: '发件', key: 'up_••••b08e' },
+  { name: 'Resend', role: 'Send · Receive', key: 're_••••7f2a' },
+  { name: 'AhaSend', role: 'Send', key: 'ah_••••31c9' },
+  { name: 'UnitPost', role: 'Send', key: 'up_••••b08e' },
 ]
 
 export function ProviderExhibit() {
+  const { t } = useTranslation('marketing')
   return (
     <Frame>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-separator-border px-5 py-3.5">
@@ -29,28 +31,28 @@ export function ProviderExhibit() {
         </span>
         <StatusDot color="green" />
         <span className="text-caption-1-regular text-text-secondary">
-          已验证
+          {t('exhibits.verified')}
         </span>
         <span className="ms-auto hidden font-mono text-caption-2-regular text-text-tertiary sm:inline">
-          收件已开启 · 发件已开启
+          {t('exhibits.receiveSendOn')}
         </span>
       </div>
 
       <table className="w-full border-collapse sm:table-fixed">
-        <caption className="sr-only">域名绑定的服务商</caption>
+        <caption className="sr-only">{t('exhibits.providerCaption')}</caption>
         <thead>
           <tr className="text-caption-1-medium text-text-tertiary">
             <th
               scope="col"
               className="px-5 py-2 text-start font-normal sm:w-[32%]"
             >
-              服务商
+              {t('exhibits.providerName')}
             </th>
             <th
               scope="col"
               className="px-2 py-2 text-start font-normal sm:w-[26%]"
             >
-              用途
+              {t('exhibits.providerUsage')}
             </th>
             <th
               scope="col"
@@ -62,7 +64,7 @@ export function ProviderExhibit() {
               scope="col"
               className="px-5 py-2 text-end font-normal sm:w-[14%]"
             >
-              状态
+              {t('exhibits.providerStatus')}
             </th>
           </tr>
         </thead>
@@ -87,7 +89,7 @@ export function ProviderExhibit() {
               <td className="px-5 py-3 text-end">
                 <span className="inline-flex items-center gap-1.5 text-caption-1-regular text-text-secondary">
                   <StatusDot color="green" />
-                  已连接
+                  {t('exhibits.connected')}
                 </span>
               </td>
             </tr>

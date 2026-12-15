@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 
 import { Avatar } from '#/components/base/avatar/avatar'
 
@@ -12,6 +13,7 @@ import { Avatar } from '#/components/base/avatar/avatar'
 import { Frame } from './shared'
 
 export function TelegramExhibit() {
+  const { t } = useTranslation('marketing')
   return (
     <Frame>
       <div className="grid md:grid-cols-[23rem_minmax(0,1fr)]">
@@ -19,19 +21,19 @@ export function TelegramExhibit() {
           <div className="flex items-center gap-2 border-b border-separator-border pb-3">
             <Avatar size="sm" initials="A" />
             <span className="text-body-2-semibold text-text-primary">
-              asms2 助手
+              {t('exhibits.telegramBotName')}
             </span>
             <span className="text-caption-2-regular text-text-tertiary">
-              私聊
+              {t('exhibits.telegramPrivate')}
             </span>
           </div>
 
           <div className="max-w-76 self-start rounded-2xl rounded-es-md border border-separator-border bg-background-secondary-default px-3 py-2.5">
             <p className="font-mono text-caption-2-regular text-text-tertiary">
-              新邮件 · GitHub
+              {t('exhibits.telegramNewMail')}
             </p>
             <p className="mt-1 text-body-2-medium text-text-primary">
-              请验证你的设备
+              {t('exhibits.verifyDevice')}
             </p>
             <div className="mt-2 flex items-center justify-between gap-4 rounded-lg border border-separator-border bg-background-primary-default px-2.5 py-1.5">
               <span
@@ -52,7 +54,7 @@ export function TelegramExhibit() {
 
           <div className="max-w-76 self-start rounded-2xl rounded-es-md border border-separator-border bg-background-secondary-default px-3 py-2.5">
             <p className="font-mono text-caption-2-regular text-text-tertiary">
-              已创建
+              {t('exhibits.telegramCreated')}
             </p>
             <p
               dir="ltr"
@@ -61,7 +63,7 @@ export function TelegramExhibit() {
               temp-k7fq2m9x@mail.example.com
             </p>
             <p className="mt-1 text-caption-1-regular text-text-secondary">
-              收到任意一封邮件即可永久保留。
+              {t('exhibits.telegramRetained')}
             </p>
           </div>
         </div>
@@ -70,11 +72,11 @@ export function TelegramExhibit() {
           <dl className="flex flex-col gap-3">
             {[
               {
-                command: '/new [前缀]',
-                note: '创建别名邮箱（不填前缀则随机生成）',
+                command: '/new [prefix]',
+                note: t('exhibits.telegramNewNote'),
               },
-              { command: '/list', note: '查看我的邮箱列表与未读数量' },
-              { command: '/help', note: '查看全部可用命令与操作说明' },
+              { command: '/list', note: t('exhibits.telegramListNote') },
+              { command: '/help', note: t('exhibits.telegramHelpNote') },
             ].map((item) => (
               <div key={item.command}>
                 <dt
@@ -90,7 +92,7 @@ export function TelegramExhibit() {
             ))}
           </dl>
           <p className="mt-6 text-caption-2-regular text-text-tertiary">
-            仅支持私聊使用，群组内不响应
+            {t('exhibits.telegramPrivateOnly')}
           </p>
         </div>
       </div>

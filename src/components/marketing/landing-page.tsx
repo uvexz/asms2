@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { RiArrowRightLine, RiGithubLine } from '@remixicon/react'
 
 import { ThemeToggle } from '#/components/application/theme/theme-toggle'
+import { LocaleSwitcher } from '#/components/application/i18n/locale-switcher'
 import { buttonStyles } from '#/components/base/buttons/button'
 import { LinkButton, linkButtonStyles } from '#/components/base/buttons/link-button'
 import { cx } from '#/utils/cx'
@@ -30,11 +32,20 @@ interface LandingPageProps {
 }
 
 /** 60 → 一小时，120 → 两小时，30 → 30 分钟：站点把 TTL 改了，文案跟着改。 */
-function ttlLabel(minutes: number) {
-  if (minutes === 60) return '一小时'
-  if (minutes === 120) return '两小时'
-  if (minutes > 60 && minutes % 60 === 0) return `${minutes / 60} 小时`
-  return `${minutes} 分钟`
+function ttlLabel(
+  minutes: number,
+  t: (key: never, options?: never) => string,
+) {
+  if (minutes === 60) return t('marketing:landing.ttlHour' as never)
+  if (minutes === 120) return t('marketing:landing.ttlTwoHours' as never)
+  if (minutes > 60 && minutes % 60 === 0) {
+    return t('marketing:landing.ttlHours' as never, {
+      count: minutes / 60,
+    } as never)
+  }
+  return t('marketing:landing.ttlMinutes' as never, {
+    count: minutes,
+  } as never)
 }
 
 function Mark() {
@@ -151,38 +162,18 @@ function Section({
   )
 }
 
-const LIMITS = [
-  {
-    title: '仅支持网页端与 API',
-    note: '暂不提供 SMTP / IMAP 服务，无法接入 Outlook、Apple Mail 等第三方邮件客户端。',
-  },
-  {
-    title: '不向发件方退信',
-    note: '发往不存在或已过期地址的邮件会被自动丢弃（仅留存排查记录），不会向发件方发送退信通知。',
-  },
-  {
-    title: '附件默认只存元数据',
-    note: '收件时可查看附件文件名与大小；管理员配置 S3 兼容存储后，入站附件可在阅读页下载。',
-  },
-  {
-    title: '搜索支持主题、发件人与正文',
-    note: '主题和发件人走模糊匹配；关键词达到 3 个字符时并入正文全文检索。',
-  },
-  {
-    title: '会话自动归并',
-    note: '同一会话的往来邮件按 Message-ID 归并，列表按会话折叠，阅读页可展开整段会话。',
-  },
-  {
-    title: '管理后台不提供读信功能',
-    note: '出于隐私保护，站点管理员在管理后台无法查看用户的邮件正文内容。',
-  },
-]
+
 
 export function LandingPage({ site, signedIn }: LandingPageProps) {
+  const { t } = useTranslation('marketing')
   const siteName = site?.siteName ?? 'asms2'
-  const description = site?.siteDescription ?? '简洁轻量的网页邮箱与别名邮箱服务'
+  const description =
+    site?.siteDescription ?? t('landing.heroDesc', { site: siteName, ttl: '' })
   const registrationEnabled = site?.registrationEnabled ?? true
-  const ttl = ttlLabel(site?.tempTtlMinutes ?? 60)
+  const ttl = ttlLabel(site?.tempTtlMinutes ?? 60, t as never)
+  const limits = t('landing.limits' as never, {
+    returnObjects: true,
+  } as never) as unknown as { title: string; note: string }[]
   const year = new Date().getFullYear()
 
   return (
@@ -209,13 +200,14 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
           </Link>
 
           <div className="flex items-center gap-2">
+            <LocaleSwitcher />
             <ThemeToggle appearance="segmented" size="small" />
             <Link
               to={signedIn ? '/mail' : '/login'}
               search={signedIn ? { folder: 'inbox' } : undefined}
               className={QUIET_LINK_CLASS}
             >
-              {signedIn ? '进入邮箱' : '登录'}
+              {signedIn ? t('landing.enterMail') : t('landing.signIn')}
             </Link>
           </div>
         </header>
@@ -227,15 +219,15 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               className="landing-enter text-display-3-medium tracking-[-0.02em] text-text-primary md:text-display-2-medium"
               style={{ animationDelay: '40ms' }}
             >
-              <span className="block">在网页里收发邮件，</span>
-              <span className="block">随时开一个别名邮箱。</span>
+              <span className="block">{t('landing.heroLine1')}</span>
+              <span className="block">{t('landing.heroLine2')}</span>
             </h1>
 
             <p
               className="landing-enter mt-6 max-w-[34rem] text-balance text-title-3-regular leading-relaxed text-text-primary"
               style={{ animationDelay: '120ms' }}
             >
-              {`打开 ${siteName} 即可在网页端完成收发，无需安装客户端。适合日常通信，也适合临时注册或接收验证码：主邮箱按账号配额创建；别名邮箱不占用主邮箱名额，创建后 ${ttl} 内收到任意一封邮件就会为你保留，未收到来信则到期自动失效。`}
+              {t('landing.heroDesc', { site: siteName, ttl })}
             </p>
 
             <div
@@ -247,19 +239,19 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
                 registrationEnabled={registrationEnabled}
               >
                 {signedIn
-                  ? '进入邮箱'
+                  ? t('landing.enterMail')
                   : registrationEnabled
-                    ? '注册账号'
-                    : '登录'}
+                    ? t('landing.register')
+                    : t('landing.signIn')}
               </PrimaryCta>
               {signedIn ? (
                 <Link to="/settings/profile" className={QUIET_LINK_CLASS}>
-                  个人设置
+                  {t('landing.settings')}
                   <RiArrowRightLine className="size-5 shrink-0" aria-hidden />
                 </Link>
               ) : registrationEnabled ? (
                 <Link to="/login" className={QUIET_LINK_CLASS}>
-                  已有账号，去登录
+                  {t('landing.haveAccount')}
                   <RiArrowRightLine className="size-5 shrink-0" aria-hidden />
                 </Link>
               ) : null}
@@ -269,7 +261,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               className="landing-enter mt-6 text-caption-1-regular text-text-secondary"
               style={{ animationDelay: '260ms' }}
             >
-              {`纯网页端收发 · 别名邮箱 ${ttl} 考察期 · 无需配置客户端`}
+              {t('landing.heroCaption', { ttl })}
             </p>
           </section>
 
@@ -282,17 +274,11 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="temp"
-            title={`${ttl} 内收到来信，自动为你保留。`}
+            title={t('landing.tempTitle', { ttl })}
             copy={
               <>
-                <p>
-                  注册网站或接收一次性验证码时，可以随手建一个别名邮箱。创建后的{' '}
-                  {ttl}{' '}
-                  内，只要收到任意一封邮件，该地址就会自动转为永久保留，方便你日后重新登录或再次验证。
-                </p>
-                <p>
-                  如果有效期内一直没有收到任何邮件，地址会自动失效清理，且冷却期内不会分配给他人，保护你的隐私。
-                </p>
+                <p>{t('landing.tempP1', { ttl })}</p>
+                <p>{t('landing.tempP2')}</p>
               </>
             }
           >
@@ -301,17 +287,13 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="telegram"
-            title="验证码不用手抄。"
+            title={t('landing.telegramTitle')}
             copy={
               <>
+                <p>{t('landing.telegramP1')}</p>
                 <p>
-                  绑定 Telegram
-                  后，新邮件会实时推送到你的私聊窗口，展示发件人、主题与正文摘要，并自动提取加粗展示验证码，方便直接复制。
-                </p>
-                <p>
-                  在对话里发送 <Mono>/new</Mono> 即可随时创建别名邮箱，发送{' '}
-                  <Mono>/list</Mono>{' '}
-                  即可浏览收件箱，无需打开网页。所有通知与操作仅限本人私聊，不会在群聊中触发，保护邮件隐私。
+                  {t('landing.telegramP2')} <Mono>/new</Mono>{' '}
+                  <Mono>/list</Mono>
                 </p>
               </>
             }
@@ -321,16 +303,11 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="providers"
-            title="自由切换邮件服务商，使用体验始终一致。"
+            title={t('landing.providersTitle')}
             copy={
               <>
-                <p>
-                  可接入 Resend、AhaSend、UnitPost
-                  等邮件服务商完成收发。即便后续更换底层服务商，原有邮箱地址和历史邮件也会完整保留，无需重新适应。
-                </p>
-                <p>
-                  管理员还能按域名灵活设置是否允许新建主邮箱或别名邮箱、是否开放发件；调整新建权限不影响已存在的邮箱。
-                </p>
+                <p>{t('landing.providersP1')}</p>
+                <p>{t('landing.providersP2')}</p>
               </>
             }
           >
@@ -339,17 +316,11 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="api"
-            title="开放 API 接口，接入自动化流程。"
+            title={t('landing.apiTitle')}
             copy={
               <>
-                <p>
-                  在个人设置页生成 API Key
-                  后，即可通过接口创建邮箱、发送邮件与读取收件箱，适合自动化测试或系统通知集成（默认每分钟
-                  120 次请求限制）。为保障安全，密钥仅在创建时完整显示一次。
-                </p>
-                <p>
-                  接口返回格式、错误码与参数规范均保持统一，方便脚本稳定调用与排查。
-                </p>
+                <p>{t('landing.apiP1')}</p>
+                <p>{t('landing.apiP2')}</p>
               </>
             }
           >
@@ -358,11 +329,11 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
 
           <Section
             id="limits"
-            title="使用前须知"
-            copy={<p>为了保持轻量与安全，以下能力采用特定设计或暂不提供：</p>}
+            title={t('landing.limitsTitle')}
+            copy={<p>{t('landing.limitsCopy')}</p>}
           >
             <dl className="grid gap-px overflow-hidden rounded-2xl border border-separator-border bg-separator-border sm:grid-cols-2">
-              {LIMITS.map((item) => (
+              {limits.map((item) => (
                 <div key={item.title} className="bg-background-full p-5">
                   <dt className="text-body-medium text-text-primary">
                     {item.title}
@@ -383,12 +354,10 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
               id="closing-title"
               className="text-title-1-medium tracking-[-0.01em] text-text-primary md:text-display-4-medium"
             >
-              现在就开始收发邮件
+              {t('landing.closingTitle')}
             </h2>
             <p className="mt-3 max-w-[34rem] text-balance text-headline-regular leading-relaxed text-text-secondary">
-              注册账号后即可立即创建别名邮箱或主邮箱；
-              <br className="hidden md:inline" />
-              如需在脚本中调用接口，可在登录后前往「个人设置」生成 API Key。
+              {t('landing.closingP1')}
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <PrimaryCta
@@ -396,10 +365,10 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
                 registrationEnabled={registrationEnabled}
               >
                 {signedIn
-                  ? '进入邮箱'
+                  ? t('landing.enterMail')
                   : registrationEnabled
-                    ? '注册账号'
-                    : '登录'}
+                    ? t('landing.register')
+                    : t('landing.signIn')}
               </PrimaryCta>
             </div>
           </section>
@@ -414,20 +383,20 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
                   to="/terms"
                   className="rounded-sm outline-none hover:text-text-primary hover:underline hover:underline-offset-3 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                 >
-                  服务条款
+                  {t('landing.terms')}
                 </Link>
                 <Link
                   to="/privacy"
                   className="rounded-sm outline-none hover:text-text-primary hover:underline hover:underline-offset-3 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                 >
-                  隐私政策
+                  {t('landing.privacy')}
                 </Link>
                 <p>{site?.footerText ?? description}</p>
                 <LinkButton
                   href="https://github.com/uvexz/asms2"
                   target="_blank"
                   rel="noreferrer noopener"
-                  aria-label="ASMS2 源码仓库（GitHub，新窗口打开）"
+                  aria-label={t('landing.githubAria')}
                   variant="secondary"
                   size="xs"
                   leadingIcon={RiGithubLine}

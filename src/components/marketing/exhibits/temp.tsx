@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 
 import { Avatar } from '#/components/base/avatar/avatar'
 import { StatusDot } from '#/components/base/badges/status-dot'
@@ -13,6 +14,7 @@ import { StatusDot } from '#/components/base/badges/status-dot'
 import { Frame } from './shared'
 
 export function TempExhibit({ ttlLabel }: { ttlLabel: string }) {
+  const { t } = useTranslation('marketing')
   return (
     <Frame>
       <div className="grid md:grid-cols-2">
@@ -39,13 +41,16 @@ export function TempExhibit({ ttlLabel }: { ttlLabel: string }) {
           <div
             className="mt-3 h-1 w-full overflow-hidden rounded-full bg-background-tertiary-default"
             role="img"
-            aria-label={`别名地址剩余时间：${ttlLabel}中的 47 分钟`}
+            aria-label={t('exhibits.tempRemainingAria', {
+            ttl: ttlLabel,
+            remaining: 47,
+          })}
           >
             <div className="h-full w-[78%] rounded-full bg-accent-500" />
           </div>
 
           <p className="mt-3 text-caption-1-regular text-text-secondary">
-            有效期至{' '}
+            {t('exhibits.validUntil')}{' '}
             <span dir="ltr" className="font-mono">
               2026-11-19 01:12
             </span>
@@ -54,7 +59,7 @@ export function TempExhibit({ ttlLabel }: { ttlLabel: string }) {
 
         <div className="flex flex-col justify-center border-t border-separator-border p-5 md:border-s md:border-t-0 md:p-6">
           <p className="font-mono text-caption-2-regular text-text-tertiary">
-            新邮件 · 00:47
+            {t('exhibits.newMail')}
           </p>
           <div className="mt-2 rounded-xl border border-separator-border bg-background-secondary-default p-3">
             <div className="flex items-center gap-2">
@@ -64,33 +69,41 @@ export function TempExhibit({ ttlLabel }: { ttlLabel: string }) {
               </span>
             </div>
             <p className="mt-2 text-body-2-medium text-text-primary">
-              请验证你的设备
+              {t('exhibits.verifyDevice')}
             </p>
             <p className="mt-0.5 text-caption-1-regular text-text-secondary">
-              你的验证码是 482 913，10 分钟内有效。
+              Your verification code is 482 913; valid for 10 minutes.
             </p>
           </div>
 
           <p className="mt-3 flex items-center gap-1.5 text-caption-1-regular text-text-secondary">
             <StatusDot color="green" />
-            收到 1 封 · 已永久保留
+            {t('exhibits.receivedOne')} · {t('exhibits.retainedAt')}
           </p>
         </div>
       </div>
 
       <div className="flex flex-col gap-1 border-t border-separator-border bg-background-secondary-default px-5 py-3 text-caption-2-regular text-text-secondary md:px-6">
         <p className="flex flex-wrap gap-x-3 md:flex-nowrap">
-          <span className="whitespace-nowrap font-mono md:w-20">第 47 分钟</span>
-          <span className="whitespace-nowrap md:w-20">收到 1 封</span>
+          <span className="whitespace-nowrap font-mono md:w-20">
+          {t('exhibits.minute')}
+        </span>
+          <span className="whitespace-nowrap md:w-20">
+          {t('exhibits.receivedOne')}
+        </span>
           <span className="whitespace-nowrap text-text-primary">
-            已自动转为永久保留（2026-11-19 00:47）
+            {t('exhibits.retainedAt')}
           </span>
         </p>
         <p className="flex flex-wrap gap-x-3 md:flex-nowrap">
-          <span className="whitespace-nowrap font-mono md:w-20">满 1 小时</span>
-          <span className="whitespace-nowrap md:w-20">未收到邮件</span>
+          <span className="whitespace-nowrap font-mono md:w-20">
+          {t('exhibits.fullHour')}
+        </span>
+          <span className="whitespace-nowrap md:w-20">
+          {t('exhibits.noMail')}
+        </span>
           <span className="whitespace-nowrap">
-            地址已失效，不再接收新邮件
+            {t('exhibits.expiredNoMore')}
           </span>
         </p>
       </div>

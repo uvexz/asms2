@@ -170,6 +170,127 @@ export const marketing = {
     termsLabel: 'Terms of Service',
     changesContactEnd: '.',
   },
+  landing: {
+    ttlHour: 'an hour',
+    ttlTwoHours: 'two hours',
+    ttlHours: '{{count}} hours',
+    ttlMinutes: '{{count}} minutes',
+    enterMail: 'Open mailbox',
+    signIn: 'Sign in',
+    register: 'Create account',
+    settings: 'Settings',
+    haveAccount: 'Already have an account? Sign in',
+    heroLine1: 'Send and receive mail in the browser,',
+    heroLine2: 'and spin up an alias mailbox anytime.',
+    heroDesc:
+      'Open {{site}} to send and receive in the browser, with no client to install. It suits everyday mail as well as temporary sign-ups and verification codes: permanent mailboxes follow your quota; alias mailboxes do not count against it, and any email received within {{ttl}} keeps them permanently, otherwise they expire.',
+    heroCaption: 'Browser-only mail · Alias trial {{ttl}} · No client setup',
+    tempTitle: 'Receive mail within {{ttl}} and it is kept for you.',
+    tempP1:
+      'When signing up for a site or receiving a one-time code, create an alias mailbox on the fly. Within {{ttl}} of creation, any received email makes the address permanently retained, so you can sign in or verify again later.',
+    tempP2:
+      'If no email arrives during the trial, the address expires and is cleaned up, and it is not assigned to others during the cooldown, protecting your privacy.',
+    telegramTitle: 'No more copying verification codes by hand.',
+    telegramP1:
+      'After binding Telegram, new mail is pushed to your private chat with the sender, subject, and snippet, and verification codes are highlighted automatically for easy copying.',
+    telegramP2:
+      'Send /new in the chat to create an alias mailbox anytime, or /list to browse your inbox without opening the web app. Notifications and actions are limited to your private chat and never trigger in groups, protecting mail privacy.',
+    providersTitle:
+      'Switch email providers freely, with a consistent experience.',
+    providersP1:
+      'Connect providers such as Resend, AhaSend, and UnitPost for sending and receiving. Even if you change the underlying provider later, existing addresses and message history are fully retained.',
+    providersP2:
+      'Administrators can also control, per domain, whether new permanent or alias mailboxes may be created and whether sending is open; changing creation permissions does not affect existing mailboxes.',
+    apiTitle: 'Open API for automation.',
+    apiP1:
+      'After generating an API key in Settings, you can create mailboxes, send mail, and read the inbox via the API—ideal for automated testing or system notifications (default limit: 120 requests per minute). For security, the full key is shown only once at creation.',
+    apiP2:
+      'Response formats, error codes, and parameter specs are consistent, making scripts stable and easy to debug.',
+    limitsTitle: 'Before you start',
+    limitsCopy:
+      'To stay lightweight and secure, the following capabilities use specific designs or are not provided yet:',
+    limits: [
+      {
+        title: 'Web and API only',
+        note: 'SMTP / IMAP is not provided, so third-party clients such as Outlook or Apple Mail cannot connect.',
+      },
+      {
+        title: 'No bounce to senders',
+        note: 'Mail to nonexistent or expired addresses is discarded (only a diagnostic record is kept); no bounce is sent to the sender.',
+      },
+      {
+        title: 'Attachments store metadata by default',
+        note: 'You can see attachment names and sizes when receiving; after an administrator configures S3-compatible storage, inbound attachments can be downloaded in the reader.',
+      },
+      {
+        title: 'Search covers subject, sender, and body',
+        note: 'Subject and sender use fuzzy matching; when a keyword reaches 3 characters it is also included in full-text body search.',
+      },
+      {
+        title: 'Threads merge automatically',
+        note: 'Messages in the same conversation are merged by Message-ID; the list collapses by thread and the reader can expand the whole conversation.',
+      },
+      {
+        title: 'Admin panel cannot read mail',
+        note: 'For privacy, site administrators cannot view users’ message bodies in the admin panel.',
+      },
+    ],
+    closingTitle: 'Start sending and receiving now',
+    closingP1:
+      'After registering you can immediately create alias or permanent mailboxes; to call the API from scripts, generate an API key under Settings after signing in.',
+    terms: 'Terms of Service',
+    privacy: 'Privacy Policy',
+    githubAria: 'ASMS2 source repository (GitHub, opens in a new window)',
+  },
+  exhibits: {
+    mailboxes: 'Mailboxes',
+    inbox: 'Inbox',
+    sent: 'Sent',
+    spam: 'Spam',
+    trash: 'Trash',
+    verifyDevice: 'Verify your device',
+    reply: 'Reply',
+    forward: 'Forward',
+    verifyBody:
+      'We received a sign-in request from a new device. Enter the code below to verify:',
+    ignore: 'If this wasn’t you, you can ignore this email.',
+    notYou: 'Didn’t start this sign-in?',
+    changePassword:
+      'Change your password, then check authorized devices in security settings.',
+    attachmentsMeta: 'attachments · names and sizes only',
+    providerCaption: 'Providers bound to the domain',
+    providerName: 'Provider',
+    providerUsage: 'Usage',
+    providerStatus: 'Status',
+    verified: 'Verified',
+    receiveSendOn: 'Receiving on · Sending on',
+    connected: 'Connected',
+    apiRequest: 'Request',
+    apiResponse: 'Response',
+    apiNote:
+      'API key shown only once at creation · 120 requests/minute (429 when exceeded)',
+    telegramBotName: 'asms2 assistant',
+    telegramPrivate: 'Private chat',
+    telegramNewMail: 'New mail · GitHub',
+    telegramCopy: 'Copy',
+    telegramCreated: 'Created',
+    telegramRetained: 'Any received email keeps it permanently.',
+    telegramNewNote: 'Create an alias mailbox (random prefix if omitted)',
+    telegramListNote: 'View my mailboxes and unread counts',
+    telegramHelpNote: 'View all available commands and usage',
+    telegramPrivateOnly: 'Private chats only; groups are ignored',
+    tempRemainingAria: 'Alias time remaining: {{remaining}} of {{ttl}}',
+    validUntil: 'Valid until',
+    newMail: 'New mail · 00:47',
+    minute: 'Minute 47',
+    fullHour: '60 minutes',
+    receivedOne: 'Received 1',
+    noMail: 'No mail received',
+    expiredNoMore: 'Address expired; no longer receiving new mail',
+    retainedAt: 'Automatically kept permanently (2026-11-19 00:47)',
+    roleSendReceive: 'Send · Receive',
+    roleSend: 'Send',
+  },
 }
 
 export type MarketingResource = typeof marketing

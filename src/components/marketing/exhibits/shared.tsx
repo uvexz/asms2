@@ -21,65 +21,65 @@ export function Frame({ children }: { children: ReactNode }) {
 }
 
 export const MAILBOXES = [
-  { prefix: 'k7fq2m9x', kind: '别名', unread: 3, active: true },
-  { prefix: 'hello', kind: '主', unread: 1, active: false },
-  { prefix: 'studio', kind: '主', unread: 0, active: false },
+  { prefix: 'k7fq2m9x', kind: 'Alias', unread: 3, active: true },
+  { prefix: 'hello', kind: 'Main', unread: 1, active: false },
+  { prefix: 'studio', kind: 'Main', unread: 0, active: false },
 ]
 
 export const FOLDERS = [
-  { label: '收件箱', count: 4, icon: RiInboxLine, active: true },
-  { label: '已发送', count: 0, icon: RiMailSendLine, active: false },
-  { label: '垃圾邮件', count: 0, icon: RiSpam2Line, active: false },
-  { label: '回收站', count: 0, icon: RiDeleteBinLine, active: false },
+  { label: 'Inbox', count: 4, icon: RiInboxLine, active: true },
+  { label: 'Sent', count: 0, icon: RiMailSendLine, active: false },
+  { label: 'Spam', count: 0, icon: RiSpam2Line, active: false },
+  { label: 'Trash', count: 0, icon: RiDeleteBinLine, active: false },
 ]
 
 export const MESSAGES = [
   {
     from: 'GitHub',
     initial: 'G',
-    subject: '请验证你的设备',
-    snippet: '你的验证码是 482 913，10 分钟内有效。',
+    subject: 'Verify your device',
+    snippet: 'Your verification code is 482 913; valid for 10 minutes.',
     time: '09:41',
     unread: true,
   },
   {
     from: 'Linear',
     initial: 'L',
-    subject: '每周摘要 · 第 46 周',
-    snippet: '团队本周关闭了 12 个 issue。',
+    subject: 'Weekly digest · Week 46',
+    snippet: 'The team closed 12 issues this week.',
     time: '09:12',
     unread: true,
   },
   {
     from: 'Vercel',
     initial: 'V',
-    subject: '部署成功：asms2',
-    snippet: 'Production 已在 42 秒内完成部署。',
-    time: '昨天',
+    subject: 'Deployment succeeded: asms2',
+    snippet: 'Production deployed in 42 seconds.',
+    time: 'Yesterday',
     unread: false,
   },
   {
     from: 'Stripe',
     initial: 'S',
-    subject: '11 月发票已生成',
-    snippet: '本期账单已结清，无需操作。',
-    time: '昨天',
+    subject: 'November invoice ready',
+    snippet: 'This period is paid; no action needed.',
+    time: 'Yesterday',
     unread: false,
   },
   {
     from: 'Sentry',
     initial: 'S',
-    subject: '新问题：TypeError in worker',
-    snippet: 'sweep cron 在过去一小时失败了 2 次。',
-    time: '昨天',
+    subject: 'New issue: TypeError in worker',
+    snippet: 'sweep cron failed twice in the past hour.',
+    time: 'Yesterday',
     unread: false,
   },
   {
     from: 'Figma',
     initial: 'F',
-    subject: '评论区有新回复',
-    snippet: '「收件箱空状态」这条有了 2 条新评论。',
-    time: '周一',
+    subject: 'New reply in comments',
+    snippet: '“Inbox empty state” got 2 new comments.',
+    time: 'Monday',
     unread: false,
   },
 ]

@@ -1,16 +1,18 @@
+import { useTranslation } from 'react-i18next'
 
 
 /**
  * 落地页的图版。
  *
  * 每个图版都是真 DOM，不是截图：暗色模式跟着 token 一起翻，缩放不失真，
- * 也不额外增加图片请求。外壳统一为「灰底相框 + 白纸内页」两层，靠 1px
+ * 也不额外增加图片{t('exhibits.apiRequest')}。外壳统一为「灰底相框 + 白纸内页」两层，靠 1px
  * 细线分隔，不使用阴影。
  */
 
 import { Frame } from './shared'
 
 export function ApiExhibit() {
+  const { t } = useTranslation('marketing')
   return (
     <Frame>
       <div className="grid lg:grid-cols-[1.15fr_1fr]">
@@ -23,7 +25,7 @@ export function ApiExhibit() {
               POST /api/v1/mailboxes
             </span>
             <span className="font-mono text-caption-2-regular text-text-tertiary">
-              请求
+              {t('exhibits.apiRequest')}
             </span>
           </div>
           <pre
@@ -47,7 +49,7 @@ curl -X POST $SITE/api/v1/mailboxes \\
               201 Created
             </span>
             <span className="font-mono text-caption-2-regular text-text-tertiary">
-              响应
+              {t('exhibits.apiResponse')}
             </span>
           </div>
           <pre
@@ -68,7 +70,7 @@ curl -X POST $SITE/api/v1/mailboxes \\
       </div>
 
       <p className="border-t border-separator-border bg-background-secondary-default px-4 py-2.5 text-caption-2-regular text-text-secondary">
-        API Key 仅在创建时显示一次 · 限流 120 次/分钟（超限返回 429）
+        {t('exhibits.apiNote')}
       </p>
     </Frame>
   )
