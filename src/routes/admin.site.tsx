@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiSaveLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -18,64 +19,65 @@ import type { SiteSettings } from '#/server/settings'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/site')({
-  head: pageHead('站点信息 · 管理后台'),
+  head: pageHead('admin:site.pageTitle'),
   component: AdminSite,
 })
 
 const NUMBER_FIELDS: {
   key: keyof SiteSettings
-  label: string
-  hint?: string
+  labelKey: string
+  hintKey?: string
 }[] = [
   {
     key: 'tempTtlMinutes',
-    label: '别名邮箱考察期（分钟）',
-    hint: '考察期内收到邮件即永久保留，否则失效',
+    labelKey: 'site.ttlLabel',
+    hintKey: 'site.ttlHint',
   },
   {
     key: 'tempGraceMinutes',
-    label: '失效后保留（分钟）',
-    hint: '仅对未激活即失效的别名邮箱生效',
+    labelKey: 'site.graceLabel',
+    hintKey: 'site.graceHint',
   },
-  { key: 'tempCooldownHours', label: '别名地址冷却（小时）' },
-  { key: 'permanentCooldownDays', label: '主地址冷却（天）' },
-  { key: 'trashRetentionDays', label: '回收站保留（天）' },
+  { key: 'tempCooldownHours', labelKey: 'site.tempCooldown' },
+  { key: 'permanentCooldownDays', labelKey: 'site.permCooldown' },
+  { key: 'trashRetentionDays', labelKey: 'site.trashRetention' },
   {
     key: 'orphanRetentionDays',
-    label: '无法投递邮件保留（天）',
-    hint: '收件地址不存在或已失效时，来信记录的保留天数，用于异常排查',
+    labelKey: 'site.orphanLabel',
+    hintKey: 'site.orphanHint',
   },
   {
     key: 'deletedMailboxRetentionDays',
-    label: '已删除邮箱保留（天）',
-    hint: '保留期满后将彻底清除邮件及删除记录；地址冷却期未结束前仍不可被他人重新注册',
+    labelKey: 'site.deletedMailboxLabel',
+    hintKey: 'site.deletedMailboxHint',
   },
 ]
 
 const BOOLEAN_FIELDS: {
   key: keyof SiteSettings
-  label: string
-  hint?: string
+  labelKey: string
+  hintKey?: string
 }[] = [
   {
     key: 'registrationEnabled',
-    label: '开放注册',
-    hint: '关闭后将暂停新用户自助注册',
+    labelKey: 'site.registrationLabel',
+    hintKey: 'site.registrationHint',
   },
   {
     key: 'captchaEnabled',
-    label: '内置防刷校验',
-    hint: '在注册、密码登录、找回密码及重发验证邮件时自动启用防刷验证，无需第三方验证码服务',
+    labelKey: 'site.captchaLabel',
+    hintKey: 'site.captchaHint',
   },
   {
     key: 'allowTempSend',
-    label: '允许别名邮箱发信',
-    hint: '开启后允许用户使用别名邮箱对外发信（默认仅支持接收邮件）',
+    labelKey: 'site.tempSendLabel',
+    hintKey: 'site.tempSendHint',
   },
-  { key: 'allowUserDomainChoice', label: '允许用户选择域名' },
+  { key: 'allowUserDomainChoice', labelKey: 'site.domainChoice' },
 ]
 
 function AdminSite() {
+  const { t } = useTranslation('admin')
   const router = useRouter()
   const queryClient = useQueryClient()
   const query = useQuery({
@@ -93,7 +95,7 @@ function AdminSite() {
     return (
       <ErrorState
         error={query.error}
-        title="站点配置加载失败"
+        title={t('site.loadFailed')}
         onRetry={() => void query.refetch()}
       />
     )
@@ -117,7 +119,7 @@ function AdminSite() {
   async function save() {
     if (!form) return
     if (!isValidTimeZone(form.timezone)) {
-      toast.error('时区不合法，请填写 IANA 时区（如 Asia/Shanghai）')
+      toast.error(t('site.invalidTimezone'))
       return
     }
     setSaving(true)
@@ -151,7 +153,7 @@ function AdminSite() {
         toast.error(result.error.message)
         return
       }
-      toast.success('站点配置已保存')
+      toast.success(t('site.saved'))
       // 根 loader 的站点信息走 publicSite 缓存，保存后先失效再 invalidate 路由
       queryClient.setQueryData(queryKeys.admin.site, result.data)
       await Promise.all([
@@ -163,7 +165,7 @@ function AdminSite() {
       await router.invalidate()
     } catch (error) {
       // 校验失败由 server fn 的 validator 抛出，不会走 result 分支
-      toast.error(error instanceof Error ? error.message : '保存失败')
+      toast.error(error instanceof Error ? error.message : t('site.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -172,57 +174,57 @@ function AdminSite() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="站点信息"
-        description="展示在登录页、页面标题与页脚"
+        title={t('site.title')}
+        description={t('site.description')}
         actions={
           <Button leadingIcon={RiSaveLine} onClick={save} disabled={saving}>
-            {saving ? '保存中…' : '保存'}
+            {saving ? t('site.saving') : t('site.save')}
           </Button>
         }
       >
         <div className="grid gap-4 md:grid-cols-2">
           <Input
-            label="站点名称"
+            label={t('site.name')}
             value={form.siteName}
             onChange={(value) => set('siteName', value)}
           />
           <Input
-            label="站点描述"
+            label={t('site.siteDescription')}
             value={form.siteDescription}
             onChange={(value) => set('siteDescription', value)}
           />
           <Input
-            label="站点地址"
+            label={t('site.url')}
             value={form.siteUrl ?? ''}
             onChange={(value) => set('siteUrl', value || null)}
             placeholder="https://mail.example.com"
             inputDir="ltr"
           />
           <Input
-            label="联系邮箱"
+            label={t('site.contact')}
             value={form.contactEmail ?? ''}
             onChange={(value) => set('contactEmail', value || null)}
             inputDir="ltr"
           />
           <Input
-            label="Logo 地址"
+            label={t('site.logo')}
             value={form.logoUrl ?? ''}
             onChange={(value) => set('logoUrl', value || null)}
             inputDir="ltr"
           />
           <Input
-            label="Favicon 地址"
+            label={t('site.favicon')}
             value={form.faviconUrl ?? ''}
             onChange={(value) => set('faviconUrl', value || null)}
             inputDir="ltr"
           />
           <Input
-            label="ICP 备案号"
+            label={t('site.icp')}
             value={form.icpRecord ?? ''}
             onChange={(value) => set('icpRecord', value || null)}
           />
           <Input
-            label="页脚文案"
+            label={t('site.footer')}
             value={form.footerText ?? ''}
             onChange={(value) => set('footerText', value || null)}
           />
@@ -230,33 +232,33 @@ function AdminSite() {
       </PageSection>
 
       <PageSection
-        title="有效期与清理"
-        description="配额、前缀最短长度、发件与附件权限已全部改为按用户等级配置；这里只保留站点级有效期与清理策略"
+        title={t('site.validityTitle')}
+        description={t('site.validityDesc')}
       >
         <div className="grid gap-4 md:grid-cols-3">
           {NUMBER_FIELDS.map((field) => (
             <Input
               key={String(field.key)}
-              label={field.label}
-              hint={field.hint}
+              label={t(field.labelKey as never)}
+              hint={field.hintKey ? t(field.hintKey as never) : undefined}
               type="number"
               value={String(form[field.key] ?? 0)}
               onChange={(value) => set(field.key, Number(value || 0) as never)}
             />
           ))}
           <Input
-            label="站点时区"
+            label={t('site.timezone')}
             value={form.timezone}
             onChange={(value) => set('timezone', value)}
-            hint="标准时区标识（如 Asia/Shanghai），用于确定每日发件额度的零点重置时间"
+            hint={t('site.timezoneHint')}
             inputDir="ltr"
           />
         </div>
       </PageSection>
 
       <PageSection
-        title="功能权限开关"
-        description="控制站点的注册开放状态、安全校验与邮箱使用权限"
+        title={t('site.togglesTitle')}
+        description={t('site.togglesDesc')}
       >
         <div className="flex flex-col divide-y divide-separator-border">
           {BOOLEAN_FIELDS.map((field) => (
@@ -266,16 +268,16 @@ function AdminSite() {
             >
               <div>
                 <p className="text-body-medium text-text-primary">
-                  {field.label}
+                  {t(field.labelKey as never)}
                 </p>
-                {field.hint ? (
+                {field.hintKey ? (
                   <p className="text-caption-1-regular text-text-tertiary">
-                    {field.hint}
+                    {t(field.hintKey as never)}
                   </p>
                 ) : null}
               </div>
               <Switch
-                aria-label={field.label}
+                aria-label={t(field.labelKey as never)}
                 isSelected={Boolean(form[field.key])}
                 onChange={(selected) => set(field.key, selected as never)}
               />

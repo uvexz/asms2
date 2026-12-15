@@ -469,6 +469,58 @@ export const admin = {
     reasonBlocked: 'Sender blocked',
     reasonSpam: 'Classified as spam',
   },
+  site: {
+    pageTitle: 'Site info · Admin',
+    loadFailed: 'Failed to load site settings',
+    invalidTimezone:
+      'Invalid timezone. Use an IANA timezone such as Asia/Shanghai.',
+    saved: 'Site settings saved',
+    saveFailed: 'Save failed',
+    save: 'Save',
+    saving: 'Saving…',
+    title: 'Site info',
+    description: 'Shown on the sign-in page, page titles, and footer',
+    name: 'Site name',
+    siteDescription: 'Site description',
+    url: 'Site URL',
+    contact: 'Contact email',
+    logo: 'Logo URL',
+    favicon: 'Favicon URL',
+    icp: 'ICP record',
+    footer: 'Footer text',
+    validityTitle: 'Validity & cleanup',
+    validityDesc:
+      'Quotas, prefix minimums, sending, and attachment permissions are now configured per user level; only site-level validity and cleanup policies remain here.',
+    ttlLabel: 'Alias trial period (minutes)',
+    ttlHint:
+      'Mail received during the trial keeps it permanently; otherwise it expires',
+    graceLabel: 'Retention after expiry (minutes)',
+    graceHint: 'Only applies to alias mailboxes that expired before activation',
+    tempCooldown: 'Alias address cooldown (hours)',
+    permCooldown: 'Permanent address cooldown (days)',
+    trashRetention: 'Trash retention (days)',
+    orphanLabel: 'Undeliverable mail retention (days)',
+    orphanHint:
+      'How long to keep records of mail to missing or expired addresses, for diagnostics',
+    deletedMailboxLabel: 'Deleted mailbox retention (days)',
+    deletedMailboxHint:
+      'After retention, messages and deletion records are purged; the address cannot be re-registered until its cooldown ends',
+    timezone: 'Site timezone',
+    timezoneHint:
+      'Standard timezone identifier (e.g. Asia/Shanghai) used for the daily send quota reset',
+    togglesTitle: 'Feature toggles',
+    togglesDesc:
+      'Control registration, security checks, and mailbox permissions',
+    registrationLabel: 'Open registration',
+    registrationHint: 'Disabling pauses new self-service sign-ups',
+    captchaLabel: 'Built-in anti-abuse check',
+    captchaHint:
+      'Automatically enables anti-abuse checks for registration, password sign-in, password recovery, and verification resend; no third-party captcha needed',
+    tempSendLabel: 'Allow alias mailboxes to send',
+    tempSendHint:
+      'When enabled, users can send from alias mailboxes (receive-only by default)',
+    domainChoice: 'Allow users to choose domains',
+  },
   audit: {
     webhookCreate: 'Create webhook',
     webhookUpdate: 'Update webhook',
