@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 
 import { Chip } from '#/components/base/badges/chip'
 import {
@@ -17,56 +18,47 @@ import {
   adminListWebhookEventsFn,
 } from '#/server/fns/admin'
 import { formatDateTime, unwrap } from '#/lib/api'
-import { auditActionLabel } from '#/lib/audit-labels'
+import { auditActionKey } from '#/lib/audit-labels'
 import { queryKeys } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/logs')({
-  head: pageHead('系统日志 · 管理后台'),
+  head: pageHead('admin:logs.pageTitle'),
   component: AdminLogs,
 })
 
-const TARGET_TYPE_LABELS: Record<string, string> = {
-  auth_provider: '登录方式',
-  domain: '域名',
-  level_upgrade_code: '升级码',
-  mailbox: '邮箱',
-  provider: '服务商',
-  site: '站点',
-  user: '用户',
-  user_level: '等级',
-  webhook: 'Webhook',
+const TARGET_TYPE_KEYS: Record<string, string> = {
+  auth_provider: 'logs.targetAuthProvider',
+  domain: 'logs.targetDomain',
+  level_upgrade_code: 'logs.targetUpgradeCode',
+  mailbox: 'logs.targetMailbox',
+  provider: 'logs.targetProvider',
+  site: 'logs.targetSite',
+  user: 'logs.targetUser',
+  user_level: 'logs.targetLevel',
+  webhook: 'logs.targetWebhook',
 }
 
-const WEBHOOK_STATUS_LABELS: Record<string, string> = {
-  processed: '已处理',
-  failed: '失败',
-  ignored: '已忽略',
-  received: '处理中',
+const WEBHOOK_STATUS_KEYS: Record<string, string> = {
+  processed: 'logs.webhookProcessed',
+  failed: 'logs.webhookFailed',
+  ignored: 'logs.webhookIgnored',
+  received: 'logs.webhookReceived',
 }
 
-const UNROUTED_REASON_LABELS: Record<string, string> = {
-  unknown: '找不到邮箱',
-  expired: '别名邮箱已失效',
-  domain_disabled: '域名已停收',
-  mailbox_disabled: '邮箱已停用',
-  account_disabled: '账号不可用',
-  provider_mismatch: '服务商不匹配',
-  blocked: '发件人已拉黑',
-  spam: '判定为垃圾邮件',
+const UNROUTED_REASON_KEYS: Record<string, string> = {
+  unknown: 'logs.reasonUnknown',
+  expired: 'logs.reasonExpired',
+  domain_disabled: 'logs.reasonDomainDisabled',
+  mailbox_disabled: 'logs.reasonMailboxDisabled',
+  account_disabled: 'logs.reasonAccountDisabled',
+  provider_mismatch: 'logs.reasonProviderMismatch',
+  blocked: 'logs.reasonBlocked',
+  spam: 'logs.reasonSpam',
 }
 
-function targetTypeLabel(type: string | null): string {
-  if (!type) return '系统'
-  return TARGET_TYPE_LABELS[type] ?? type
-}
-
-function webhookStatusLabel(status: string): string {
-  return WEBHOOK_STATUS_LABELS[status] ?? status
-}
-
-function unroutedReasonLabel(reason: string): string {
-  return UNROUTED_REASON_LABELS[reason] ?? reason
+function targetTypeKey(type: string | null): string | null {
+  return type ? (TARGET_TYPE_KEYS[type] ?? null) : null
 }
 
 const PAGE_SIZE = 50
@@ -74,6 +66,7 @@ const PAGE_SIZE = 50
 type Tab = 'audit' | 'webhook' | 'unrouted'
 
 function AdminLogs() {
+  const { t, i18n } = useTranslation('admin')
   const [tab, setTab] = useState<Tab>('audit')
   const [offset, setOffset] = useState(0)
 
@@ -107,8 +100,8 @@ function AdminLogs() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="系统日志"
-        description="查看管理员操作审计、收发回调事件记录，以及未能投递成功的来信排查日志"
+        title={t('logs.title')}
+        description={t('logs.description')}
         actions={
           <SegmentedControl
             selectedKeys={[tab]}
@@ -123,11 +116,17 @@ function AdminLogs() {
                 setOffset(0)
               }
             }}
-            aria-label="日志类型"
+            aria-label={t('logs.tabAria')}
           >
-            <SegmentedControlItem id="audit">审计</SegmentedControlItem>
-            <SegmentedControlItem id="webhook">Webhook</SegmentedControlItem>
-            <SegmentedControlItem id="unrouted">未投递</SegmentedControlItem>
+            <SegmentedControlItem id="audit">
+              {t('logs.tabAudit')}
+            </SegmentedControlItem>
+            <SegmentedControlItem id="webhook">
+              {t('logs.tabWebhook')}
+            </SegmentedControlItem>
+            <SegmentedControlItem id="unrouted">
+              {t('logs.tabUnrouted')}
+            </SegmentedControlItem>
           </SegmentedControl>
         }
       >
@@ -140,7 +139,7 @@ function AdminLogs() {
         {active.isError ? (
           <ErrorState
             error={active.error}
-            title="日志加载失败"
+            title={t('logs.loadFailed')}
             onRetry={() => void active.refetch()}
           />
         ) : null}
@@ -148,10 +147,10 @@ function AdminLogs() {
         {!active.isLoading && !active.isError && rows.length === 0 ? (
           <EmptyHint>
             {tab === 'audit'
-              ? '暂无管理操作记录'
+              ? t('logs.emptyAudit')
               : tab === 'webhook'
-                ? '暂无回调事件记录'
-                : '暂无未投递的来信记录'}
+                ? t('logs.emptyWebhook')
+                : t('logs.emptyUnrouted')}
           </EmptyHint>
         ) : null}
 
@@ -166,7 +165,7 @@ function AdminLogs() {
                     >
                       <div className="min-w-0">
                         <p className="truncate text-body-regular text-text-primary">
-                          {auditActionLabel(row.action)}
+                          {t(auditActionKey(row.action) as never)}
                           {row.targetId ? (
                             <span className="text-text-tertiary">
                               {' '}
@@ -175,12 +174,14 @@ function AdminLogs() {
                           ) : null}
                         </p>
                         <p className="truncate text-caption-1-regular text-text-tertiary">
-                          {row.actorEmail ?? '系统'} ·{' '}
-                          {formatDateTime(row.createdAt)}
+                          {row.actorEmail ?? t('logs.system')} ·{' '}
+                          {formatDateTime(row.createdAt, i18n.language)}
                         </p>
                       </div>
                       <Chip className="shrink-0" color="gray">
-                        {targetTypeLabel(row.targetType)}
+                        {targetTypeKey(row.targetType)
+                          ? t(targetTypeKey(row.targetType) as never)
+                          : (row.targetType ?? t('logs.system'))}
                       </Chip>
                     </div>
                   ))
@@ -197,7 +198,7 @@ function AdminLogs() {
                           {row.type}
                         </p>
                         <p className="truncate text-caption-1-regular text-text-tertiary">
-                          {formatDateTime(row.receivedAt)}
+                          {formatDateTime(row.receivedAt, i18n.language)}
                           {row.error ? ` · ${row.error}` : ''}
                         </p>
                       </div>
@@ -211,7 +212,9 @@ function AdminLogs() {
                               : 'gray'
                         }
                       >
-                        {webhookStatusLabel(row.status)}
+                        {WEBHOOK_STATUS_KEYS[row.status]
+                          ? t(WEBHOOK_STATUS_KEYS[row.status] as never)
+                          : row.status}
                       </Chip>
                     </div>
                   ))
@@ -225,10 +228,10 @@ function AdminLogs() {
                     >
                       <div className="min-w-0">
                         <p className="truncate text-body-regular text-text-primary">
-                          {row.subject || '(无主题)'}
+                          {row.subject || t('logs.noSubject')}
                         </p>
                         <p className="truncate text-caption-1-regular text-text-tertiary">
-                          发件：
+                          {t('logs.sender')}
                           <span className="text-text-secondary">
                             {row.from}
                           </span>
@@ -239,16 +242,20 @@ function AdminLogs() {
                             row.to.length > 0 ? row.to.join(', ') : undefined
                           }
                         >
-                          拟投递：
+                          {t('logs.deliveryTo')}
                           <span className="text-text-secondary">
-                            {row.to.length > 0 ? row.to.join(', ') : '未记录'}
+                            {row.to.length > 0
+                              ? row.to.join(', ')
+                              : t('logs.notRecorded')}
                           </span>
                           {' · '}
-                          {formatDateTime(row.createdAt)}
+                          {formatDateTime(row.createdAt, i18n.language)}
                         </p>
                       </div>
                       <Chip className="shrink-0" color="yellow">
-                        {unroutedReasonLabel(row.reason)}
+                        {UNROUTED_REASON_KEYS[row.reason]
+                          ? t(UNROUTED_REASON_KEYS[row.reason] as never)
+                          : row.reason}
                       </Chip>
                     </div>
                   ))
