@@ -13,6 +13,7 @@ import { adminCreateLevelFn, adminUpdateLevelFn } from '#/server/fns/admin'
 
 import { DomainPicker } from './domain-picker'
 import type { LevelForm } from './level-form'
+import { localizeError } from '#/i18n/errors'
 
 function ToggleRow({
   label,
@@ -165,7 +166,7 @@ export function LevelEditor({
         ? await adminUpdateLevelFn({ data: { id: form.id, ...payload } })
         : await adminCreateLevelFn({ data: payload })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(

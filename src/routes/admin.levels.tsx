@@ -24,6 +24,7 @@ import { LevelEditor } from '#/components/admin/levels/level-editor'
 import { emptyForm, rowToForm } from '#/components/admin/levels/level-form'
 import type { LevelForm, LevelRow } from '#/components/admin/levels/level-form'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/levels')({
   head: pageHead('admin:levelsAdmin.pageTitle'),
@@ -61,7 +62,7 @@ function AdminLevels() {
     try {
       const result = await adminSetDefaultLevelFn({ data: { id: row.id } })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(t('levelsAdmin.defaultSet', { name: row.name }))
@@ -76,8 +77,8 @@ function AdminLevels() {
   async function remove(row: LevelRow) {
     const result = await adminDeleteLevelFn({ data: { id: row.id } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     toast.success(t('levelsAdmin.deleted'))
     setDeleting(null)

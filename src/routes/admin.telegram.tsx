@@ -29,6 +29,7 @@ import {
   adminTestTelegramFn,
 } from '#/server/fns/telegram'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/telegram')({
   head: pageHead('admin:telegramAdmin.pageTitle'),
@@ -75,7 +76,7 @@ function AdminTelegram() {
     })
     setSaving(false)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     setToken('')
@@ -88,7 +89,7 @@ function AdminTelegram() {
     const result = await adminRegisterTelegramWebhookFn()
     setBusy(null)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       await query.refetch()
       return
     }
@@ -101,7 +102,7 @@ function AdminTelegram() {
     const result = await adminDeleteTelegramWebhookFn()
     setBusy(null)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(t('telegramAdmin.removed'))
@@ -113,7 +114,7 @@ function AdminTelegram() {
     const result = await adminTestTelegramFn()
     setBusy(null)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(t('telegramAdmin.testSent', { count: result.data.sent }))

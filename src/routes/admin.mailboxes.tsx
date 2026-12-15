@@ -26,6 +26,7 @@ import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import type { AdminMailboxFilters } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/mailboxes')({
   head: pageHead('admin:mailboxesAdmin.pageTitle'),
@@ -152,7 +153,7 @@ function AdminMailboxes() {
     })
     setBusyId(null)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(
@@ -167,8 +168,8 @@ function AdminMailboxes() {
     if (!deleting) return
     const result = await adminDeleteMailboxFn({ data: { id: deleting.id } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     toast.success(t('mailboxesAdmin.statusDeleted'))
     setDeleting(null)

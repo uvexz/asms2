@@ -19,6 +19,7 @@ import {
 import { METHOD_META, isOAuth, methodMeta } from './constants'
 import type { LoginMethodKind, LoginMethodRow } from './constants'
 import { CallbackUrl } from './callback-url'
+import { localizeError } from '#/i18n/errors'
 
 export function AddMethodModal({
   open,
@@ -105,7 +106,7 @@ export function AddMethodModal({
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(t('authAdmin.added'))
@@ -283,7 +284,7 @@ export function EditMethodModal({
     })
     setSaving(false)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(t('authAdmin.updated'))

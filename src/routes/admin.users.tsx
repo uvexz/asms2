@@ -32,6 +32,7 @@ import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { cx } from '#/utils/cx'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/users')({
   head: pageHead('admin:usersAdmin.pageTitle'),
@@ -257,7 +258,7 @@ function UserCard({
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(t('usersAdmin.updated'))
@@ -275,7 +276,7 @@ function UserCard({
     try {
       const result = await adminRevokeUserSessionsFn({ data: { id: row.id } })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(

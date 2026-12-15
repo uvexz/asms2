@@ -27,6 +27,7 @@ import { getSendStatusFn, sendMailFn } from '#/server/fns/mail'
 import { ComposeBodyField } from './compose/compose-body-field'
 import type { ComposeBodyMode } from './compose/compose-body-field'
 import { requestMailRefresh } from './refresh-bus'
+import { localizeError } from '#/i18n/errors'
 
 const MAX_ATTACHMENTS = 3
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
@@ -308,7 +309,7 @@ export function ComposeModal({
       })
       if (!result.ok) {
         if (token !== sendTokenRef.current) return
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         // 结果未知时保留原幂等键；明确失败后才换新键，避免重复邮件。
         if (
           result.error.code !== 'send_uncertain' &&
@@ -392,7 +393,7 @@ export function ComposeModal({
       },
     })
     if (!result.ok) {
-      setStatusText(result.error.message)
+      setStatusText(localizeError(t, result.error))
       return
     }
     const labels: Record<string, string> = {

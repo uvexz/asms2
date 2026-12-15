@@ -46,6 +46,7 @@ import type {
   WebhookRow,
 } from '#/components/admin/providers/constants'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/providers')({
   head: pageHead('admin:providers.pageTitle'),
@@ -93,8 +94,8 @@ function AdminProviders() {
     })
     setPendingId(null)
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     await refresh()
   }
@@ -110,7 +111,7 @@ function AdminProviders() {
       data: { id: item.id, enabled },
     })
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       queryClient.setQueryData<WebhookRow[]>(queryKeys.admin.webhooks, (old) =>
         old
           ? old.map((row) =>
@@ -129,8 +130,8 @@ function AdminProviders() {
       data: { id: deletingProvider.id },
     })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     toast.success(t('providers.deleted'))
     setDeletingProvider(null)
@@ -143,8 +144,8 @@ function AdminProviders() {
       data: { id: deletingWebhook.id },
     })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     toast.success(t('providers.webhookDeleted'))
     setDeletingWebhook(null)
@@ -176,7 +177,9 @@ function AdminProviders() {
     setDiscoveringId(null)
     if (!result.ok) {
       toast.error(
-        t('providers.discoverFailed', { message: result.error.message }),
+        t('providers.discoverFailed', {
+          message: localizeError(t, result.error),
+        }),
       )
       return
     }
@@ -220,7 +223,7 @@ function AdminProviders() {
     })
     setImporting(false)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(t('providers.imported', { count: result.data.imported }))

@@ -10,6 +10,7 @@ import { toast } from '#/components/base/toast/toast'
 import { Divider } from '#/components/base/divider/divider'
 import { CopyButton } from '#/components/application/ui/copy-button'
 import { adminCreateWebhookFn, adminReserveWebhookIdFn } from '#/server/fns/admin'
+import { localizeError } from '#/i18n/errors'
 
 
 
@@ -54,7 +55,7 @@ export function AddWebhookModal({
       if (reserveRequest.current !== request) return
       setReserving(false)
       if (!result.ok) {
-        setReserveError(result.error.message)
+        setReserveError(localizeError(t, result.error))
         return
       }
       setReservedId(result.data.id)
@@ -102,7 +103,7 @@ export function AddWebhookModal({
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(t('providers.webhookCreated'))

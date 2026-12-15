@@ -17,6 +17,7 @@ import { queryKeys } from '#/lib/query-keys'
 import { isValidTimeZone } from '#/lib/timezone'
 import type { SiteSettings } from '#/server/settings'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/site')({
   head: pageHead('admin:site.pageTitle'),
@@ -150,7 +151,7 @@ function AdminSite() {
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(t('site.saved'))

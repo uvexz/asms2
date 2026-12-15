@@ -41,6 +41,7 @@ import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { cx } from '#/utils/cx'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/domains')({
   head: pageHead('admin:domains.pageTitle'),
@@ -168,7 +169,7 @@ function AdminDomains() {
     const result = await adminVerifyDomainFn({ data: { id } })
     setBusy(null)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(
@@ -184,8 +185,8 @@ function AdminDomains() {
   async function update(id: string, patch: Record<string, unknown>) {
     const result = await adminUpdateDomainFn({ data: { id, ...patch } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     await refresh()
   }
@@ -194,8 +195,8 @@ function AdminDomains() {
     if (!deleting) return
     const result = await adminDeleteDomainFn({ data: { id: deleting.id } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     toast.success(t('domains.deleted'))
     setDeleting(null)
@@ -211,7 +212,7 @@ function AdminDomains() {
   async function persistOrder(ids: string[]) {
     const result = await adminReorderDomainsFn({ data: { ids } })
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       resetOrder()
       return
     }
@@ -671,7 +672,7 @@ function AddDomainModal({
     })
     setLoading(false)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(t('domains.created'))

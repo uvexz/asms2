@@ -808,6 +808,30 @@ export const admin = {
     activityAccountUnlink: '解绑登录方式',
     activityAccountSelfDelete: '注销账号',
   },
+  providersAdmin: {
+    statusPending: '待验证',
+    statusVerified: '已验证',
+    statusFailed: '验证失败',
+    statusDisabled: '已停用',
+    hintResend:
+      '发件、收件、域名与 Webhook 全支持；建议只授予发件/收件/域名权限',
+    hintUnitPost:
+      '收件需在域名 Receiving 里开启并发布 MX；Webhook 订阅 email.received',
+    hintAhasend: '必须同时填写 Account ID（账号 UUID）；收件在 Routes 里配置',
+    hintGroundmail:
+      '发信兼容 Resend 字段；入站需在控制台开启并把 MX 指向 mx.groundmail.dev，务必用子域',
+    hintMailtrap:
+      '发信走 send.api.mailtrap.io；收件需在 Mailtrap 建 Inbound 收件箱并绑定域名、发布 MX，Webhook 订阅 Inbound Inboxes',
+    hintPlunk:
+      '填 Secret Key（sk_ 开头）。收件需在域名配置入站 MX，并在 Plunk 创建 email.received 工作流将回调指向本站端点；自建实例需填 API Base URL',
+    hintReloop:
+      '填 API Key（rl_ 开头）。收件需在域名开启 receiving 并配置 Reloop 提供的 MX，同时在 Webhook 订阅 email.received 事件即可接收完整邮件内容',
+    hintCustom: '必须填写 API Base URL，例如 https://mail.example.com',
+    placeholderApiKey: '粘贴 API Key',
+    placeholderMailtrap: '粘贴 Mailtrap API Token',
+    labelResendCompatible: '兼容 Resend 协议',
+    nameCustomGateway: '自定义网关',
+  },
   audit: {
     webhookCreate: '创建 Webhook',
     webhookUpdate: '修改 Webhook',

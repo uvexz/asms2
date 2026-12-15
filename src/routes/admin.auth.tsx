@@ -35,6 +35,7 @@ import {
 } from '#/components/admin/auth/constants'
 import type { LoginMethodRow } from '#/components/admin/auth/constants'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/auth')({
   head: pageHead('admin:authAdmin.pageTitle'),
@@ -102,7 +103,7 @@ function AdminAuth() {
       data: { id: method.id, enabled },
     })
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(enabled ? t('authAdmin.enabled') : t('authAdmin.disabled'))
@@ -112,7 +113,7 @@ function AdminAuth() {
   async function setVerification(enabled: boolean) {
     const result = await adminSetEmailVerificationFn({ data: { enabled } })
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(enabled ? t('authAdmin.on') : t('authAdmin.off'))
@@ -123,8 +124,8 @@ function AdminAuth() {
     if (!deleting) return
     const result = await adminDeleteLoginMethodFn({ data: { id: deleting.id } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     toast.success(t('authAdmin.delete'))
     setDeleting(null)
@@ -146,7 +147,7 @@ function AdminAuth() {
         data: { enabled, domains },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return false
       }
       // 整个「提交 + 重新拉取」期间保持锁定：整体重写的语义下，

@@ -11,6 +11,7 @@ import { adminCreateProviderFn, adminDiscoverProviderDomainsFn } from '#/server/
 
 import { PROVIDER_KINDS } from './constants'
 import type { DiscoveredDomain, ProviderKind } from './constants'
+import { localizeError } from '#/i18n/errors'
 
 
 export function AddProviderModal({
@@ -77,7 +78,7 @@ export function AddProviderModal({
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
 
@@ -129,7 +130,11 @@ export function AddProviderModal({
             <Input label={t('providers.name')} value={label} onChange={setLabel} />
             <Input
               label="API Key"
-              placeholder={meta.keyPlaceholder}
+              placeholder={
+                meta.keyPlaceholderKey
+                  ? t(meta.keyPlaceholderKey as never)
+                  : meta.keyPlaceholder
+              }
               type="password"
               value={apiKey}
               onChange={setApiKey}
@@ -159,7 +164,7 @@ export function AddProviderModal({
               }
             />
             <p className="text-caption-1-regular text-text-tertiary">
-              {meta.hint}
+              {t(meta.hintKey as never)}
             </p>
             <label className="flex items-center justify-between gap-2">
               <span className="text-body-regular text-text-secondary">

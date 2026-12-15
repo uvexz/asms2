@@ -9,6 +9,7 @@ import { toast } from '#/components/base/toast/toast'
 import { adminUpdateWebhookFn } from '#/server/fns/admin'
 
 import type { WebhookRow } from './constants'
+import { localizeError } from '#/i18n/errors'
 
 
 export function EditWebhookModal({
@@ -50,7 +51,7 @@ export function EditWebhookModal({
     })
     setSaving(false)
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(localizeError(t, result.error))
       return
     }
     toast.success(t('providers.webhookUpdated'))

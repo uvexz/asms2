@@ -15,6 +15,7 @@ import { PageSection } from '#/components/application/ui/page-section'
 import { authClient } from '#/lib/auth-client'
 import { formatDateTime } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
+import { localizeError } from '#/i18n/errors'
 
 interface ApiKeyRow {
   id: string
@@ -62,7 +63,7 @@ export function ApiKeyPanel() {
     queryFn: async () => {
       const result = await apiKeyClient().list()
       if (result.error) {
-        throw new Error(result.error.message ?? t('apiKey.readFailed'))
+        throw new Error(localizeError(t, result.error))
       }
       return result.data?.apiKeys ?? []
     },
@@ -126,8 +127,8 @@ export function ApiKeyPanel() {
       throw new Error('API key deletion request failed')
     }
     if (result.error) {
-      toast.error(result.error.message ?? t('apiKey.deleteFailed'))
-      throw new Error(result.error.message ?? t('apiKey.deleteFailed'))
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     queryClient.setQueryData<ApiKeyRow[]>(queryKeys.apiKeys, (old) =>
       (old ?? []).filter((item) => item.id !== revoking.id),

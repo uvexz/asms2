@@ -844,6 +844,31 @@ export const admin = {
     activityAccountUnlink: 'Unlinked sign-in method',
     activityAccountSelfDelete: 'Deleted account',
   },
+  providersAdmin: {
+    statusPending: 'Pending verification',
+    statusVerified: 'Verified',
+    statusFailed: 'Verification failed',
+    statusDisabled: 'Disabled',
+    hintResend:
+      'Supports sending, receiving, domains, and webhooks; grant only send/receive/domain permissions.',
+    hintUnitPost:
+      'Enable Receiving on the domain and publish MX; subscribe the webhook to email.received.',
+    hintAhasend:
+      'Account ID (UUID) is required; configure receiving under Routes.',
+    hintGroundmail:
+      'Sending is Resend-compatible; enable inbound in the console and point MX to mx.groundmail.dev—use a subdomain.',
+    hintMailtrap:
+      'Sending uses send.api.mailtrap.io; create an Inbound inbox, bind the domain, publish MX, and subscribe to Inbound Inboxes.',
+    hintPlunk:
+      'Enter a Secret Key (starts with sk_). For receiving, configure inbound MX and create an email.received workflow pointing to this endpoint; self-hosted instances need an API Base URL.',
+    hintReloop:
+      'Enter an API Key (starts with rl_). For receiving, enable receiving on the domain, configure the MX provided by Reloop, and subscribe the webhook to email.received.',
+    hintCustom: 'API Base URL is required, e.g. https://mail.example.com',
+    placeholderApiKey: 'Paste API Key',
+    placeholderMailtrap: 'Paste Mailtrap API Token',
+    labelResendCompatible: 'Resend-compatible',
+    nameCustomGateway: 'Custom gateway',
+  },
   audit: {
     webhookCreate: 'Create webhook',
     webhookUpdate: 'Update webhook',

@@ -5,7 +5,7 @@ import { Chip } from '#/components/base/badges/chip'
 import { Checkbox } from '#/components/base/checkbox/checkbox'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '#/components/base/modal/modal'
 
-import { DOMAIN_STATUS_COLOR, DOMAIN_STATUS_LABEL } from './constants'
+import { DOMAIN_STATUS_COLOR, DOMAIN_STATUS_KEYS } from './constants'
 import type { DiscoveryState } from './constants'
 
 
@@ -75,7 +75,9 @@ export function DiscoveryModal({
                       <span dir="ltr">{item.hostname}</span>
                     </Checkbox>
                     <Chip color={DOMAIN_STATUS_COLOR[item.status] ?? 'gray'}>
-                      {DOMAIN_STATUS_LABEL[item.status] ?? item.status}
+                      {DOMAIN_STATUS_KEYS[item.status]
+                        ? t(DOMAIN_STATUS_KEYS[item.status] as never)
+                        : item.status}
                     </Chip>
                   </div>
                 ))}

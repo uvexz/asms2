@@ -16,6 +16,7 @@ import { ErrorState } from '#/components/application/errors/error-state'
 import { authClient } from '#/lib/auth-client'
 import { loginConfigQuery } from '#/lib/api'
 import { usePowHeaders } from '#/lib/pow-client'
+import { localizeError } from '#/i18n/errors'
 
 const routeApi = getRouteApi('/settings/security')
 
@@ -61,9 +62,7 @@ export function SecuritySection() {
     try {
       const result = await authClient.passkey.listUserPasskeys()
       if (result.error) {
-        setPasskeyError(
-          new Error(result.error.message ?? t('security.passkeyReadFailed')),
-        )
+        setPasskeyError(new Error(localizeError(t, result.error)))
         return
       }
       setPasskeys(result.data)
@@ -87,7 +86,7 @@ export function SecuritySection() {
         name: name.trim() || undefined,
       })
       if (result.error) {
-        const message = result.error.message ?? t('security.passkeyAddFailed')
+        const message = localizeError(t, result.error)
         toast.error(
           /SESSION_NOT_FRESH|fresh/i.test(message)
             ? t('security.passkeySessionNotFresh')
@@ -114,8 +113,8 @@ export function SecuritySection() {
       throw new Error('Passkey deletion request failed')
     }
     if (result.error) {
-      toast.error(result.error.message ?? t('security.passkeyDeleteFailed'))
-      throw new Error(result.error.message ?? t('security.passkeyDeleteFailed'))
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     setPasskeys((prev) => prev.filter((item) => item.id !== row.id))
     setDeleting(null)

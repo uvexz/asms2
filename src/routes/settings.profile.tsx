@@ -180,7 +180,7 @@ function TelegramSection() {
     const result = await unbindTelegramFn({ data: { linkId: link.id } })
     if (!result.ok) {
       toast.error(localizeError(t, result.error))
-      throw new Error(result.error.message)
+      throw new Error(localizeError(t, result.error))
     }
     toast.success(t('telegram.unbound'))
     setUnbinding(null)

@@ -35,6 +35,7 @@ import {
 import { formatDateTime, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
+import { localizeError } from '#/i18n/errors'
 
 export const Route = createFileRoute('/admin/upgrade-codes')({
   head: pageHead('admin:upgradeCodes.pageTitle'),
@@ -131,7 +132,7 @@ function AdminUpgradeCodes() {
         data: { id: row.id, enabled },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       await refresh()
@@ -145,8 +146,8 @@ function AdminUpgradeCodes() {
   async function remove(row: CodeRow) {
     const result = await adminDeleteUpgradeCodeFn({ data: { id: row.id } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
     toast.success(t('upgradeCodes.deleted'))
     setDeleting(null)
@@ -360,7 +361,7 @@ function CodeEditor({
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(

@@ -10,6 +10,7 @@ import { toast } from '#/components/base/toast/toast'
 import { adminUpdateProviderFn } from '#/server/fns/admin'
 
 import type { ProviderRow } from './constants'
+import { localizeError } from '#/i18n/errors'
 
 
 export function EditProviderModal({
@@ -66,7 +67,7 @@ export function EditProviderModal({
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         return
       }
       toast.success(t('providers.updated'))
