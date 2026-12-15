@@ -88,6 +88,8 @@ export const common = {
     levelTooltip: '使用者等級：{{level}}',
     backToMail: '返回郵箱',
   },
+  notifications: '通知',
+  verificationCode: '驗證碼',
   language: {
     label: '語言',
     description: '選擇介面使用的語言。',

@@ -86,6 +86,8 @@ export const common = {
     levelTooltip: 'User level: {{level}}',
     backToMail: 'Back to mail',
   },
+  notifications: 'Notifications',
+  verificationCode: 'Verification code',
   language: {
     label: 'Language',
     description: 'Choose the language used across the interface.',

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 "use client";
 
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
@@ -149,10 +150,11 @@ export function Toaster({
   position = "bottom-end",
   limit = 3,
   duration = 5000,
-  "aria-label": ariaLabel = "系统通知",
+  "aria-label": ariaLabel,
   closeLabel,
   className,
 }: ToasterProps) {
+  const { t } = useTranslation('common')
   const ownerId = useId();
   const items = useSyncExternalStore(subscribe, () => toasts, () => toasts);
   const isOwner = useSyncExternalStore(subscribeOwners, () => owners[0] === ownerId, () => false);
@@ -196,7 +198,7 @@ export function Toaster({
   return (
     <NotificationViewport
       position={position}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t('notifications')}
       role="region"
       aria-live="polite"
       aria-relevant="additions text"

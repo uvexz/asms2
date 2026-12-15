@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 "use client";
 
 import {
@@ -62,10 +63,11 @@ export function InputOtp({
   isDisabled = false,
   isInvalid = false,
   groupEvery,
-  "aria-label": ariaLabel = "验证码",
+  "aria-label": ariaLabel,
   className,
   ref,
 }: InputOtpProps) {
+  const { t } = useTranslation('common')
   const groupId = useId();
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
   const [internal, setInternal] = useState(defaultValue.replace(DIGITS_ONLY, "").slice(0, length));
@@ -136,7 +138,7 @@ export function InputOtp({
       ref={ref}
       role="group"
       dir="ltr"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t('verificationCode')}
       // No `aria-invalid` here: `group` does not support it. Each box carries
       // its own, which is where a screen reader looks anyway.
       className={cx("flex items-center gap-2", className)}
@@ -161,7 +163,7 @@ export function InputOtp({
               // Long enough to accept a full autofilled code in one box.
               maxLength={length}
               disabled={isDisabled}
-              aria-label={`第 ${index + 1} 位，共 ${length} 位`}
+              aria-label={t('verificationCode') + ' ' + (index + 1) + '/' + length}
               aria-invalid={isInvalid || undefined}
               value={filled}
               onChange={(event) => writeFrom(index, event.target.value)}

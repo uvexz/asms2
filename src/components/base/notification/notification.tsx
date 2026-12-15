@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 "use client";
 
 import { useDirection } from "#/components/foundations/direction/direction";
@@ -205,7 +206,7 @@ export function Notification({
   avatar,
   actions,
   dismissible = true,
-  closeLabel = "关闭通知",
+  closeLabel,
   onDismiss,
   autoDismissDuration,
   paused = false,
@@ -216,6 +217,7 @@ export function Notification({
   role,
   ...props
 }: NotificationProps) {
+  const { t } = useTranslation('common')
   const [dismissedState, setDismissed] = useState(false);
   const dismissed = dismissedProp || dismissedState;
   const Icon = icon ?? STATUS_ICON[status];
@@ -325,7 +327,7 @@ export function Notification({
           {dismissible ? (
             <CloseButton
               size="xs"
-              aria-label={closeLabel}
+              aria-label={closeLabel ?? t('actions.close')}
               onClick={() => setDismissed(true)}
               className={styles.close}
             />
@@ -354,9 +356,10 @@ export function NotificationViewport({
   position,
   placement,
   className,
-  "aria-label": ariaLabel = "系统通知",
+  "aria-label": ariaLabel,
   ...props
 }: NotificationViewportProps) {
+  const { t } = useTranslation('common')
   const direction = useDirection();
   const resolvedPosition = position ?? placement ?? "bottom-end";
   const mounted = useSyncExternalStore(
@@ -371,7 +374,7 @@ export function NotificationViewport({
     <motion.div
       layoutRoot
       dir={direction}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t('notifications')}
       className={cx(
         "pointer-events-none fixed z-100 flex w-[min(400px,calc(100vw-24px))] flex-col gap-3",
         VIEWPORT_POSITION[resolvedPosition],

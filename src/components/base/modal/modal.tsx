@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 "use client";
 
 import {
@@ -234,10 +235,11 @@ export function ModalHeader({
   icon: Icon,
   tone = "default",
   showCloseButton = true,
-  closeLabel = "关闭",
+  closeLabel,
   className,
   children,
 }: ModalHeaderProps) {
+  const { t } = useTranslation('common')
   const context = useContext(ModalContext);
   const close = useModalClose();
   const setDescribed = context?.setDescribed;
@@ -268,7 +270,7 @@ export function ModalHeader({
         {children}
       </div>
       {showCloseButton ? (
-        <CloseButton size="sm" aria-label={closeLabel} onClick={close} className="-me-1 shrink-0" />
+        <CloseButton size="sm" aria-label={closeLabel ?? t('actions.close')} onClick={close} className="-me-1 shrink-0" />
       ) : null}
     </div>
   );
@@ -358,8 +360,8 @@ export function AlertDialog({
   description,
   variant = "danger",
   icon = RiErrorWarningLine,
-  confirmLabel = "确认",
-  cancelLabel = "取消",
+  confirmLabel,
+  cancelLabel,
   onConfirm,
   onCancel,
   pendingLabel,
@@ -369,6 +371,7 @@ export function AlertDialog({
   children,
   ...props
 }: AlertDialogProps) {
+  const { t } = useTranslation('common')
   const [pending, setPending] = useState(false);
 
   return (
@@ -409,7 +412,7 @@ export function AlertDialog({
                   close();
                 }}
               >
-                {cancelLabel}
+                {cancelLabel ?? t('actions.cancel')}
               </Button>
               <Button
                 variant={variant === "danger" ? "danger" : "primary"}
@@ -420,7 +423,7 @@ export function AlertDialog({
                 leadingIcon={pending ? PendingGlyph : undefined}
                 onClick={confirm}
               >
-                {pending && pendingLabel ? pendingLabel : confirmLabel}
+                {pending && pendingLabel ? pendingLabel : (confirmLabel ?? t('actions.confirm'))}
               </Button>
             </ModalFooter>
           </>
