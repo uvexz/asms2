@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ComponentType } from 'react'
 import { useNavigate, getRouteApi } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   RiGithubLine,
   RiGoogleLine,
@@ -21,6 +22,7 @@ import { authClient } from '#/lib/auth-client'
 import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { listSsoAccountsFn, unlinkSsoAccountFn } from '#/server/fns/account'
+import { localizeError } from '#/i18n/errors'
 
 const routeApi = getRouteApi('/settings/security')
 
@@ -46,18 +48,19 @@ const SSO_ICONS: Record<SsoKind, ComponentType<{ className?: string }>> = {
 }
 
 /** OAuth 回调失败时 better-auth 会带 `?error=<code>` 回到本页 */
-const SSO_ERROR_MESSAGES: Record<string, string> = {
-  email_does_not_match: '该平台账号的邮箱与本站不一致，无法绑定',
-  account_already_linked_to_different_user: '该平台账号已绑定到其他用户',
-  unable_to_link_account: '绑定失败，请确认该平台账号可用后重试',
-  oauth_provider_not_found: '该登录方式已被管理员停用',
-  state_not_found: '绑定请求已过期，请重新发起',
-  access_denied: '已取消授权',
+const SSO_ERROR_KEYS: Record<string, string> = {
+  email_does_not_match: 'security.ssoEmailMismatch',
+  account_already_linked_to_different_user: 'security.ssoAlreadyLinked',
+  unable_to_link_account: 'security.ssoUnableToLink',
+  oauth_provider_not_found: 'security.ssoProviderDisabled',
+  state_not_found: 'security.ssoStateNotFound',
+  access_denied: 'security.ssoAccessDenied',
 }
 
 export function SsoSection() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { t, i18n } = useTranslation('settings')
   const search = routeApi.useSearch()
 
   const query = useQuery({
@@ -81,10 +84,12 @@ export function SsoSection() {
     handled.current = key
     if (search.error) {
       toast.error(
-        SSO_ERROR_MESSAGES[search.error] ?? `绑定失败（${search.error}）`,
+        SSO_ERROR_KEYS[search.error]
+          ? t(SSO_ERROR_KEYS[search.error] as never)
+          : t('security.ssoLinkFailed', { error: search.error }),
       )
     } else {
-      toast.success('已绑定第三方账号')
+      toast.success(t('security.ssoLinked'))
     }
     void queryClient.invalidateQueries({ queryKey: queryKeys.ssoAccounts })
     // 清掉查询串，避免刷新页面时重复提示
@@ -105,9 +110,9 @@ export function SsoSection() {
         errorCallbackURL: '/settings/security',
       })
       // 成功时浏览器已经跳去目标平台，这里只处理没能发起授权的情况
-      if (error) toast.error(error.message ?? '发起绑定失败，请稍后重试')
+      if (error) toast.error(t('security.ssoLinkStartFailed'))
     } catch {
-      toast.error('发起绑定失败，请检查网络后重试')
+      toast.error(t('security.ssoLinkStartNetwork'))
     } finally {
       setBusy(null)
     }
@@ -116,10 +121,10 @@ export function SsoSection() {
   async function unlink(row: SsoAccount) {
     const result = await unlinkSsoAccountFn({ data: { accountId: row.id } })
     if (!result.ok) {
-      toast.error(result.error.message)
-      throw new Error(result.error.message)
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
     }
-    toast.success('已解绑')
+    toast.success(t('security.ssoUnlinked'))
     setUnlinking(null)
     await query.refetch()
   }
@@ -129,8 +134,8 @@ export function SsoSection() {
 
   return (
     <PageSection
-      title="第三方账号"
-      description="绑定外部账号后，可直接通过对应平台快捷登录本站。为避免无法登录，请至少保留一种可用的登录方式"
+      title={t('security.ssoTitle')}
+      description={t('security.ssoDescription')}
       actions={
         <Button
           size="small"
@@ -138,20 +143,20 @@ export function SsoSection() {
           leadingIcon={RiRefreshLine}
           onClick={() => void query.refetch()}
         >
-          刷新状态
+          {t('security.ssoRefresh')}
         </Button>
       }
     >
       {query.isLoading ? (
         <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-          <Spinner className="size-4" /> 加载中…
+          <Spinner className="size-4" /> {t('security.loading')}
         </div>
       ) : null}
 
       {query.isError ? (
         <ErrorState
           compact
-          title="读取登录方式失败"
+          title={t('security.ssoLoadFailed')}
           error={query.error}
           onRetry={() => void query.refetch()}
           className="py-4"
@@ -162,7 +167,7 @@ export function SsoSection() {
         <div className="flex flex-col gap-2">
           {accounts.length === 0 ? (
             <p className="text-caption-1-regular text-text-tertiary">
-              暂未关联任何外部登录账号。
+              {t('security.ssoEmpty')}
             </p>
           ) : null}
 
@@ -181,12 +186,20 @@ export function SsoSection() {
                   <span className="truncate text-body-medium text-text-primary">
                     {row.label}
                   </span>
-                  {row.kind === 'email' ? <Chip color="gray">本站</Chip> : null}
-                  {!row.enabled ? <Chip color="yellow">已停用</Chip> : null}
+                  {row.kind === 'email' ? (
+                    <Chip color="gray">{t('security.ssoSite')}</Chip>
+                  ) : null}
+                  {!row.enabled ? (
+                    <Chip color="yellow">{t('security.ssoDisabled')}</Chip>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-caption-1-regular text-text-tertiary">
-                    绑定于 {new Date(row.linkedAt).toLocaleDateString('zh-CN')}
+                    {t('security.ssoBoundOn', {
+                      date: new Date(row.linkedAt).toLocaleDateString(
+                        i18n.language,
+                      ),
+                    })}
                   </span>
                   {row.kind === 'email' ? null : row.removable ? (
                     <Button
@@ -194,11 +207,11 @@ export function SsoSection() {
                       variant="ghost"
                       onClick={() => setUnlinking(row)}
                     >
-                      解绑
+                      {t('security.ssoUnlink')}
                     </Button>
                   ) : (
                     <span className="text-caption-1-regular text-text-tertiary">
-                      需保留至少一种登录方式
+                      {t('security.ssoKeepOne')}
                     </span>
                   )}
                 </div>
@@ -209,7 +222,7 @@ export function SsoSection() {
           {bindable.length > 0 ? (
             <div className="mt-2 flex flex-col gap-2">
               <p className="text-caption-1-semibold text-text-secondary">
-                可绑定
+                {t('security.ssoBindable')}
               </p>{' '}
               {bindable.map((option) => {
                 const Icon = SSO_ICONS[option.kind]
@@ -242,7 +255,9 @@ export function SsoSection() {
                       onClick={() => void bind(option.providerId)}
                       disabled={busy === option.providerId}
                     >
-                      {busy === option.providerId ? '跳转中…' : '绑定'}
+                      {busy === option.providerId
+                        ? t('security.ssoLinking')
+                        : t('security.ssoBind')}
                     </Button>
                   </div>
                 )
@@ -253,13 +268,13 @@ export function SsoSection() {
           {bindable.length === 0 &&
           !accounts.some((row) => row.kind !== 'email') ? (
             <p className="text-caption-1-regular text-text-tertiary">
-              当前站点暂未开放可绑定的第三方登录方式。
+              {t('security.ssoNone')}
             </p>
           ) : null}
 
           {accounts.some((row) => row.kind !== 'email') ? (
             <p className="mt-1 text-caption-1-regular text-text-tertiary">
-              解绑仅影响本站登录方式，不会注销你在该平台的账号。
+              {t('security.ssoUnlinkHint')}
             </p>
           ) : null}
         </div>
@@ -270,15 +285,15 @@ export function SsoSection() {
         onOpenChange={(open) => {
           if (!open) setUnlinking(null)
         }}
-        title="解绑登录账号"
+        title={t('security.ssoUnlinkTitle')}
         description={
           unlinking
-            ? `解绑后将无法再用「${unlinking.label}」登录本站，确定继续吗？`
+            ? t('security.ssoUnlinkConfirm', { label: unlinking.label })
             : ''
         }
-        confirmLabel="解绑"
-        cancelLabel="取消"
-        pendingLabel="解绑中…"
+        confirmLabel={t('security.ssoUnlink')}
+        cancelLabel={t('security.ssoCancel')}
+        pendingLabel={t('security.ssoUnlinking')}
         onConfirm={async () => {
           if (unlinking) await unlink(unlinking)
         }}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useRouter, getRouteApi } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiDeleteBinLine, RiErrorWarningLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -17,6 +18,7 @@ import { PageSection } from '#/components/application/ui/page-section'
 import { clearUserCaches, unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { deleteAccountFn, listSsoAccountsFn } from '#/server/fns/account'
+import { localizeError } from '#/i18n/errors'
 
 const routeApi = getRouteApi('/settings/security')
 
@@ -33,18 +35,18 @@ const routeApi = getRouteApi('/settings/security')
  * 服务端会再校验一次（三次计数 + 邮箱一致 + 密码），前端这层只是让误操作
  * 在最后一步之前就能被拦住。
  */
-const DELETE_STEPS = [
+const DELETE_STEP_KEYS = [
   {
-    title: '注销账号（第 1 / 3 步）',
-    description: '这一步之后无法撤销，请先确认你真的不再需要这个账号。',
+    titleKey: 'security.dangerStep1Title',
+    descKey: 'security.dangerStep1Desc',
   },
   {
-    title: '确认账号邮箱（第 2 / 3 步）',
-    description: '输入当前账号的邮箱地址，确认你注销的是正确的账号。',
+    titleKey: 'security.dangerStep2Title',
+    descKey: 'security.dangerStep2Desc',
   },
   {
-    title: '验证身份（第 3 / 3 步）',
-    description: '输入当前登录密码完成最后一次确认。',
+    titleKey: 'security.dangerStep3Title',
+    descKey: 'security.dangerStep3Desc',
   },
 ] as const
 
@@ -53,6 +55,7 @@ export function DangerZoneSection() {
   const queryClient = useQueryClient()
   const router = useRouter()
   const navigate = useNavigate()
+  const { t } = useTranslation('settings')
 
   // 与「第三方账号」共用缓存：用它判断账号有没有可校验的密码
   const ssoQuery = useQuery({
@@ -105,27 +108,27 @@ export function DangerZoneSection() {
         },
       })
       if (!result.ok) {
-        toast.error(result.error.message)
+        toast.error(localizeError(t, result.error))
         setDeleting(false)
         return
       }
       // 会话行已随账号删除，清掉本地用户数据后再回登录页
       clearUserCaches(queryClient)
       await router.invalidate().catch(() => undefined)
-      toast.success('账号已注销')
+      toast.success(t('security.dangerDeleted'))
       await navigate({ to: '/login' })
     } catch {
-      toast.error('注销失败，请检查网络后重试')
+      toast.error(t('security.dangerFailed'))
       setDeleting(false)
     }
   }
 
-  const current = DELETE_STEPS[step - 1]
+  const current = DELETE_STEP_KEYS[step - 1]
 
   return (
     <PageSection
-      title="注销账号"
-      description="永久删除账号及其全部数据：邮箱地址、邮件正文与附件、API Key、Telegram 绑定与登录会话都会一并清除，且无法恢复"
+      title={t('security.dangerTitle')}
+      description={t('security.dangerDescription')}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-error-default bg-notification-error-background px-3 py-3">
         <div className="flex min-w-0 items-start gap-2">
@@ -134,9 +137,7 @@ export function DangerZoneSection() {
             aria-hidden
           />
           <p className="text-caption-1-regular text-text-secondary">
-            注销后该邮箱地址会被释放，其他人可以重新注册；
-            <br className="hidden sm:block" />
-            升级码兑换记录、等级与配额都会清零，客服无法代为恢复。
+            {t('security.dangerRelease')}
           </p>
         </div>
         <Button
@@ -145,7 +146,7 @@ export function DangerZoneSection() {
           onClick={() => setOpen(true)}
           disabled={ssoQuery.isLoading}
         >
-          注销当前账户
+          {t('security.dangerDeleteAction')}
         </Button>
       </div>
 
@@ -160,15 +161,15 @@ export function DangerZoneSection() {
         isKeyboardDismissDisabled={deleting}
       >
         <ModalHeader
-          title={current.title}
-          description={current.description}
+          title={t(current.titleKey as never)}
+          description={t(current.descKey as never)}
           icon={RiErrorWarningLine}
           tone="danger"
           showCloseButton={false}
         >
           <div className="mt-2">
             <Chip color={step === 3 ? 'rose' : 'gray'}>
-              第 {step} / 3 次确认
+              {t('security.dangerStep', { step })}
             </Chip>
           </div>
         </ModalHeader>
@@ -176,22 +177,22 @@ export function DangerZoneSection() {
         <ModalBody>
           {step === 1 ? (
             <ul className="flex list-disc flex-col gap-1.5 ps-5 text-caption-1-regular text-text-secondary">
-              <li>全部邮箱与其中的邮件、附件会立即删除，无法找回</li>
-              <li>API Key、Telegram 绑定、Passkey 与登录会话一并失效</li>
-              <li>当前等级、配额与升级码兑换记录清零</li>
-              <li>邮箱地址重新开放注册，可能被他人占用</li>
+              <li>{t('security.dangerList1')}</li>
+              <li>{t('security.dangerList2')}</li>
+              <li>{t('security.dangerList3')}</li>
+              <li>{t('security.dangerList4')}</li>
             </ul>
           ) : step === 2 ? (
             <div className="flex flex-col gap-2">
               <p className="text-caption-1-regular text-text-tertiary">
-                请输入
+                {t('security.dangerTypePrefix')}
                 <span className="mx-1 font-mono text-text-secondary" dir="ltr">
                   {session?.email}
                 </span>
-                以确认。
+                {t('security.dangerTypeSuffix')}
               </p>
               <Input
-                label="账号邮箱"
+                label={t('security.dangerAccountEmail')}
                 value={email}
                 onChange={setEmail}
                 autoCorrect="off"
@@ -201,13 +202,13 @@ export function DangerZoneSection() {
               />
               {email.length > 0 && !emailMatches ? (
                 <p className="text-caption-1-regular text-text-error-primary">
-                  与当前账号邮箱不一致。
+                  {t('security.dangerMismatch')}
                 </p>
               ) : null}
             </div>
           ) : hasPassword ? (
             <Input
-              label="当前登录密码"
+              label={t('security.dangerCurrentPassword')}
               type="password"
               value={password}
               onChange={setPassword}
@@ -215,8 +216,7 @@ export function DangerZoneSection() {
             />
           ) : (
             <p className="text-caption-1-regular text-text-secondary">
-              你的账号没有密码（通过第三方登录或
-              Passkey）。点击「永久注销」即完成最后一次确认。
+              {t('security.dangerNoPassword')}
             </p>
           )}
         </ModalBody>
@@ -233,7 +233,7 @@ export function DangerZoneSection() {
             }}
             disabled={deleting}
           >
-            {step === 1 ? '取消' : '上一步'}
+            {step === 1 ? t('security.dangerCancel') : t('security.dangerBack')}
           </Button>
           <Button
             variant="danger"
@@ -242,12 +242,12 @@ export function DangerZoneSection() {
             aria-busy={deleting || undefined}
           >
             {deleting
-              ? '注销中…'
+              ? t('security.dangerDeleting')
               : step === 1
-                ? '我已了解，继续'
+                ? t('security.dangerUnderstand')
                 : step === 2
-                  ? '继续'
-                  : '永久注销'}
+                  ? t('security.dangerContinue')
+                  : t('security.dangerPermanently')}
           </Button>
         </ModalFooter>
       </Modal>

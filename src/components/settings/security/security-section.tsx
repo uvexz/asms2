@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiDeleteBinLine, RiFingerprintLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -27,6 +28,7 @@ interface PasskeyRow {
 }
 
 export function SecuritySection() {
+  const { t, i18n } = useTranslation('settings')
   // 重发验证邮件很少用到，点按钮时再现算，不在打开设置页时占 CPU
   const pow = usePowHeaders(false)
   const authQuery = useQuery(loginConfigQuery)
@@ -59,13 +61,15 @@ export function SecuritySection() {
     try {
       const result = await authClient.passkey.listUserPasskeys()
       if (result.error) {
-        setPasskeyError(new Error(result.error.message ?? '读取 Passkey 失败'))
+        setPasskeyError(
+          new Error(result.error.message ?? t('security.passkeyReadFailed')),
+        )
         return
       }
       setPasskeys(result.data)
     } catch (error) {
       setPasskeyError(error)
-      toast.error('读取 Passkey 失败，请检查网络后重试')
+      toast.error(t('security.passkeyReadFailedNetwork'))
     } finally {
       setLoading(false)
     }
@@ -83,19 +87,19 @@ export function SecuritySection() {
         name: name.trim() || undefined,
       })
       if (result.error) {
-        const message = result.error.message ?? '绑定 Passkey 失败'
+        const message = result.error.message ?? t('security.passkeyAddFailed')
         toast.error(
           /SESSION_NOT_FRESH|fresh/i.test(message)
-            ? '当前登录已超过 24 小时，请退出后重新登录再添加 Passkey'
+            ? t('security.passkeySessionNotFresh')
             : message,
         )
         return
       }
-      toast.success('Passkey 已绑定')
+      toast.success(t('security.passkeyAdded'))
       setName('')
       await loadPasskeys()
     } catch {
-      toast.error('绑定 Passkey 失败，请检查网络或浏览器权限后重试')
+      toast.error(t('security.passkeyAddFailedNetwork'))
     } finally {
       setAdding(false)
     }
@@ -106,16 +110,16 @@ export function SecuritySection() {
     try {
       result = await authClient.passkey.deletePasskey({ id: row.id })
     } catch {
-      toast.error('删除 Passkey 失败，请检查网络后重试')
+      toast.error(t('security.passkeyDeleteFailedNetwork'))
       throw new Error('Passkey deletion request failed')
     }
     if (result.error) {
-      toast.error(result.error.message ?? '删除失败')
-      throw new Error(result.error.message ?? '删除失败')
+      toast.error(result.error.message ?? t('security.passkeyDeleteFailed'))
+      throw new Error(result.error.message ?? t('security.passkeyDeleteFailed'))
     }
     setPasskeys((prev) => prev.filter((item) => item.id !== row.id))
     setDeleting(null)
-    toast.success('Passkey 已删除')
+    toast.success(t('security.passkeyDeleted'))
   }
 
   async function resendVerification() {
@@ -128,12 +132,12 @@ export function SecuritySection() {
         fetchOptions: { headers: await pow.getHeaders() },
       })
       if (error) {
-        toast.error(error.message ?? '发送失败，请稍后再试')
+        toast.error(t('security.verifySendFailed'))
         return
       }
-      toast.success('验证邮件已发送')
+      toast.success(t('security.verifySent'))
     } catch {
-      toast.error('发送失败，请检查网络后重试')
+      toast.error(t('security.verifySendFailedNetwork'))
     } finally {
       setSending(false)
     }
@@ -141,9 +145,12 @@ export function SecuritySection() {
 
   if (authQuery.isLoading) {
     return (
-      <PageSection title="登录与安全" description="正在读取站点登录方式">
+      <PageSection
+        title={t('security.loginSecurity')}
+        description={t('security.loadingMethods')}
+      >
         <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-          <Spinner className="size-4" /> 加载中…
+          <Spinner className="size-4" /> {t('security.loading')}
         </div>
       </PageSection>
     )
@@ -151,14 +158,18 @@ export function SecuritySection() {
 
   return (
     <PageSection
-      title="登录与安全"
-      description="管理账号的邮箱验证状态，以及用于快捷登录的通行密钥（Passkey）"
+      title={t('security.loginSecurity')}
+      description={t('security.loginSecurityDesc')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-body-regular text-text-primary">邮箱验证</span>
+          <span className="text-body-regular text-text-primary">
+            {t('security.emailVerification')}
+          </span>
           <Chip color={session?.emailVerified ? 'lime' : 'yellow'}>
-            {session?.emailVerified ? '已验证' : '未验证'}
+            {session?.emailVerified
+              ? t('security.verified')
+              : t('security.unverified')}
           </Chip>
         </div>
         {canVerifyEmail && !session?.emailVerified ? (
@@ -168,17 +179,17 @@ export function SecuritySection() {
             onClick={() => void resendVerification()}
             disabled={sending}
           >
-            {sending ? '发送中…' : '发送验证邮件'}
+            {sending ? t('security.sending') : t('security.sendVerification')}
           </Button>
         ) : null}
       </div>
       {!verificationRequired && !canVerifyEmail ? (
         <p className="mt-1 text-caption-1-regular text-text-tertiary">
-          当前站点未强制要求验证邮箱，账号可正常使用全部功能。
+          {t('security.notRequired')}
         </p>
       ) : !verificationRequired && canVerifyEmail && !session?.emailVerified ? (
         <p className="mt-1 text-caption-1-regular text-text-tertiary">
-          请先完成邮箱验证，验证完成后该账号才能成为站点管理员。
+          {t('security.bootstrapHint')}
         </p>
       ) : null}
 
@@ -196,18 +207,17 @@ export function SecuritySection() {
 
       {!passkeyEnabled ? (
         <p className="mt-2 text-caption-1-regular text-text-tertiary">
-          本站暂未开启 Passkey 无密码登录功能。
+          {t('security.passkeyDisabled')}
         </p>
       ) : !supported ? (
         <p className="mt-2 text-caption-1-regular text-text-tertiary">
-          当前浏览器或访问环境不支持 Passkey（请使用支持的现代浏览器并通过安全的
-          HTTPS 连接访问）。
+          {t('security.passkeyUnsupported')}
         </p>
       ) : (
         <>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <Input
-              label="名称"
+              label={t('security.passkeyName')}
               placeholder="MacBook Touch ID"
               value={name}
               onChange={setName}
@@ -220,27 +230,27 @@ export function SecuritySection() {
               onClick={() => void addPasskey()}
               disabled={adding}
             >
-              {adding ? '等待验证…' : '添加 Passkey'}
+              {adding ? t('security.passkeyWaiting') : t('security.addPasskey')}
             </Button>
           </div>
 
           <div className="mt-4 flex flex-col gap-2">
             {loading ? (
               <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-                <Spinner className="size-4" /> 加载中…
+                <Spinner className="size-4" /> {t('security.loading')}
               </div>
             ) : null}
             {!loading && passkeyError ? (
               <ErrorState
                 compact
                 error={passkeyError}
-                title="读取 Passkey 失败"
+                title={t('security.passkeyLoadFailed')}
                 onRetry={() => void loadPasskeys()}
               />
             ) : null}
             {!loading && !passkeyError && passkeys.length === 0 ? (
               <p className="text-caption-1-regular text-text-tertiary">
-                暂未添加通行密钥。绑定后可使用指纹、面容或设备锁屏快捷登录。
+                {t('security.passkeyEmpty')}
               </p>
             ) : null}
             {passkeys.map((item) => (
@@ -254,15 +264,20 @@ export function SecuritySection() {
                   </p>
                   {item.createdAt ? (
                     <p className="text-caption-1-regular text-text-tertiary">
-                      绑定于{' '}
-                      {new Date(item.createdAt).toLocaleDateString('zh-CN')}
+                      {t('security.passkeyBoundOn', {
+                        date: new Date(item.createdAt).toLocaleDateString(
+                          i18n.language,
+                        ),
+                      })}
                     </p>
                   ) : null}
                 </div>
                 <Button
                   size="small"
                   variant="ghost"
-                  aria-label={`删除 Passkey ${item.name || ''}`.trim()}
+                  aria-label={t('security.passkeyDeleteAria', {
+                    name: item.name || '',
+                  })}
                   onClick={() => setDeleting(item)}
                 >
                   <RiDeleteBinLine className="size-4" aria-hidden />
@@ -278,15 +293,17 @@ export function SecuritySection() {
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="删除 Passkey"
+        title={t('security.passkeyDeleteTitle')}
         description={
           deleting
-            ? `确定删除「${deleting.name || 'Passkey'}」吗？之后将无法用它登录。`
+            ? t('security.passkeyDeleteConfirm', {
+                name: deleting.name || 'Passkey',
+              })
             : ''
         }
-        confirmLabel="删除"
-        cancelLabel="取消"
-        pendingLabel="删除中…"
+        confirmLabel={t('security.passkeyDelete')}
+        cancelLabel={t('security.passkeyCancel')}
+        pendingLabel={t('security.passkeyDeleting')}
         onConfirm={async () => {
           if (deleting) await removePasskey(deleting)
         }}

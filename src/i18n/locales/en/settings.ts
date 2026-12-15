@@ -109,6 +109,130 @@ export const settings = {
     signedInOn: 'Signed in {{time}}',
     revoke: 'Sign out',
     loading: 'Loading…',
+    passkeyReadFailed: 'Failed to read Passkey',
+    passkeyReadFailedNetwork:
+      'Failed to read Passkey. Check your connection and try again.',
+    passkeyAddFailed: 'Failed to add Passkey',
+    passkeySessionNotFresh:
+      'Your session is older than 24 hours. Sign out and sign in again before adding a Passkey.',
+    passkeyAdded: 'Passkey added',
+    passkeyAddFailedNetwork:
+      'Failed to add Passkey. Check your network or browser permissions and try again.',
+    passkeyDeleteFailedNetwork:
+      'Failed to delete Passkey. Check your connection and try again.',
+    passkeyDeleteFailed: 'Delete failed',
+    passkeyDeleted: 'Passkey deleted',
+    loginSecurity: 'Sign-in & security',
+    loginSecurityDesc:
+      'Manage email verification and passkeys for quick sign-in',
+    emailVerification: 'Email verification',
+    sending: 'Sending…',
+    verified: 'Verified',
+    unverified: 'Unverified',
+    sendVerification: 'Send verification email',
+    notRequired:
+      'This site does not require email verification; the account can use all features.',
+    bootstrapHint:
+      'Please verify your email first; only then can this account become a site administrator.',
+    passkeyDisabled:
+      'Passkey passwordless sign-in is not enabled on this site.',
+    passkeyUnsupported:
+      'This browser or environment does not support Passkey. Use a modern browser over a secure HTTPS connection.',
+    passkeyName: 'Name',
+    passkeyWaiting: 'Waiting for verification…',
+    addPasskey: 'Add Passkey',
+    passkeyLoadFailed: 'Failed to load Passkey',
+    passkeyEmpty:
+      'No passkeys yet. After binding, you can sign in with fingerprint, face, or device lock.',
+    passkeyBoundOn: 'Added {{date}}',
+    passkeyDeleteAria: 'Delete Passkey {{name}}',
+    passkeyDeleteTitle: 'Delete Passkey',
+    passkeyDeleteConfirm:
+      'Delete “{{name}}”? You will no longer be able to sign in with it.',
+    passkeyDelete: 'Delete',
+    passkeyCancel: 'Cancel',
+    passkeyDeleting: 'Deleting…',
+    verifySendFailed: 'Sending failed. Please try again later.',
+    verifySent: 'Verification email sent',
+    verifySendFailedNetwork:
+      'Sending failed. Check your connection and try again.',
+    ssoEmailMismatch:
+      'The platform account email does not match this site, so it cannot be linked.',
+    ssoAlreadyLinked:
+      'This platform account is already linked to another user.',
+    ssoUnableToLink:
+      'Linking failed. Confirm the platform account is available and try again.',
+    ssoProviderDisabled:
+      'This sign-in method has been disabled by the administrator.',
+    ssoStateNotFound: 'The link request expired. Please start again.',
+    ssoAccessDenied: 'Authorization cancelled.',
+    ssoLinkFailed: 'Linking failed ({{error}})',
+    ssoLinked: 'Third-party account linked',
+    ssoLinkStartFailed: 'Failed to start linking. Please try again later.',
+    ssoLinkStartNetwork:
+      'Failed to start linking. Check your connection and try again.',
+    ssoUnlinked: 'Unlinked',
+    ssoTitle: 'Third-party accounts',
+    ssoDescription:
+      'Link external accounts to sign in quickly. To avoid being locked out, keep at least one working sign-in method.',
+    ssoRefresh: 'Refresh status',
+    ssoLoadFailed: 'Failed to load sign-in methods',
+    ssoEmpty: 'No external accounts are linked yet.',
+    ssoSite: 'This site',
+    ssoDisabled: 'Disabled',
+    ssoBoundOn: 'Linked {{date}}',
+    ssoUnlink: 'Unlink',
+    ssoKeepOne: 'At least one sign-in method must remain',
+    ssoBindable: 'Available to link',
+    ssoLinking: 'Redirecting…',
+    ssoBind: 'Link',
+    ssoNone:
+      'This site does not offer any third-party sign-in methods to link.',
+    ssoUnlinkHint:
+      'Unlinking only affects sign-in to this site; it does not delete your account on that platform.',
+    ssoUnlinkTitle: 'Unlink sign-in account',
+    ssoUnlinkConfirm:
+      'After unlinking, you will no longer be able to sign in with “{{label}}”. Continue?',
+    ssoUnlinking: 'Unlinking…',
+    ssoCancel: 'Cancel',
+    dangerTitle: 'Delete account',
+    dangerDescription:
+      'Permanently delete the account and all its data: email addresses, message bodies and attachments, API keys, Telegram links, and sessions. This cannot be recovered.',
+    dangerRelease:
+      'The email address is released and others can register it; upgrade-code redemptions, levels, and quotas are cleared. Support cannot restore them.',
+    dangerDeleteAction: 'Delete current account',
+    dangerStep: 'Confirmation {{step}} / 3',
+    dangerCancel: 'Cancel',
+    dangerBack: 'Previous',
+    dangerDeleting: 'Deleting…',
+    dangerUnderstand: 'I understand, continue',
+    dangerContinue: 'Continue',
+    dangerPermanently: 'Delete permanently',
+    dangerStep1Title: 'Delete account (step 1 / 3)',
+    dangerStep1Desc:
+      'This cannot be undone. Make sure you really no longer need this account.',
+    dangerStep2Title: 'Confirm account email (step 2 / 3)',
+    dangerStep2Desc:
+      'Enter the account email to confirm you are deleting the right account.',
+    dangerStep3Title: 'Verify identity (step 3 / 3)',
+    dangerStep3Desc: 'Enter your current password for the final confirmation.',
+    dangerList1:
+      'All mailboxes and their messages and attachments are deleted immediately and cannot be recovered.',
+    dangerList2:
+      'API keys, Telegram links, passkeys, and sessions are invalidated.',
+    dangerList3:
+      'The current level, quota, and upgrade-code redemptions are cleared.',
+    dangerList4:
+      'The email address becomes available for registration and may be taken by others.',
+    dangerTypePrefix: 'Type',
+    dangerTypeSuffix: 'to confirm.',
+    dangerAccountEmail: 'Account email',
+    dangerMismatch: 'does not match the current account email.',
+    dangerCurrentPassword: 'Current password',
+    dangerNoPassword:
+      'Your account has no password (third-party sign-in or Passkey). Click “Delete permanently” for the final confirmation.',
+    dangerDeleted: 'Account deleted',
+    dangerFailed: 'Deletion failed. Check your connection and try again.',
   },
   telegram: {
     title: 'Telegram notifications',
