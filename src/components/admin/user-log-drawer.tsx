@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { ComponentType } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import {
@@ -31,7 +32,7 @@ import { ErrorState } from '#/components/application/errors/error-state'
 import { EmptyHint, StatTile } from '#/components/admin/ui'
 import { adminGetUserLogFn } from '#/server/fns/admin'
 import { formatDateTime, unwrap } from '#/lib/api'
-import { auditActionLabel } from '#/lib/audit-labels'
+import { auditActionKey } from '#/lib/audit-labels'
 import { queryKeys } from '#/lib/query-keys'
 import { cx } from '#/utils/cx'
 
@@ -55,34 +56,34 @@ type IconComponent = ComponentType<{
 }>
 type ActivityFilter = 'all' | 'account' | 'mailbox' | 'mail' | 'security'
 
-const FILTERS: { id: ActivityFilter; label: string }[] = [
-  { id: 'all', label: '全部' },
-  { id: 'account', label: '账号' },
-  { id: 'mailbox', label: '邮箱' },
-  { id: 'mail', label: '收发' },
-  { id: 'security', label: '安全' },
+const FILTERS: { id: ActivityFilter; labelKey: string }[] = [
+  { id: 'all', labelKey: 'userLog.filterAll' },
+  { id: 'account', labelKey: 'userLog.filterAccount' },
+  { id: 'mailbox', labelKey: 'userLog.filterMailbox' },
+  { id: 'mail', labelKey: 'userLog.filterMail' },
+  { id: 'security', labelKey: 'userLog.filterSecurity' },
 ]
 
-const ACTIVITY_LABELS: Record<string, string> = {
-  'auth.sign_in': '登录账号',
-  'mailbox.create': '创建邮箱',
-  'mailbox.delete': '删除邮箱',
-  'mail.send': '发送邮件',
-  'mail.send_failed': '发信失败',
-  'apikey.create': '创建 API Key',
-  'apikey.revoke': '吊销 API Key',
-  'telegram.bind': '绑定 Telegram',
-  'telegram.unbind': '解绑 Telegram',
-  'upgrade.redeem': '兑换升级码',
-  'account.unlink': '解绑登录方式',
-  'account.self_delete': '注销账号',
+const ACTIVITY_KEYS: Record<string, string> = {
+  'auth.sign_in': 'userLog.activitySignIn',
+  'mailbox.create': 'userLog.activityMailboxCreate',
+  'mailbox.delete': 'userLog.activityMailboxDelete',
+  'mail.send': 'userLog.activityMailSend',
+  'mail.send_failed': 'userLog.activityMailSendFailed',
+  'apikey.create': 'userLog.activityApikeyCreate',
+  'apikey.revoke': 'userLog.activityApikeyRevoke',
+  'telegram.bind': 'userLog.activityTelegramBind',
+  'telegram.unbind': 'userLog.activityTelegramUnbind',
+  'upgrade.redeem': 'userLog.activityUpgradeRedeem',
+  'account.unlink': 'userLog.activityAccountUnlink',
+  'account.self_delete': 'userLog.activityAccountSelfDelete',
 }
 
-const MAILBOX_STATUS_LABELS: Record<string, string> = {
-  active: '正常',
-  expired: '已过期',
-  disabled: '已停用',
-  deleted: '已删除',
+const MAILBOX_STATUS_KEYS: Record<string, string> = {
+  active: 'userLog.statusActive',
+  expired: 'userLog.statusExpired',
+  disabled: 'userLog.statusDisabled',
+  deleted: 'userLog.statusDeleted',
 }
 
 const MAILBOX_STATUS_COLORS: Record<string, ChipColor> = {
@@ -101,8 +102,14 @@ function activityCategory(action: string): Exclude<ActivityFilter, 'all'> {
   return 'account'
 }
 
-function activityLabel(action: string): string {
-  return ACTIVITY_LABELS[action] ?? auditActionLabel(action)
+function activityLabel(
+  action: string,
+  t: (key: never) => string,
+): string {
+  const key = ACTIVITY_KEYS[action]
+  return key
+    ? String(t(key as never))
+    : String(t(auditActionKey(action) as never))
 }
 
 function activityIcon(action: string): IconComponent {
@@ -127,6 +134,7 @@ function readString(value: unknown, max = 160): string | null {
 function activitySummary(
   action: string,
   detail: Record<string, unknown> | null,
+  t: (key: never, options?: never) => string,
 ): string | null {
   if (!detail) return null
   switch (action) {
@@ -134,7 +142,8 @@ function activitySummary(
     case 'mailbox.delete':
       return readString(detail.address)
     case 'mail.send': {
-      const subject = readString(detail.subject) ?? '（无主题）'
+      const subject =
+        readString(detail.subject) ?? t('userLog.noSubject' as never)
       const to = Array.isArray(detail.to)
         ? detail.to
             .map((item) => readString(item, 320))
@@ -197,6 +206,7 @@ export function UserLogDrawer({
   isOpen: boolean
   onClose: () => void
 }) {
+  const { t } = useTranslation('admin')
   return (
     <Drawer
       isOpen={isOpen}
@@ -205,10 +215,10 @@ export function UserLogDrawer({
       }}
       placement="end"
       size="lg"
-      aria-label="用户日志"
+      aria-label={t('userLog.drawerTitle')}
     >
       <DrawerHeader
-        title="用户日志"
+        title={t('userLog.drawerTitle')}
         description={
           user?.email ? <span dir="ltr">{user.email}</span> : undefined
         }
@@ -225,7 +235,7 @@ export function UserLogDrawer({
       </DrawerBody>
       <DrawerFooter>
         <Button variant="secondary" onClick={onClose}>
-          关闭
+          {t('userLog.close')}
         </Button>
       </DrawerFooter>
     </Drawer>
@@ -241,6 +251,7 @@ function UserLogContent({
   name: string
   levelName?: string
 }) {
+  const { t, i18n } = useTranslation('admin')
   const [filter, setFilter] = useState<ActivityFilter>('all')
 
   const query = useInfiniteQuery({
@@ -264,7 +275,7 @@ function UserLogContent({
     return (
       <ErrorState
         error={query.error}
-        title="用户日志加载失败"
+        title={t('userLog.loadFailed')}
         onRetry={() => void query.refetch()}
       />
     )
@@ -286,10 +297,10 @@ function UserLogContent({
     <div className="flex flex-col gap-6 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-title-3-medium text-text-primary">{name}</span>
-        {user.role === 'admin' ? <Chip color="blue">管理员</Chip> : null}
-        {user.banned ? <Chip color="rose">已封禁</Chip> : null}
+        {user.role === 'admin' ? <Chip color="blue">{t('userLog.admin')}</Chip> : null}
+        {user.banned ? <Chip color="rose">{t('userLog.banned')}</Chip> : null}
         <Chip variant="caption" color={user.emailVerified ? 'lime' : 'yellow'}>
-          {user.emailVerified ? '邮箱已验证' : '邮箱未验证'}
+          {user.emailVerified ? t('userLog.verified') : t('userLog.unverified')}
         </Chip>
         {levelName ? (
           <Chip variant="caption" color="purple">
@@ -298,32 +309,55 @@ function UserLogContent({
         ) : null}
       </div>
       <p className="text-caption-1-regular text-text-tertiary">
-        注册于 {formatDateTime(user.createdAt)} · 最近活跃{' '}
-        {stats.lastActiveAt ? formatDateTime(stats.lastActiveAt) : '—'}
+        {t('userLog.registered', {
+          time: formatDateTime(user.createdAt, i18n.language),
+          active: stats.lastActiveAt
+            ? formatDateTime(stats.lastActiveAt, i18n.language)
+            : '—',
+        })}
       </p>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <StatTile className="p-3" label="邮箱" value={stats.mailboxCount} />
-        <StatTile className="p-3" label="收件" value={stats.messageInbound} />
-        <StatTile className="p-3" label="发件" value={stats.messageOutbound} />
         <StatTile
           className="p-3"
-          label="有效会话"
+          label={t('userLog.statMailboxes')}
+          value={stats.mailboxCount}
+        />
+        <StatTile
+          className="p-3"
+          label={t('userLog.statInbound')}
+          value={stats.messageInbound}
+        />
+        <StatTile
+          className="p-3"
+          label={t('userLog.statOutbound')}
+          value={stats.messageOutbound}
+        />
+        <StatTile
+          className="p-3"
+          label={t('userLog.statSessions')}
           value={stats.sessionCount}
         />
       </div>
 
       <section className="flex flex-col gap-2">
-        <SectionTitle title="近 7 天收发" hint="收件 / 发件" />
+        <SectionTitle
+          title={t('userLog.usageTitle')}
+          hint={t('userLog.usageHint')}
+        />
         {usage.length === 0 ? (
-          <EmptyHint>近 7 天没有收发记录</EmptyHint>
+          <EmptyHint>{t('userLog.noUsage')}</EmptyHint>
         ) : (
           <div className="grid grid-cols-7 gap-1">
             {usage.map((day) => (
               <div
                 key={day.date}
                 className="rounded-lg bg-background-secondary-default px-1 py-2 text-center"
-                title={`${day.date}：收 ${day.received}，发 ${day.sent}`}
+                title={t('userLog.usageTooltip', {
+                  date: day.date,
+                  received: day.received,
+                  sent: day.sent,
+                })}
               >
                 <p className="text-caption-2-regular text-text-tertiary">
                   {day.date.slice(5)}
@@ -339,7 +373,7 @@ function UserLogContent({
 
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionTitle title="活动日志" />
+          <SectionTitle title={t('userLog.activityTitle')} />
           <SegmentedControl
             selectedKeys={[filter]}
             onSelectionChange={(keys) => {
@@ -348,11 +382,11 @@ function UserLogContent({
                 setFilter(next as ActivityFilter)
               }
             }}
-            aria-label="活动类型"
+            aria-label={t('userLog.activityTitle')}
           >
             {FILTERS.map((item) => (
               <SegmentedControlItem key={item.id} id={item.id}>
-                {item.label}
+                {t(item.labelKey as never)}
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
@@ -361,8 +395,8 @@ function UserLogContent({
         {filtered.length === 0 ? (
           <EmptyHint>
             {activity.length === 0
-              ? '暂无活动记录。日志从现在开始记录，更早的行为可查看下方会话与邮箱。'
-              : '该分类下暂无记录'}
+              ? t('userLog.activityEmpty')
+              : t('userLog.categoryEmpty')}
           </EmptyHint>
         ) : (
           <div className="flex flex-col divide-y divide-separator-border">
@@ -380,7 +414,7 @@ function UserLogContent({
               onClick={() => void query.fetchNextPage()}
               disabled={query.isFetchingNextPage}
             >
-              {query.isFetchingNextPage ? '加载中…' : '加载更多'}
+              {query.isFetchingNextPage ? t('userLog.loadingMore') : t('userLog.loadMore')}
             </Button>
           </div>
         ) : null}
@@ -388,15 +422,16 @@ function UserLogContent({
 
       <section className="flex flex-col gap-2">
         <SectionTitle
-          title="当前会话"
-          hint={`${stats.sessionCount} 个有效会话${
+          title={t('userLog.sessionsTitle')}
+          hint={t(
             stats.sessionCount > data.sessions.length
-              ? '，仅显示最近 10 个'
-              : ''
-          }`}
+              ? 'userLog.sessionsHintLimited'
+              : 'userLog.sessionsHint',
+            { count: stats.sessionCount },
+          )}
         />
         {data.sessions.length === 0 ? (
-          <EmptyHint>当前没有有效会话</EmptyHint>
+          <EmptyHint>{t('userLog.noSessions')}</EmptyHint>
         ) : (
           <div className="flex flex-col divide-y divide-separator-border">
             {data.sessions.map((item) => (
@@ -406,10 +441,12 @@ function UserLogContent({
                     className="font-mono text-caption-1-medium text-text-primary"
                     dir="ltr"
                   >
-                    {item.ipAddress ?? '未知 IP'}
+                    {item.ipAddress ?? t('userLog.unknownIp')}
                   </p>
                   <span className="text-caption-2-regular text-text-tertiary">
-                    有效期至 {formatDateTime(item.expiresAt)}
+                    {t('userLog.expiresAt', {
+                      time: formatDateTime(item.expiresAt, i18n.language),
+                    })}
                   </span>
                 </div>
                 <p
@@ -417,12 +454,16 @@ function UserLogContent({
                   title={item.userAgent ?? undefined}
                   dir="ltr"
                 >
-                  {item.userAgent ?? '未知设备'}
+                  {item.userAgent ?? t('userLog.unknownDevice')}
                 </p>
                 <p className="text-caption-2-regular text-text-tertiary">
-                  登录于 {formatDateTime(item.createdAt)}
+                  {t('userLog.signedInAt', {
+                    time: formatDateTime(item.createdAt, i18n.language),
+                  })}
                   {item.updatedAt !== item.createdAt
-                    ? ` · 最近活跃 ${formatDateTime(item.updatedAt)}`
+                    ? ` · ${t('userLog.lastActiveAt', {
+                        time: formatDateTime(item.updatedAt, i18n.language),
+                      })}`
                     : ''}
                 </p>
               </div>
@@ -433,15 +474,16 @@ function UserLogContent({
 
       <section className="flex flex-col gap-2">
         <SectionTitle
-          title="邮箱"
-          hint={`共 ${stats.mailboxCount} 个${
+          title={t('userLog.mailboxesTitle')}
+          hint={t(
             stats.mailboxCount > data.mailboxes.length
-              ? '，仅显示最近 10 个'
-              : ''
-          }`}
+              ? 'userLog.mailboxesHintLimited'
+              : 'userLog.mailboxesHint',
+            { count: stats.mailboxCount },
+          )}
         />
         {data.mailboxes.length === 0 ? (
-          <EmptyHint>该用户还没有邮箱</EmptyHint>
+          <EmptyHint>{t('userLog.noMailboxes')}</EmptyHint>
         ) : (
           <div className="flex flex-col divide-y divide-separator-border">
             {data.mailboxes.map((item) => (
@@ -457,24 +499,37 @@ function UserLogContent({
                     {readableAddress(item.address)}
                   </p>
                   <p className="text-caption-2-regular text-text-tertiary">
-                    创建于 {formatDateTime(item.createdAt)}
+                    {t('userLog.createdAt', {
+                      time: formatDateTime(item.createdAt, i18n.language),
+                    })}
                     {item.lastReceivedAt
-                      ? ` · 最近收信 ${formatDateTime(item.lastReceivedAt)}`
+                      ? ` · ${t('userLog.lastReceivedAt', {
+                          time: formatDateTime(
+                            item.lastReceivedAt,
+                            i18n.language,
+                          ),
+                        })}`
                       : ''}
                     {item.deletedAt
-                      ? ` · 删除于 ${formatDateTime(item.deletedAt)}`
+                      ? ` · ${t('userLog.deletedAt', {
+                          time: formatDateTime(item.deletedAt, i18n.language),
+                        })}`
                       : ''}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Chip variant="caption" color="gray">
-                    {item.kind === 'temp' ? '别名' : '主'}
+                    {item.kind === 'temp'
+                      ? t('userLog.kindAlias')
+                      : t('userLog.kindPermanent')}
                   </Chip>
                   <Chip
                     variant="caption"
                     color={MAILBOX_STATUS_COLORS[item.status] ?? 'gray'}
                   >
-                    {MAILBOX_STATUS_LABELS[item.status] ?? item.status}
+                    {MAILBOX_STATUS_KEYS[item.status]
+                      ? t(MAILBOX_STATUS_KEYS[item.status] as never)
+                      : item.status}
                   </Chip>
                 </div>
               </div>
@@ -484,9 +539,12 @@ function UserLogContent({
       </section>
 
       <section className="flex flex-col gap-2">
-        <SectionTitle title="管理员操作" hint="最近 30 条" />
+        <SectionTitle
+          title={t('userLog.auditTitle')}
+          hint={t('userLog.auditHint')}
+        />
         {data.audit.length === 0 ? (
-          <EmptyHint>暂无与该用户相关的审计记录</EmptyHint>
+          <EmptyHint>{t('userLog.noAudit')}</EmptyHint>
         ) : (
           <div className="flex flex-col divide-y divide-separator-border">
             {data.audit.map((row) => (
@@ -513,8 +571,9 @@ function SectionTitle({ title, hint }: { title: string; hint?: string }) {
 }
 
 function ActivityItem({ row }: { row: ActivityRow }) {
+  const { t, i18n } = useTranslation('admin')
   const Icon = activityIcon(row.action)
-  const summary = activitySummary(row.action, row.detail)
+  const summary = activitySummary(row.action, row.detail, t as never)
   const failed = row.action.endsWith('_failed')
 
   return (
@@ -532,11 +591,11 @@ function ActivityItem({ row }: { row: ActivityRow }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <p className="text-body-regular text-text-primary">
-            {activityLabel(row.action)}
+            {activityLabel(row.action, t as never)}
           </p>
           {failed ? (
             <Chip variant="caption" color="rose">
-              失败
+              {t('userLog.failed')}
             </Chip>
           ) : null}
         </div>
@@ -546,7 +605,7 @@ function ActivityItem({ row }: { row: ActivityRow }) {
           </p>
         ) : null}
         <p className="flex flex-wrap items-center gap-x-2 text-caption-2-regular text-text-tertiary">
-          <span>{formatDateTime(row.createdAt)}</span>
+          <span>{formatDateTime(row.createdAt, i18n.language)}</span>
           {row.ip ? (
             <span className="font-mono" dir="ltr">
               {row.ip}
@@ -564,6 +623,7 @@ function ActivityItem({ row }: { row: ActivityRow }) {
 }
 
 function AuditItem({ row }: { row: AuditRow }) {
+  const { t, i18n } = useTranslation('admin')
   const summary = auditMetaSummary(row.meta)
   const isAdmin = row.direction === 'admin'
 
@@ -571,10 +631,14 @@ function AuditItem({ row }: { row: AuditRow }) {
     <div className="flex flex-col gap-0.5 py-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <p className="text-body-regular text-text-primary">
-          {auditActionLabel(row.action)}
+          {t(auditActionKey(row.action) as never)}
         </p>
         <Chip variant="caption" color={isAdmin ? 'blue' : 'neutral'}>
-          {isAdmin ? (row.actorRole === 'system' ? '系统' : '管理员') : '本人'}
+          {isAdmin
+            ? row.actorRole === 'system'
+              ? t('userLog.system')
+              : t('userLog.admin')
+            : t('userLog.self')}
         </Chip>
       </div>
       {summary ? (
@@ -583,8 +647,8 @@ function AuditItem({ row }: { row: AuditRow }) {
         </p>
       ) : null}
       <p className="text-caption-2-regular text-text-tertiary">
-        <span dir="ltr">{row.actorEmail ?? '系统'}</span> ·{' '}
-        {formatDateTime(row.createdAt)}
+        <span dir="ltr">{row.actorEmail ?? t('userLog.system')}</span> ·{' '}
+        {formatDateTime(row.createdAt, i18n.language)}
         {row.ip ? (
           <>
             {' · '}
