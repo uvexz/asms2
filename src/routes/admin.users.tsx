@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   RiArrowDownSLine,
   RiHistoryLine,
@@ -33,7 +34,7 @@ import { cx } from '#/utils/cx'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/users')({
-  head: pageHead('用户管理 · 管理后台'),
+  head: pageHead('admin:usersAdmin.pageTitle'),
   component: AdminUsers,
 })
 
@@ -79,6 +80,7 @@ interface UserRow {
 }
 
 function AdminUsers() {
+  const { t } = useTranslation('admin')
   const queryClient = useQueryClient()
   const [q, setQ] = useState('')
   const [search, setSearch] = useState('')
@@ -121,19 +123,19 @@ function AdminUsers() {
   return (
     <div className="flex flex-col gap-5">
       <PageSection
-        title="用户管理"
-        description="管理用户角色、封禁状态与个人覆盖配额（留空即沿用用户等级，再回落到代码默认值）"
+        title={t('usersAdmin.title')}
+        description={t('usersAdmin.description')}
         actions={
           <div className="flex items-end gap-2">
             <Input
-              aria-label="搜索用户"
-              placeholder="按邮箱搜索"
+              aria-label={t('usersAdmin.searchAria')}
+              placeholder={t('usersAdmin.searchPlaceholder')}
               leadingIcon={RiSearchLine}
               value={q}
               onChange={setQ}
             />
             <Button variant="secondary" size="small" onClick={submitSearch}>
-              搜索
+              {t('usersAdmin.search')}
             </Button>
           </div>
         }
@@ -147,14 +149,14 @@ function AdminUsers() {
         {query.isError ? (
           <ErrorState
             error={query.error}
-            title="用户列表加载失败"
+            title={t('usersAdmin.loadFailed')}
             onRetry={() => void query.refetch()}
           />
         ) : null}
 
         {!query.isLoading && !query.isError && rows.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border-button-default p-4 text-center text-caption-1-regular text-text-tertiary">
-            {search ? '没有匹配的用户' : '还没有用户'}
+            {search ? t('usersAdmin.noMatch') : t('usersAdmin.empty')}
           </p>
         ) : null}
 
@@ -177,7 +179,7 @@ function AdminUsers() {
             count={rows.length}
             hasMore={query.data?.hasMore}
             onChange={setOffset}
-            unit="位"
+            unit={t('usersAdmin.unit')}
           />
         ) : null}
       </PageSection>
@@ -202,6 +204,7 @@ function UserCard({
   onSaved: () => void
   onOpenLog: (user: LogUser) => void
 }) {
+  const { t, i18n } = useTranslation('admin')
   const [role, setRole] = useState(row.role === 'admin' ? 'admin' : 'user')
   const [banned, setBanned] = useState(Boolean(row.banned))
   const [mailboxLimit, setMailboxLimit] = useState(
@@ -235,7 +238,9 @@ function UserCard({
   const currentLevel = levelOptions.find((item) => item.id === row.levelId)
   const levelLabel =
     currentLevel?.name ??
-    (defaultLevel ? `${defaultLevel.name}（默认）` : '无等级')
+    (defaultLevel
+      ? t('usersAdmin.levelDefault', { name: defaultLevel.name })
+      : t('usersAdmin.noLevel'))
   const panelId = `user-panel-${row.id}`
 
   async function save() {
@@ -255,10 +260,10 @@ function UserCard({
         toast.error(result.error.message)
         return
       }
-      toast.success('用户已更新')
+      toast.success(t('usersAdmin.updated'))
       onSaved()
     } catch {
-      toast.error('保存失败，请检查网络后重试')
+      toast.error(t('usersAdmin.saveFailedNetwork'))
     } finally {
       setSaving(false)
     }
@@ -275,11 +280,11 @@ function UserCard({
       }
       toast.success(
         result.data.revoked > 0
-          ? `已强制下线 ${result.data.revoked} 个会话`
-          : '该用户当前没有有效会话',
+          ? t('usersAdmin.revokeSome', { count: result.data.revoked })
+          : t('usersAdmin.revokeNone'),
       )
     } catch {
-      toast.error('操作失败，请检查网络后重试')
+      toast.error(t('usersAdmin.revokeFailed'))
     } finally {
       setRevoking(false)
     }
@@ -309,10 +314,16 @@ function UserCard({
               <span className="min-w-0 truncate text-body-medium text-text-primary">
                 {row.name}
               </span>
-              {role === 'admin' ? <Chip color="blue">管理员</Chip> : null}
-              {banned ? <Chip color="rose">已封禁</Chip> : null}
+              {role === 'admin' ? (
+                <Chip color="blue">{t('usersAdmin.admin')}</Chip>
+              ) : null}
+              {banned ? (
+                <Chip color="rose">{t('usersAdmin.banned')}</Chip>
+              ) : null}
               <Chip color="purple">{levelLabel}</Chip>
-              <Chip color="gray">{row.mailboxCount} 个邮箱</Chip>
+              <Chip color="gray">
+                {t('usersAdmin.mailboxCount', { count: row.mailboxCount })}
+              </Chip>
             </span>
             <span
               className="block truncate text-caption-1-regular text-text-tertiary"
@@ -321,10 +332,17 @@ function UserCard({
               {row.email}
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption-2-regular text-text-tertiary">
-              <span>注册于 {formatDateTime(row.createdAt)}</span>
               <span>
-                最近活跃{' '}
-                {row.lastActiveAt ? formatDateTime(row.lastActiveAt) : '—'}
+                {t('usersAdmin.registeredAt', {
+                  time: formatDateTime(row.createdAt, i18n.language),
+                })}
+              </span>
+              <span>
+                {t('usersAdmin.lastActive', {
+                  time: row.lastActiveAt
+                    ? formatDateTime(row.lastActiveAt, i18n.language)
+                    : '—',
+                })}
               </span>
             </span>
           </span>
@@ -343,9 +361,9 @@ function UserCard({
                 levelName: currentLevel?.name,
               })
             }
-            title="查看该用户的登录、收发与操作记录"
+            title={t('usersAdmin.viewLogTitle')}
           >
-            日志
+            {t('usersAdmin.log')}
           </Button>
           <Button
             size="small"
@@ -354,7 +372,7 @@ function UserCard({
             aria-expanded={expanded}
             aria-controls={panelId}
           >
-            {expanded ? '收起' : '展开'}
+            {expanded ? t('usersAdmin.collapse') : t('usersAdmin.expand')}
           </Button>
         </div>
       </div>
@@ -367,7 +385,7 @@ function UserCard({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-caption-1-regular text-text-tertiary">
-                登录来源
+                {t('usersAdmin.loginSource')}
               </span>
               {row.loginMethods.length === 0 ? (
                 <span className="text-caption-1-regular text-text-tertiary">
@@ -386,14 +404,15 @@ function UserCard({
               )}
               {row.passkeyCount > 0 ? (
                 <Chip variant="caption" color="cyan">
-                  Passkey{row.passkeyCount > 1 ? ` ×${row.passkeyCount}` : ''}
+                  {t('usersAdmin.passkey')}
+                  {row.passkeyCount > 1 ? ` ×${row.passkeyCount}` : ''}
                 </Chip>
               ) : null}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2 text-caption-1-regular text-text-secondary">
-                封禁
+                {t('usersAdmin.ban')}
                 <Switch isSelected={banned} onChange={setBanned} />
               </label>
               <Button
@@ -402,9 +421,9 @@ function UserCard({
                 leadingIcon={RiLogoutCircleRLine}
                 onClick={() => void revokeSessions()}
                 disabled={revoking}
-                title="强制该用户的所有设备下线，不改变角色与封禁状态"
+                title={t('usersAdmin.revokeTitle')}
               >
-                {revoking ? '处理中…' : '强制下线'}
+                {revoking ? t('usersAdmin.processing') : t('usersAdmin.revoke')}
               </Button>
               <Button
                 size="small"
@@ -413,29 +432,31 @@ function UserCard({
                 onClick={save}
                 disabled={saving}
               >
-                {saving ? '保存中…' : '保存'}
+                {saving ? t('usersAdmin.saving') : t('usersAdmin.save')}
               </Button>
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Select
-              label="角色"
+              label={t('usersAdmin.role')}
               selectedKey={role}
               onSelectionChange={(key) => setRole(String(key))}
             >
-              <SelectItem id="user">普通用户</SelectItem>
-              <SelectItem id="admin">管理员</SelectItem>
+              <SelectItem id="user">{t('usersAdmin.user')}</SelectItem>
+              <SelectItem id="admin">{t('usersAdmin.admin')}</SelectItem>
             </Select>
             <Select
-              label="用户等级"
+              label={t('usersAdmin.level')}
               selectedKey={levelId || 'none'}
               onSelectionChange={(key) =>
                 setLevelId(key === 'none' ? '' : String(key))
               }
             >
               <SelectItem id="none">
-                {defaultLevel ? `跟随默认（${defaultLevel.name}）` : '不分配'}
+                {defaultLevel
+                  ? t('usersAdmin.followDefault', { name: defaultLevel.name })
+                  : t('usersAdmin.unassigned')}
               </SelectItem>
               {levelOptions.map((item) => (
                 <SelectItem key={item.id} id={item.id}>
@@ -444,16 +465,16 @@ function UserCard({
               ))}
             </Select>
             <Input
-              label="主邮箱覆盖"
+              label={t('usersAdmin.mailboxOverride')}
               type="number"
-              placeholder="跟随等级"
+              placeholder={t('usersAdmin.followLevel')}
               value={mailboxLimit}
               onChange={setMailboxLimit}
             />
             <Input
-              label="每日发件覆盖"
+              label={t('usersAdmin.sendOverride')}
               type="number"
-              placeholder="跟随等级"
+              placeholder={t('usersAdmin.followLevel')}
               value={sendLimit}
               onChange={setSendLimit}
             />
