@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { RiPlugLine, RiSaveLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -20,7 +21,7 @@ import {
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/storage')({
-  head: pageHead('附件存储 · 管理后台'),
+  head: pageHead('admin:storage.pageTitle'),
   component: AdminStorage,
 })
 
@@ -30,6 +31,7 @@ async function loadStorage() {
 }
 
 function AdminStorage() {
+  const { t } = useTranslation('admin')
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: queryKeys.admin.storage,
@@ -47,7 +49,7 @@ function AdminStorage() {
     return (
       <ErrorState
         error={query.error}
-        title="存储配置加载失败"
+        title={t('storage.loadFailed')}
         onRetry={() => void query.refetch()}
       />
     )
@@ -77,9 +79,13 @@ function AdminStorage() {
       )
       queryClient.setQueryData(queryKeys.admin.storage, next)
       setSecret('')
-      toast.success(next.enabled ? '已保存，附件下载已开启' : '已保存')
+      toast.success(
+        next.enabled ? t('storage.savedEnabled') : t('storage.saved'),
+      )
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '保存失败')
+      toast.error(
+        error instanceof Error ? error.message : t('storage.saveFailed'),
+      )
     } finally {
       setBusy(null)
     }
@@ -89,9 +95,11 @@ function AdminStorage() {
     setBusy('test')
     try {
       const r = unwrap(await adminTestStorageFn())
-      toast.success(`连接正常，读写耗时 ${r.latencyMs} ms`)
+      toast.success(t('storage.testOk', { ms: r.latencyMs }))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '测试失败')
+      toast.error(
+        error instanceof Error ? error.message : t('storage.testFailed'),
+      )
     } finally {
       setBusy(null)
     }
@@ -100,18 +108,20 @@ function AdminStorage() {
   return (
     <div className="flex flex-col gap-6">
       <PageSection
-        title="附件下载"
-        description="附件首次下载时从服务商拉取并转存到 S3 兼容存储，之后通过 5 分钟有效的签名链接下载。未开启时用户只能看到附件名。"
+        title={t('storage.downloadTitle')}
+        description={t('storage.downloadDesc')}
       >
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-body-medium text-text-primary">开启附件下载</p>
+            <p className="text-body-medium text-text-primary">
+              {t('storage.enableDownload')}
+            </p>
             <p className="text-caption-1-regular text-text-tertiary">
-              保存时会先做一次写入、读取、删除测试，失败则不会开启
+              {t('storage.enableDesc')}
             </p>
           </div>
           <Switch
-            aria-label="开启附件下载"
+            aria-label={t('storage.enableDownload')}
             isSelected={form.enabled}
             onChange={(v) => set('enabled', v)}
           />
@@ -119,8 +129,8 @@ function AdminStorage() {
       </PageSection>
 
       <PageSection
-        title="S3 配置"
-        description="支持 AWS S3、Cloudflare R2、MinIO、阿里云 OSS 等 S3 兼容服务"
+        title={t('storage.s3Title')}
+        description={t('storage.s3Desc')}
       >
         <div className="grid gap-4 md:grid-cols-2">
           <Input
@@ -144,7 +154,7 @@ function AdminStorage() {
             inputDir="ltr"
           />
           <Input
-            label="对象键前缀"
+            label={t('storage.keyPrefix')}
             value={form.keyPrefix}
             onChange={(v) => set('keyPrefix', v)}
             inputDir="ltr"
@@ -162,13 +172,13 @@ function AdminStorage() {
             onChange={setSecret}
             placeholder={
               form.secretLast4
-                ? `已保存（末四位 ${form.secretLast4}），留空不修改`
+                ? t('storage.secretSaved', { last4: form.secretLast4 })
                 : ''
             }
             inputDir="ltr"
           />
           <Input
-            label="单个附件上限（MB）"
+            label={t('storage.maxAttachmentMb')}
             type="number"
             value={String(form.maxAttachmentMb)}
             onChange={(v) => set('maxAttachmentMb', Number(v) || 1)}
@@ -177,14 +187,14 @@ function AdminStorage() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-body-medium text-text-primary">
-                Path-style 访问
+                {t('storage.pathStyle')}
               </p>
               <p className="text-caption-1-regular text-text-tertiary">
-                R2、MinIO 选开；AWS 虚拟主机风格选关
+                {t('storage.pathStyleDesc')}
               </p>
             </div>
             <Switch
-              aria-label="使用路径风格访问"
+              aria-label={t('storage.pathStyleAria')}
               isSelected={form.forcePathStyle}
               onChange={(v) => set('forcePathStyle', v)}
             />
@@ -196,14 +206,14 @@ function AdminStorage() {
             disabled={busy !== null}
             onClick={() => void save()}
           >
-            {busy === 'save' ? '保存中…' : '保存'}
+            {busy === 'save' ? t('storage.saving') : t('storage.save')}
           </Button>
           <Button
             leadingIcon={RiPlugLine}
             disabled={busy !== null || !query.data?.secretLast4}
             onClick={() => void test()}
           >
-            {busy === 'test' ? '测试中…' : '测试连接'}
+            {busy === 'test' ? t('storage.testing') : t('storage.test')}
           </Button>
         </div>
       </PageSection>

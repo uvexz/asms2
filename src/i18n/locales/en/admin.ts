@@ -53,6 +53,35 @@ export const admin = {
     dailyAria: 'Send/receive volume, last 14 days',
     failRate: '{{rate}}% ({{failed}}/{{sent}})',
   },
+  storage: {
+    pageTitle: 'Attachment storage · Admin',
+    loadFailed: 'Failed to load storage config',
+    savedEnabled: 'Saved. Attachment download is enabled.',
+    saved: 'Saved',
+    saveFailed: 'Save failed',
+    testOk: 'Connection OK; read/write took {{ms}} ms',
+    testFailed: 'Test failed',
+    downloadTitle: 'Attachment download',
+    downloadDesc:
+      'On first download, the attachment is fetched from the provider and stored in S3-compatible storage, then downloaded via a signed link valid for 5 minutes. When disabled, users only see attachment names.',
+    enableDownload: 'Enable attachment download',
+    enableDesc:
+      'Saving first runs a write/read/delete test; it will not enable if the test fails.',
+    s3Title: 'S3 configuration',
+    s3Desc:
+      'Supports AWS S3, Cloudflare R2, MinIO, Alibaba Cloud OSS, and other S3-compatible services.',
+    keyPrefix: 'Object key prefix',
+    secretSaved: 'Saved (ends with {{last4}}); leave blank to keep',
+    maxAttachmentMb: 'Max attachment size (MB)',
+    pathStyle: 'Path-style access',
+    pathStyleDesc:
+      'Enable for R2 and MinIO; disable for AWS virtual-host style',
+    pathStyleAria: 'Use path-style access',
+    save: 'Save',
+    saving: 'Saving…',
+    test: 'Test connection',
+    testing: 'Testing…',
+  },
   audit: {
     webhookCreate: 'Create webhook',
     webhookUpdate: 'Update webhook',
