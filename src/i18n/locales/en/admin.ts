@@ -16,6 +16,43 @@ export const admin = {
     logs: 'System logs',
     backToMail: 'Back to mail',
   },
+  overview: {
+    pageTitle: 'Admin overview · Admin',
+    heading: 'Admin overview',
+    description: 'View current site metrics and pending issues',
+    users: 'Users',
+    mailboxes: 'Mailboxes',
+    mailboxesHint: 'Currently active mailboxes (excluding deleted)',
+    messages: 'Total messages',
+    sent: 'Sent',
+    failedWebhooks: 'Inbound notification failures',
+    failedHint: 'Check system logs for details',
+    volumeTitle: 'Send/receive volume, last 14 days',
+    volumeDesc:
+      'Grouped by site timezone; red bars indicate complaints that day',
+    failureTitle: 'Provider send failure rate',
+    failureDesc:
+      'Bounces, failures, and suppressions over 14 days; red above 5%',
+    overviewFailed: 'Failed to load overview',
+    trendsFailed: 'Failed to load trend data',
+    guideTitle: 'Getting started',
+    guide1:
+      '1. Add provider keys (Resend / UnitPost / AhaSend) under “Email providers” to enable sending and receiving.',
+    guide2:
+      '2. Add a sending/receiving domain under “Domains”, configure the DNS records as prompted, and verify it.',
+    guide3:
+      '3. Create an inbound webhook endpoint under “Email providers”, then configure the address and signing secret in the provider dashboard.',
+    guide4:
+      '4. Confirm registration and alias TTL under “Site info”, and configure quotas and capabilities under “User levels”.',
+  },
+  charts: {
+    inbound: 'Received',
+    outbound: 'Sent',
+    complained: 'Complaints',
+    noSend: 'No mail was sent in the last 14 days',
+    dailyAria: 'Send/receive volume, last 14 days',
+    failRate: '{{rate}}% ({{failed}}/{{sent}})',
+  },
   audit: {
     webhookCreate: 'Create webhook',
     webhookUpdate: 'Update webhook',

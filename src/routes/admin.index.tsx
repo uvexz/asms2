@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 
 import { Spinner } from '#/components/base/spinner/spinner'
 import { ErrorState } from '#/components/application/errors/error-state'
@@ -14,11 +15,12 @@ import { queryKeys } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
 
 export const Route = createFileRoute('/admin/')({
-  head: pageHead('管理概览 · 管理后台'),
+  head: pageHead('admin:overview.pageTitle'),
   component: AdminOverview,
 })
 
 function AdminOverview() {
+  const { t } = useTranslation('admin')
   const query = useQuery({
     queryKey: queryKeys.admin.overview,
     queryFn: async () => unwrap(await adminOverviewFn()),
@@ -42,7 +44,7 @@ function AdminOverview() {
     return (
       <ErrorState
         error={query.error}
-        title="概览加载失败"
+        title={t('overview.overviewFailed')}
         onRetry={() => void query.refetch()}
       />
     )
@@ -53,40 +55,42 @@ function AdminOverview() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-title-2-medium text-text-primary">管理概览</h2>
+        <h2 className="text-title-2-medium text-text-primary">
+          {t('overview.heading')}
+        </h2>
         <p className="mt-1 text-body-regular text-text-secondary">
-          查看站点当前运营数据与待处理异常
+          {t('overview.description')}
         </p>
       </div>
 
       <div className="grid auto-rows-fr grid-cols-2 gap-3 xl:grid-cols-5">
-        <StatTile label="用户" value={data?.users ?? 0} />
+        <StatTile label={t('overview.users')} value={data?.users ?? 0} />
         <StatTile
-          label="邮箱"
+          label={t('overview.mailboxes')}
           value={data?.mailboxes ?? 0}
-          hint="当前有效邮箱（不含已删除）"
+          hint={t('overview.mailboxesHint')}
         />
-        <StatTile label="邮件总数" value={data?.messages ?? 0} />
-        <StatTile label="已发送" value={data?.outbound ?? 0} />
+        <StatTile label={t('overview.messages')} value={data?.messages ?? 0} />
+        <StatTile label={t('overview.sent')} value={data?.outbound ?? 0} />
         <StatTile
           className="col-span-2 xl:col-span-1"
-          label="收信通知失败"
+          label={t('overview.failedWebhooks')}
           value={data?.failedWebhooks ?? 0}
-          hint="建议前往系统日志排查"
+          hint={t('overview.failedHint')}
         />
       </div>
 
       {trends.data ? (
         <div className="grid gap-5 xl:grid-cols-2">
           <PageSection
-            title="近 14 天收发量"
-            description="按站点时区分日；红条表示当天有投诉"
+            title={t('overview.volumeTitle')}
+            description={t('overview.volumeDesc')}
           >
             <DailyVolumeChart days={trends.data.days} />
           </PageSection>
           <PageSection
-            title="服务商发件失败率"
-            description="近 14 天退信、失败、抑制占比；超过 5% 标红"
+            title={t('overview.failureTitle')}
+            description={t('overview.failureDesc')}
           >
             <ProviderFailureBars providers={trends.data.providers} />
           </PageSection>
@@ -95,30 +99,20 @@ function AdminOverview() {
         <ErrorState
           compact
           error={trends.error}
-          title="趋势数据加载失败"
+          title={t('overview.trendsFailed')}
           onRetry={() => void trends.refetch()}
         />
       ) : null}
 
       <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-4 sm:p-5">
-        <h3 className="text-headline-medium text-text-primary">初始化指引</h3>
+        <h3 className="text-headline-medium text-text-primary">
+          {t('overview.guideTitle')}
+        </h3>
         <ol className="mt-3 flex flex-col gap-2 text-body-regular text-text-secondary">
-          <li>
-            1. 在「发信服务」中添加 Resend / UnitPost / AhaSend
-            等邮件服务商的密钥，打通基础收发能力。
-          </li>
-          <li>
-            2. 在「域名管理」中添加用于收发的域名，按提示在 DNS
-            服务商处配置解析记录并完成验证。
-          </li>
-          <li>
-            3. 在「发信服务」中创建收件 Webhook
-            端点，将生成的地址与签名密钥配置到服务商后台以接收来信。
-          </li>
-          <li>
-            4.
-            在「站点信息」中确认新用户注册与别名邮箱有效期，在「用户等级」中配置配额与能力。
-          </li>
+          <li>{t('overview.guide1')}</li>
+          <li>{t('overview.guide2')}</li>
+          <li>{t('overview.guide3')}</li>
+          <li>{t('overview.guide4')}</li>
         </ol>
       </div>
     </div>

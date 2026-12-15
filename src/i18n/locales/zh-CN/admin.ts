@@ -18,6 +18,41 @@ export const admin = {
     logs: '系统日志',
     backToMail: '返回邮箱',
   },
+  overview: {
+    pageTitle: '管理概览 · 管理后台',
+    heading: '管理概览',
+    description: '查看站点当前运营数据与待处理异常',
+    users: '用户',
+    mailboxes: '邮箱',
+    mailboxesHint: '当前有效邮箱（不含已删除）',
+    messages: '邮件总数',
+    sent: '已发送',
+    failedWebhooks: '收信通知失败',
+    failedHint: '建议前往系统日志排查',
+    volumeTitle: '近 14 天收发量',
+    volumeDesc: '按站点时区分日；红条表示当天有投诉',
+    failureTitle: '服务商发件失败率',
+    failureDesc: '近 14 天退信、失败、抑制占比；超过 5% 标红',
+    overviewFailed: '概览加载失败',
+    trendsFailed: '趋势数据加载失败',
+    guideTitle: '初始化指引',
+    guide1:
+      '1. 在「发信服务」中添加 Resend / UnitPost / AhaSend 等邮件服务商的密钥，打通基础收发能力。',
+    guide2:
+      '2. 在「域名管理」中添加用于收发的域名，按提示在 DNS 服务商处配置解析记录并完成验证。',
+    guide3:
+      '3. 在「发信服务」中创建收件 Webhook 端点，将生成的地址与签名密钥配置到服务商后台以接收来信。',
+    guide4:
+      '4. 在「站点信息」中确认新用户注册与别名邮箱有效期，在「用户等级」中配置配额与能力。',
+  },
+  charts: {
+    inbound: '收件',
+    outbound: '发件',
+    complained: '有投诉',
+    noSend: '近 14 天没有发件',
+    dailyAria: '近 14 天收发量',
+    failRate: '{{rate}}%（{{failed}}/{{sent}}）',
+  },
   audit: {
     webhookCreate: '创建 Webhook',
     webhookUpdate: '修改 Webhook',

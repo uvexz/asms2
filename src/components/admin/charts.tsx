@@ -1,5 +1,7 @@
 /** 零依赖 SVG 图表：管理概览用，数据量小（14 天 / 少量服务商） */
 
+import { useTranslation } from 'react-i18next'
+
 /**
  * 图表配色走 BoardUI 的 chart-* 语义 token（`--color-chart-1…9`），
  * 不用原始色板：色板重调时图表跟着变，暗色模式也自动翻转。
@@ -22,12 +24,13 @@ export interface DayPoint {
 }
 
 export function DailyVolumeChart({ days }: { days: DayPoint[] }) {
+  const { t } = useTranslation('admin')
   const max = Math.max(1, ...days.map((d) => d.inbound + d.outbound))
   const h = 140
   const bw = 100 / days.length
   return (
     <div className="flex flex-col gap-2">
-      <svg viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" className="h-40 w-full" role="img" aria-label="近 14 天收发量">
+      <svg viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" className="h-40 w-full" role="img" aria-label={t('charts.dailyAria')}>
         {days.map((d, i) => {
           const ih = (d.inbound / max) * (h - 4)
           const oh = (d.outbound / max) * (h - 4)
@@ -35,7 +38,7 @@ export function DailyVolumeChart({ days }: { days: DayPoint[] }) {
           const w = bw * 0.7
           return (
             <g key={d.day}>
-              <title>{`${d.day}：收 ${d.inbound}，发 ${d.outbound}${d.complained ? `，投诉 ${d.complained}` : ''}`}</title>
+              <title>{`${d.day}: ${t('charts.inbound')} ${d.inbound}, ${t('charts.outbound')} ${d.outbound}${d.complained ? `, ${t('charts.complained')} ${d.complained}` : ''}`}</title>
               <rect x={x} y={h - ih} width={w} height={ih} className={SERIES.inbound.fill} />
               <rect x={x} y={h - ih - oh} width={w} height={oh} className={SERIES.outbound.fill} />
               {d.complained > 0 ? <rect x={x} y={0} width={w} height={2} className={SERIES.complained.fill} /> : null}
@@ -46,9 +49,9 @@ export function DailyVolumeChart({ days }: { days: DayPoint[] }) {
       <div className="flex justify-between text-caption-2-regular text-text-tertiary">
         <span>{days[0]?.day.slice(5)}</span>
         <span className="flex gap-3">
-          <span><i className={`me-1 inline-block size-2 rounded-sm ${SERIES.inbound.bg}`} />收件</span>
-          <span><i className={`me-1 inline-block size-2 rounded-sm ${SERIES.outbound.bg}`} />发件</span>
-          <span><i className={`me-1 inline-block size-2 rounded-sm ${SERIES.complained.bg}`} />有投诉</span>
+          <span><i className={`me-1 inline-block size-2 rounded-sm ${SERIES.inbound.bg}`} />{t('charts.inbound')}</span>
+          <span><i className={`me-1 inline-block size-2 rounded-sm ${SERIES.outbound.bg}`} />{t('charts.outbound')}</span>
+          <span><i className={`me-1 inline-block size-2 rounded-sm ${SERIES.complained.bg}`} />{t('charts.complained')}</span>
         </span>
         <span>{days.at(-1)?.day.slice(5)}</span>
       </div>
@@ -61,8 +64,13 @@ export function ProviderFailureBars({
 }: {
   providers: { label: string; sent: number; failed: number; failRate: number }[]
 }) {
+  const { t } = useTranslation('admin')
   if (providers.length === 0) {
-    return <p className="text-caption-1-regular text-text-tertiary">近 14 天没有发件</p>
+    return (
+      <p className="text-caption-1-regular text-text-tertiary">
+        {t('charts.noSend')}
+      </p>
+    )
   }
   return (
     <div className="flex flex-col gap-2">
@@ -80,7 +88,11 @@ export function ProviderFailureBars({
             />
           </div>
           <span className="w-28 shrink-0 text-end text-text-tertiary">
-            {(p.failRate * 100).toFixed(1)}%（{p.failed}/{p.sent}）
+            {t('charts.failRate', {
+              rate: (p.failRate * 100).toFixed(1),
+              failed: p.failed,
+              sent: p.sent,
+            })}
           </span>
         </div>
       ))}

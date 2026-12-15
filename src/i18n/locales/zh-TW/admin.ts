@@ -18,6 +18,41 @@ export const admin = {
     logs: '系統日誌',
     backToMail: '返回郵箱',
   },
+  overview: {
+    pageTitle: '管理概覽 · 管理後台',
+    heading: '管理概覽',
+    description: '檢視站點目前營運資料與待處理異常',
+    users: '使用者',
+    mailboxes: '郵箱',
+    mailboxesHint: '目前有效郵箱（不含已刪除）',
+    messages: '郵件總數',
+    sent: '已寄出',
+    failedWebhooks: '收信通知失敗',
+    failedHint: '建議前往系統日誌排查',
+    volumeTitle: '近 14 天收發量',
+    volumeDesc: '按站點時區分日；紅條表示當天有投訴',
+    failureTitle: '服務商寄件失敗率',
+    failureDesc: '近 14 天退信、失敗、抑制佔比；超過 5% 標紅',
+    overviewFailed: '概覽載入失敗',
+    trendsFailed: '趨勢資料載入失敗',
+    guideTitle: '初始化指引',
+    guide1:
+      '1. 在「寄信服務」中新增 Resend / UnitPost / AhaSend 等郵件服務商的金鑰，打通基礎收發能力。',
+    guide2:
+      '2. 在「網域管理」中新增用於收發的網域，按提示在 DNS 服務商處設定解析記錄並完成驗證。',
+    guide3:
+      '3. 在「寄信服務」中建立收件 Webhook 端點，將產生的地址與簽章金鑰設定到服務商後台以接收來信。',
+    guide4:
+      '4. 在「站點資訊」中確認新使用者註冊與別名郵箱有效期，在「使用者等級」中設定配額與能力。',
+  },
+  charts: {
+    inbound: '收件',
+    outbound: '寄件',
+    complained: '有投訴',
+    noSend: '近 14 天沒有寄件',
+    dailyAria: '近 14 天收發量',
+    failRate: '{{rate}}%（{{failed}}/{{sent}}）',
+  },
   audit: {
     webhookCreate: '建立 Webhook',
     webhookUpdate: '修改 Webhook',
