@@ -431,20 +431,22 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 ### 6.2 布局
 
 - 侧栏 272px（手机端抽屉）→ 列表 380–420px → 阅读区自适应；≤768px 列表与阅读二选一。
+- 侧栏「搜索邮箱」打开命令面板式弹层（`src/components/mail/mailbox-palette.tsx`）：输入即过滤邮箱，按主邮箱 / 别名邮箱分组，底部固定「管理邮箱」与分页加载入口；选中后写入 `mailboxId` 并保持当前文件夹不变。
 - `/settings` 与 `/admin` 共用 `NavShell`（`src/components/shell/nav-shell.tsx`）：同一套账户卡 + 侧栏导航 + 主题切换，设置页内容限宽 4xl。
 - 写信用 Modal，新建邮箱用 Modal；管理表格用卡片行 + Switch。
 
 ### 6.3 组件
 
-| 界面        | 复用的 BoardUI 组件                                                                    |
-| ----------- | -------------------------------------------------------------------------------------- |
-| 登录 / 注册 | `AuthCard` + `SocialButton` + `LoginMethodButtons` + `Input` + `Button`                |
-| 应用外壳    | `Button` / `IconButton` / `Avatar` / `Counter` / `Dropdown` / `Drawer` / `ThemeToggle` |
-| 新建邮箱    | `Modal` + `SegmentedControl` + `Input` + `Select`                                      |
-| 写信        | `Modal` + `Select` + `Input` + `SegmentedControl` + `Textarea` + `Button`              |
-| 邮件列表    | 组合行（`Counter` `Skeleton` `Spinner`），非表格                                       |
-| 阅读器      | `IconButton` + `Chip` + `Divider` + sandbox `iframe`                                   |
-| 管理后台    | `PageSection`（组合）+ `Switch` + `Select` + `Input` + `Chip` + `Modal`                |
+| 界面         | 复用的 BoardUI 组件                                                                    |
+| ------------ | -------------------------------------------------------------------------------------- |
+| 登录 / 注册  | `AuthCard` + `SocialButton` + `LoginMethodButtons` + `Input` + `Button`                |
+| 应用外壳     | `Button` / `IconButton` / `Avatar` / `Counter` / `Dropdown` / `Drawer` / `ThemeToggle` |
+| 新建邮箱     | `Modal` + `SegmentedControl` + `Input` + `Select`                                      |
+| 写信         | `Modal` + `Select` + `Input` + `SegmentedControl` + `Textarea` + `Button`              |
+| 邮件列表     | 组合行（`Counter` `Skeleton` `Spinner`），非表格                                       |
+| 邮箱切换弹层 | `CommandPalette` + `CommandPaletteSection` + `CommandPaletteItem`（关闭内置快捷键）    |
+| 阅读器       | `IconButton` + `Chip` + `Divider` + sandbox `iframe`                                   |
+| 管理后台     | `PageSection`（组合）+ `Switch` + `Select` + `Input` + `Chip` + `Modal`                |
 
 - 一律优先使用 `src/components/` 下的 BoardUI 组件；缺件先 `npx boardui@latest add <name>`，不手写替代品。
 - 没有现成件的「邮箱列表 / 邮件行 / 阅读器」由 BoardUI 原语组合，只用语义 token 与复合排版类。

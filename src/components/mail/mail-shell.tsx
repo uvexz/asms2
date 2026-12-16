@@ -10,7 +10,6 @@ import {
 import {
   RiAddLine,
   RiArchiveLine,
-  RiCheckLine,
   RiDeleteBinLine,
   RiFileCopyLine,
   RiInboxLine,
@@ -20,16 +19,10 @@ import {
   RiSearchLine,
   RiSpam2Line,
   RiStarLine,
-  RiTimeLine,
   RiMailUnreadLine,
 } from '@remixicon/react'
 
 import { Counter } from '#/components/base/badges/counter'
-import {
-  ComboBox,
-  ComboBoxItem,
-  ComboBoxSection,
-} from '#/components/base/combobox/combobox'
 import { cx } from '#/utils/cx'
 import { Button } from '#/components/base/buttons/button'
 import { IconButton } from '#/components/base/buttons/icon-button'
@@ -52,19 +45,18 @@ import {
 import {
   mailboxesInfiniteQuery,
   quotaQuery,
-  remainingLabel,
   removeMailboxFromCaches,
 } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { removeMailboxFn } from '#/server/fns/mail'
 import { localizeError } from '#/i18n/errors'
-import type { Translate } from '#/i18n/types'
 
 import { ComposeModal } from './compose-modal'
 import { ComposeContext } from './compose-context'
 import type { ComposeOptions } from './compose-context'
 import { CreateMailboxModal } from './create-mailbox-modal'
+import { MailboxPalette } from './mailbox-palette'
 import { useEventConnection } from '#/lib/events'
 import {
   consumeMailIntent,
@@ -114,13 +106,12 @@ function RailContent({
   const search = mailRoute.useSearch()
   const navigate = useNavigate({ from: '/mail' })
   const queryClient = useQueryClient()
-  const { t, i18n } = useTranslation(['mail', 'common'])
+  const { t } = useTranslation(['mail', 'common'])
   const quota = useQuery(quotaQuery)
   const fade = useScrollFade()
   const [deleting, setDeleting] = useState<MailboxView | null>(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
 
-  const permanent = mailboxes.filter((item) => item.kind === 'permanent')
-  const temp = mailboxes.filter((item) => item.kind === 'temp')
   const selected = search.mailboxId
     ? mailboxes.find((item) => item.id === search.mailboxId)
     : undefined
@@ -231,38 +222,20 @@ function RailContent({
             <span className="flex-1 truncate">{t('allMailboxes')}</span>
           </button>
 
-          {mailboxes.length > 0 ? (
-            <ComboBox
-              aria-label={t('selectMailbox')}
-              className="mt-3"
-              size="small"
-              placeholder={t('searchMailbox')}
-              leadingIcon={RiSearchLine}
-              emptyMessage={t('noMatchingMailbox')}
-              selectedKey={search.mailboxId ?? null}
-              onSelectionChange={(key) => {
-                if (key == null) return
-                const item = mailboxes.find((m) => m.id === key)
-                if (!item) return
-                select({ mailboxId: item.id, messageId: undefined })
-              }}
-            >
-              {permanent.length > 0 ? (
-                <ComboBoxSection title={t('permanent')}>
-                  {permanent.map((item) =>
-                    renderMailboxOption(item, t, i18n.language),
-                  )}
-                </ComboBoxSection>
-              ) : null}
-              {temp.length > 0 ? (
-                <ComboBoxSection title={t('temp')}>
-                  {temp.map((item) =>
-                    renderMailboxOption(item, t, i18n.language),
-                  )}
-                </ComboBoxSection>
-              ) : null}
-            </ComboBox>
-          ) : null}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setPaletteOpen(true)}
+            className="mt-2 flex h-8 w-full items-center gap-2 rounded-2lg bg-background-tertiary-default px-2 py-1.5 text-start outline-none transition-colors hover:ring-2 hover:ring-inset hover:ring-border-button-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
+          >
+            <RiSearchLine
+              className="size-4 shrink-0 text-foreground-icon-tertiary"
+              aria-hidden
+            />
+            <span className="min-w-0 flex-1 truncate text-body-regular text-text-tertiary">
+              {t('searchMailbox')}
+            </span>
+          </button>
 
           {selected ? (
             <div className="mt-2 flex items-center justify-between gap-2 px-1">
@@ -289,14 +262,6 @@ function RailContent({
             </div>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => void navigate({ to: '/settings/mailbox' })}
-            className="mt-2 w-full rounded-lg px-2.5 py-1.5 text-start text-caption-1-regular text-text-tertiary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-          >
-            {t('manageMailboxes')}
-          </button>
-
           {!loading && !error && mailboxes.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-border-button-default p-4 text-center">
               <p className="text-caption-1-regular text-text-tertiary">
@@ -309,19 +274,6 @@ function RailContent({
                 onClick={onCreate}
               >
                 {t('newMailbox')}
-              </Button>
-            </div>
-          ) : null}
-
-          {hasMore ? (
-            <div className="mt-3 flex justify-center">
-              <Button
-                size="small"
-                variant="secondary"
-                onClick={onLoadMore}
-                disabled={loadingMore}
-              >
-                {loadingMore ? t('loadingMore') : t('loadMoreMailboxes')}
               </Button>
             </div>
           ) : null}
@@ -394,50 +346,27 @@ function RailContent({
         pendingLabel={t('common:actions.deleting')}
         onConfirm={remove}
       />
-    </div>
-  )
-}
 
-function renderMailboxOption(
-  item: MailboxView,
-  t: Translate<['mail', 'common']>,
-  locale: string,
-) {
-  const expired = item.status === 'expired'
-  return (
-    <ComboBoxItem key={item.id} id={item.id} textValue={item.address}>
-      <span className="min-w-0 flex-1">
-        <span
-          dir="ltr"
-          className={cx(
-            'block truncate',
-            expired && 'text-text-tertiary line-through',
-          )}
-        >
-          {item.address}
-        </span>
-        {item.kind === 'temp' ? (
-          <span className="flex items-center gap-1 text-caption-1-regular text-text-tertiary">
-            {item.retained ? (
-              <>
-                <RiCheckLine className="size-3 text-accent-600" aria-hidden />
-                {t('mail:retained')}
-              </>
-            ) : (
-              <>
-                <RiTimeLine className="size-3" aria-hidden />
-                {expired
-                  ? t('mail:expired')
-                  : remainingLabel(item.expiresAt, locale)}
-              </>
-            )}
-          </span>
-        ) : null}
-      </span>
-      {item.unreadCount > 0 ? (
-        <Counter color="neutral">{item.unreadCount}</Counter>
-      ) : null}
-    </ComboBoxItem>
+      <MailboxPalette
+        isOpen={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        mailboxes={mailboxes}
+        selectedId={search.mailboxId}
+        loading={loading}
+        error={error}
+        onRetry={onRetry}
+        hasMore={hasMore}
+        loadingMore={loadingMore}
+        onLoadMore={onLoadMore}
+        onSelect={(item) =>
+          select({ mailboxId: item.id, messageId: undefined })
+        }
+        onManage={() => {
+          void navigate({ to: '/settings/mailbox' })
+          onNavigate?.()
+        }}
+      />
+    </div>
   )
 }
 
