@@ -40,7 +40,9 @@ export function AppShell({
       >
         {t('nav.skipToContent')}
       </a>
-      <aside className="hidden w-[272px] shrink-0 flex-col border-e border-separator-border bg-background-secondary-default p-3 lg:flex">
+      {/* 非 fixed 布局下页面整体滚动，侧栏需粘住视口并占满一屏：
+          否则底部主题/语言控件会被长页面带到文档末尾。 */}
+      <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col border-e border-separator-border bg-background-secondary-default p-3 lg:flex">
         {sidebar(closeNav)}
       </aside>
 

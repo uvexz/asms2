@@ -2,11 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import {
   RiAddLine,
   RiArchiveLine,
@@ -29,7 +25,6 @@ import { IconButton } from '#/components/base/buttons/icon-button'
 import { Input } from '#/components/base/input/input'
 import { AlertDialog } from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
-import { ThemeToggle } from '#/components/application/theme/theme-toggle'
 import { ErrorState } from '#/components/application/errors/error-state'
 import { toast } from '#/components/base/toast/toast'
 import { AppShell } from '#/components/shell/app-shell'
@@ -41,12 +36,9 @@ import {
   SidebarAccount,
   SidebarNav,
   SidebarNavButton,
+  SidebarPreferences,
 } from '#/components/shell/sidebar'
-import {
-  mailboxesInfiniteQuery,
-  quotaQuery,
-  removeMailboxFromCaches,
-} from '#/lib/api'
+import { mailboxesInfiniteQuery, removeMailboxFromCaches } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { removeMailboxFn } from '#/server/fns/mail'
@@ -116,7 +108,6 @@ function RailContent({
   const navigate = useNavigate({ from: '/mail' })
   const queryClient = useQueryClient()
   const { t } = useTranslation(['mail', 'common'])
-  const quota = useQuery(quotaQuery)
   const fade = useScrollFade()
   const [deleting, setDeleting] = useState<MailboxView | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -293,51 +284,7 @@ function RailContent({
         />
       </div>
 
-      <div className="rounded-xl border border-separator-border bg-background-primary-default p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-caption-1-regular text-text-tertiary">
-            {t('todaySent')}
-            {quota.data?.level ? ` · ${quota.data.level.name}` : ''}
-          </span>
-          <span className="shrink-0 text-caption-1-semibold text-text-primary">
-            {quota.data ? `${quota.data.sent}/${quota.data.limit}` : '—'}
-          </span>
-        </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-background-tertiary-default">
-          <div
-            className="h-full rounded-full bg-accent-600 transition-[width]"
-            style={{
-              width: `${
-                quota.data && quota.data.limit > 0
-                  ? Math.min(100, (quota.data.sent / quota.data.limit) * 100)
-                  : 0
-              }%`,
-            }}
-          />
-        </div>
-        {/* The theme control is a fixed-width segmented switch, not the
-            full-row "Dark mode" switch: paired with the remaining count in
-            one row, the labelled switch squeezed the count onto two lines. */}
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
-          <span className="whitespace-nowrap text-caption-1-regular text-text-tertiary">
-            {quota.data
-              ? t('remainingToday', { count: quota.data.remaining })
-              : quota.isError
-                ? t('quotaFailed')
-                : t('quotaLoading')}
-          </span>
-          <ThemeToggle appearance="segmented" size="small" />
-        </div>
-        {quota.data &&
-        quota.data.remaining <= 0 &&
-        quota.data.upgradePaths.length > 0 ? (
-          <p className="mt-2 rounded-lg bg-background-tertiary-default px-2 py-1.5 text-caption-1-regular text-text-secondary">
-            {t('quotaExhausted', {
-              level: quota.data.upgradePaths[0]?.name,
-            })}
-          </p>
-        ) : null}
-      </div>
+      <SidebarPreferences />
 
       <AlertDialog
         isOpen={Boolean(deleting)}

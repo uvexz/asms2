@@ -434,7 +434,8 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 - 侧栏 272px（手机端抽屉）→ 列表 380–420px → 阅读区自适应；≤768px 列表与阅读二选一。
 - 侧栏「搜索邮箱」打开命令面板式弹层（`src/components/mail/mailbox-palette.tsx`）：输入即过滤邮箱，按主邮箱 / 别名邮箱分组，底部固定「管理邮箱」与分页加载入口；选中后写入 `mailboxId` 并保持当前文件夹不变。
-- `/settings` 与 `/admin` 共用 `NavShell`（`src/components/shell/nav-shell.tsx`）：同一套账户卡 + 侧栏导航 + 主题切换，设置页内容限宽 4xl。
+- 侧栏桌面端粘住视口（`sticky top-0 h-dvh`，占满一屏），页面滚动时底部的外观偏好不随文档滚走；导航列表在侧栏内部独立滚动。
+- `/settings` 与 `/admin` 共用 `NavShell`（`src/components/shell/nav-shell.tsx`）：同一套账户卡 + 侧栏导航，设置页内容限宽 4xl；`/mail`、`/settings`、`/admin` 侧栏底部统一复用 `SidebarPreferences`（主题切换 + 语言切换）。
 - 写信是右下角悬浮窗口（Gmail 风格）：可同时开多封，同一时间只展开一封，其余最小化为标题条；支持最小化、全屏、保存并关闭，手机端自动铺满可用视口。新建邮箱仍用 Modal；管理表格用卡片行 + Switch。
 
 ### 6.3 组件

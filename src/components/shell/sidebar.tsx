@@ -20,6 +20,8 @@ import {
 } from '@remixicon/react'
 
 import { Chip } from '#/components/base/badges/chip'
+import { LocaleSwitcher } from '#/components/application/i18n/locale-switcher'
+import { ThemeToggle } from '#/components/application/theme/theme-toggle'
 import {
   Dropdown,
   DropdownDivider,
@@ -222,6 +224,31 @@ export function SidebarAccount() {
           </DropdownItem>
         </DropdownPopover>
       </Dropdown>
+    </div>
+  )
+}
+
+/**
+ * 侧栏底部的外观偏好（主题 + 语言）。导航外壳与邮箱首页共用，
+ * 保证两处侧栏底部的控件与排版一致。
+ */
+export function SidebarPreferences() {
+  const { t } = useTranslation()
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-separator-border pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-caption-1-regular text-text-tertiary">
+          {t('nav.theme')}
+        </span>
+        <ThemeToggle appearance="segmented" size="small" />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-caption-1-regular text-text-tertiary">
+          {t('nav.language')}
+        </span>
+        <LocaleSwitcher />
+      </div>
     </div>
   )
 }

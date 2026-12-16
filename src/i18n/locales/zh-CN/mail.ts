@@ -28,11 +28,7 @@ export const mail = {
   noMailboxes: '暂无邮箱，创建一个即可开始收发邮件',
   loadMoreMailboxes: '加载更多邮箱',
   loadingMore: '加载中…',
-  todaySent: '今日发件',
-  remainingToday: '今日还可发 {{count}} 封',
   quotaFailed: '发信额度加载失败',
-  quotaLoading: '额度加载中…',
-  quotaExhausted: '今日额度已用完，可升级到「{{level}}」获取更高额度',
   deleteMailboxTitle: '删除邮箱',
   deleteMailboxConfirm:
     '确定删除「{{address}}」吗？删除后将无法再查看该邮箱中的邮件或继续收信，且该地址在冷却期内不能被重新注册。',

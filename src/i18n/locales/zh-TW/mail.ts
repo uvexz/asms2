@@ -28,11 +28,7 @@ export const mail = {
   noMailboxes: '暫無郵箱，建立一個即可開始收發郵件',
   loadMoreMailboxes: '載入更多郵箱',
   loadingMore: '載入中…',
-  todaySent: '今日寄件',
-  remainingToday: '今日還可寄 {{count}} 封',
   quotaFailed: '寄信額度載入失敗',
-  quotaLoading: '額度載入中…',
-  quotaExhausted: '今日額度已用完，可升級到「{{level}}」取得更高額度',
   deleteMailboxTitle: '刪除郵箱',
   deleteMailboxConfirm:
     '確定刪除「{{address}}」嗎？刪除後將無法再檢視該郵箱中的郵件或繼續收信，且該地址在冷卻期內不能被重新註冊。',

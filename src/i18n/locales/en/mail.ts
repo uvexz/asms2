@@ -26,12 +26,7 @@ export const mail = {
   noMailboxes: 'No mailboxes yet. Create one to start sending and receiving.',
   loadMoreMailboxes: 'Load more mailboxes',
   loadingMore: 'Loading…',
-  todaySent: 'Sent today',
-  remainingToday: '{{count}} left today',
   quotaFailed: 'Failed to load send quota',
-  quotaLoading: 'Loading quota…',
-  quotaExhausted:
-    'Daily quota used up. Upgrade to “{{level}}” for a higher limit.',
   deleteMailboxTitle: 'Delete mailbox',
   deleteMailboxConfirm:
     'Delete “{{address}}”? You will no longer be able to view or receive mail there, and the address cannot be re-registered during the cooldown period.',
