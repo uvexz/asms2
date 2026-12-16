@@ -256,3 +256,12 @@
 - **残留硬编码**：写信状态时间改用本地化模板 `compose.statusAt` 并按当前语言格式化日期；用户日志列表分隔符改用 `userLog.listSeparator`；Telegram 通知的标签冒号改用 `telegram.labels.separator`（英文不再出现全角冒号）。
 - **测试**：新增 `tests/unit/i18n-locales.test.ts`（三语 key 集合、叶子非空、插值变量一致、命名空间覆盖）、`tests/unit/i18n-behavior.test.ts`（locale 归一、`Accept-Language` 解析、实例隔离、系统邮件与 Telegram 文案跟随语言）、`tests/unit/i18n-server.test.ts`（cookie 优先于请求头、非法值回退、请求上下文缺失回退）。
 - **文档**：README、`docs/status.md`、`docs/development.md` 同步三语支持与 i18n 开发约定，移除指向不存在文件的链接（`docs/audits/`、`docs/next-build.md`）。
+
+## 23. 2026-12-16 Gmail 风格写信窗口
+
+无新迁移。
+
+- **悬浮窗口**：写信从居中 Modal 改为右下角悬浮窗口（`compose-window.tsx`），支持同时打开多封：同一时间只展开一封，其余按最小化标题条堆在原窗口上方；可最小化、全屏、保存并关闭。手机端（<640px）自动铺满可用视口，隐藏全屏按钮。
+- **字段与工具栏**：发件人选择、收件人、抄送、密送、主题改为内联行；收件人用 `TagGroup` chips，逗号、分号、换行或回车确认，最后一个输入片段在失焦/提交时自动确认，按邮箱地址去重。抄送/密送链接按需展开。正文仍支持 Markdown / 纯文本，格式工具栏收到底栏的字体按钮里，预览与更多选项（Markdown / 纯文本切换）在底栏；`⌘/Ctrl+Enter` 发送。附件仍在底栏添加，以文件 chip 展示。
+- **草稿**：本机草稿改为按窗口 id 分别存储（`asms2:compose:draft:v2`），同一用户可并存多份；回复/转发窗口也保存草稿，避免覆盖；旧版单草稿键会自动迁移。附件内容不写入 `localStorage`。发送成功删除对应草稿，关闭/最小化立即 flush。
+- **测试与验收**：新增 `tests/unit/compose-recipients.test.ts`、`tests/unit/compose-drafts.test.ts`。`tsc` / `eslint` / `vitest` / `build` 通过。浏览器实测多窗口堆叠、最小化/恢复/全屏、草稿恢复、收件人 chips、抄送、预览、Markdown/纯文本切换、附件添加、暗色与 390px 移动端；真实发信未在本轮点击（避免消耗额度），发送链路沿用原有 `sendMailFn`。

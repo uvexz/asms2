@@ -433,7 +433,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - 侧栏 272px（手机端抽屉）→ 列表 380–420px → 阅读区自适应；≤768px 列表与阅读二选一。
 - 侧栏「搜索邮箱」打开命令面板式弹层（`src/components/mail/mailbox-palette.tsx`）：输入即过滤邮箱，按主邮箱 / 别名邮箱分组，底部固定「管理邮箱」与分页加载入口；选中后写入 `mailboxId` 并保持当前文件夹不变。
 - `/settings` 与 `/admin` 共用 `NavShell`（`src/components/shell/nav-shell.tsx`）：同一套账户卡 + 侧栏导航 + 主题切换，设置页内容限宽 4xl。
-- 写信用 Modal，新建邮箱用 Modal；管理表格用卡片行 + Switch。
+- 写信是右下角悬浮窗口（Gmail 风格）：可同时开多封，同一时间只展开一封，其余最小化为标题条；支持最小化、全屏、保存并关闭，手机端自动铺满可用视口。新建邮箱仍用 Modal；管理表格用卡片行 + Switch。
 
 ### 6.3 组件
 
@@ -442,7 +442,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 | 登录 / 注册  | `AuthCard` + `SocialButton` + `LoginMethodButtons` + `Input` + `Button`                |
 | 应用外壳     | `Button` / `IconButton` / `Avatar` / `Counter` / `Dropdown` / `Drawer` / `ThemeToggle` |
 | 新建邮箱     | `Modal` + `SegmentedControl` + `Input` + `Select`                                      |
-| 写信         | `Modal` + `Select` + `Input` + `SegmentedControl` + `Textarea` + `Button`              |
+| 写信         | `Select` + `Dropdown` + `Input` + `Textarea` + `TagGroup` + `Button`                   |
 | 邮件列表     | 组合行（`Counter` `Skeleton` `Spinner`），非表格                                       |
 | 邮箱切换弹层 | `CommandPalette` + `CommandPaletteSection` + `CommandPaletteItem`（关闭内置快捷键）    |
 | 阅读器       | `IconButton` + `Chip` + `Divider` + sandbox `iframe`                                   |
@@ -452,13 +452,15 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - 没有现成件的「邮箱列表 / 邮件行 / 阅读器」由 BoardUI 原语组合，只用语义 token 与复合排版类。
 - 正文渲染在 `sandbox` iframe 中，默认禁止远程图片（可手动加载）。
 - 写信正文默认 Markdown（`src/lib/markdown.ts`）：解析一次同时产出邮件 HTML 与纯文本，预览与发送共用同一份结果；单换行按硬换行、裸链接自动成链、原始 HTML 转义。纯文本模式回落到原来的 `textToHtml`。
+- 写信窗口（`src/components/mail/compose-window.tsx`）的收件人是 `TagGroup` chips，输入逗号/分号/回车即确认；抄送、密送按需展开。格式工具栏收在底栏的字体按钮里，纯文本模式与预览在「更多选项」/眼睛按钮切换。`⌘/Ctrl+Enter` 发送。
+- 本机草稿按写信窗口 id 分别保存在 `localStorage`（`compose/draft-store.ts`），同一个用户可同时存在多份草稿；回复/转发窗口同样会保存，附件内容不落本机。旧版单草稿键会在首次读取时迁移。关闭 / 最小化会立即 flush 当前草稿。
 
 ### 6.4 数据获取
 
 - Query key 统一定义在 `src/lib/query-keys.ts`，组件里不写裸字面量，失效时才不会漏。
 - 列表 20s 轮询只刷新首页、邮箱列表 60s；已读/星标走 `useMutation` 乐观补丁，不做整表失效，由下一轮轮询收敛。
 - server function 返回 `{ ok, data | error }`，统一 `unwrap()` 抛错给 UI。
-- 快捷键：`c` 写信、`/` 聚焦搜索；写信为 Modal，阅读为可深链路由。
+- 快捷键：`c` 写信、`/` 聚焦搜索；写信为悬浮窗口（同一窗口内 `⌘/Ctrl+Enter` 发送），阅读为可深链路由。
 
 ## 7. 安全要点
 

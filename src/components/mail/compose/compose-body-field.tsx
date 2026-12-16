@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ComponentType, KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ComponentType, KeyboardEvent, ReactNode } from 'react'
 import {
   RiBold,
   RiCodeLine,
@@ -13,42 +13,35 @@ import {
   RiStrikethrough,
   RiTerminalBoxLine,
 } from '@remixicon/react'
-
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '#/components/base/buttons/button'
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from '#/components/base/segmented-control/segmented-control'
 import { TextareaBase } from '#/components/base/textarea/textarea'
+import {
+  ScrollFade,
+  useScrollFade,
+} from '#/components/foundations/scroll-fade/scroll-fade'
 import { buildSrcDoc } from '#/lib/email-document'
 import { MAX_MARKDOWN_CHARS, renderComposeBody } from '#/lib/markdown'
+import type { TranslationKey } from '#/i18n/types'
+
+import type { ComposeBodyMode } from './compose-types'
+import { ComposeIconButton } from './compose-icon-button'
 
 /**
- * 写信正文编辑器。
+ * 写信正文区。输入区贴着窗口底部工具栏，不抢视觉；
+ * 格式工具栏由父级按需展开，预览与发送共用 renderComposeBody。
  *
- * 默认是 Markdown：写的是源码，预览里就是收件人看到的 HTML —— 预览与发送
- * 走同一个 `renderComposeBody`，不会出现"预览好看、发出变形"。不熟悉 Markdown
- * 的用户可以切到纯文本，行为与改造前完全一致。
- *
- * 工具栏都作用在 textarea 的选区上，快捷键：
- *   ⌘/Ctrl+B 加粗、I 斜体、K 链接、E 行内代码、Enter 续写列表、Tab 缩进。
+ * 工具栏作用在 textarea 选区上，快捷键：
+ *   ⌘/Ctrl+B 加粗、I 斜体、K 链接、E 行内代码、Enter 续写列表、
+ *   ⌘/Ctrl+] / [ 缩进与反缩进。Tab 始终留给键盘焦点移动。
  */
-
-export type ComposeBodyMode = 'markdown' | 'plain'
-
-/** 正文区固定高度：预览 iframe 与编辑框对齐，切换视图不跳动。 */
-const EDITOR_ROWS = 10
-/** text-body-regular 行高 20px + 编辑框容器 p-2 */
-const EDITOR_HEIGHT = EDITOR_ROWS * 20 + 16
 
 const LIST_MARKER = /^(\s*)([-*+]|\d+[.)]|>)(\s+)(\[[ xX]\]\s+)?/
 const BULLET_PREFIX = /^(\s*)[-*+]\s+/
 const ORDERED_PREFIX = /^(\s*)\d+[.)]\s+/
 const QUOTE_PREFIX = /^(\s*)>\s?/
 
-const HELP_ITEMS: Array<[string, string]> = [
+const HELP_ITEMS: Array<[string, TranslationKey<'mail'>]> = [
   ['**bold**', 'compose.body.bold'],
   ['*italic*', 'compose.body.italic'],
   ['~~strike~~', 'compose.body.strike'],
@@ -57,7 +50,7 @@ const HELP_ITEMS: Array<[string, string]> = [
   ['- item', 'compose.body.unorderedList'],
   ['1. item', 'compose.body.orderedList'],
   ['> quote', 'compose.body.quote'],
-  ['# heading', 'compose.body.title'],
+  ['# heading', 'compose.body.heading'],
   ['---', 'compose.body.divider'],
 ]
 
@@ -138,22 +131,29 @@ function applyLineEdit(
 
 export function ComposeBodyField({
   mode,
-  onModeChange,
+  view,
+  showFormatting,
   value,
   onChange,
+  autoFocus,
+  attachmentsSlot,
 }: {
   mode: ComposeBodyMode
-  onModeChange: (mode: ComposeBodyMode) => void
+  view: 'write' | 'preview'
+  showFormatting: boolean
   value: string
   onChange: (next: string) => void
+  autoFocus?: boolean
+  /** 附件条渲染在正文下方、格式工具栏上方，与 Gmail 的底栏顺序一致。 */
+  attachmentsSlot?: ReactNode
 }) {
   const { t } = useTranslation('mail')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelection = useRef<{ start: number; end: number } | null>(null)
-  const [view, setView] = useState<'write' | 'preview'>('write')
   const [showHelp, setShowHelp] = useState(false)
+  const fade = useScrollFade()
 
-  // 只在预览视图下才渲染：写信时每敲一个字都解析一遍大正文会卡
+  const isPreview = mode === 'markdown' && view === 'preview'
   const preview = useMemo(
     () =>
       mode === 'markdown' && view === 'preview'
@@ -162,6 +162,14 @@ export function ComposeBodyField({
     [mode, value, view],
   )
   const srcDoc = useMemo(() => buildSrcDoc(preview, true), [preview])
+
+  useEffect(() => {
+    fade.reset()
+  }, [mode, view, fade.reset])
+
+  useEffect(() => {
+    if (!showFormatting) setShowHelp(false)
+  }, [showFormatting])
 
   // React 提交完新的 value 之后再恢复选区，否则 setSelectionRange 会被覆盖
   useLayoutEffect(() => {
@@ -190,7 +198,6 @@ export function ComposeBodyField({
     }
     onChange(result.next)
     pendingSelection.current = { start: result.start, end: result.end }
-    if (view === 'preview') setView('write')
   }
 
   function wrap(open: string, close = open) {
@@ -339,52 +346,45 @@ export function ComposeBodyField({
   const marksDisabled = view === 'preview'
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-body-medium text-text-primary">
-          {t('compose.body.title')}
-        </span>
-        {mode === 'markdown' ? (
-          <SegmentedControl
-            selectedKeys={[view]}
-            onSelectionChange={(keys) => {
-              const next = Array.from(keys)[0]
-              if (next === 'write' || next === 'preview') setView(next)
-            }}
-            aria-label={t('compose.body.view')}
-          >
-            <SegmentedControlItem id="write">
-              {t('compose.body.write')}
-            </SegmentedControlItem>
-            <SegmentedControlItem id="preview">
-              {t('compose.body.preview')}
-            </SegmentedControlItem>
-          </SegmentedControl>
-        ) : null}
-        <div className="ms-auto">
-          <SegmentedControl
-            selectedKeys={[mode]}
-            onSelectionChange={(keys) => {
-              const next = Array.from(keys)[0]
-              if (next === 'markdown' || next === 'plain') {
-                onModeChange(next)
-                setView('write')
-              }
-            }}
-            aria-label={t('compose.body.format')}
-          >
-            <SegmentedControlItem id="markdown">Markdown</SegmentedControlItem>
-            <SegmentedControlItem id="plain">
-              {t('compose.body.plain')}
-            </SegmentedControlItem>
-          </SegmentedControl>
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative min-h-0 flex-1">
+        {isPreview ? (
+          <iframe
+            title={t('compose.body.previewTitle')}
+            // 与阅读页同一套沙箱：不给 allow-scripts，预览内容无法执行脚本
+            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            referrerPolicy="no-referrer"
+            srcDoc={srcDoc}
+            // 邮件画布固定白底，与 srcDoc 一致；暗色模式也不翻转底色
+            className="h-full w-full bg-white"
+          />
+        ) : (
+          <div className="relative h-full min-h-0">
+            <TextareaBase
+              ref={textareaRef}
+              aria-label={t('compose.body.aria')}
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              onKeyDown={mode === 'markdown' ? handleKeyDown : undefined}
+              onScroll={fade.onScroll}
+              rows={1}
+              resize="none"
+              maxLength={MAX_MARKDOWN_CHARS}
+              autoFocus={autoFocus}
+              fieldClassName="h-full min-h-0 flex-1 items-stretch rounded-none bg-background-primary-default p-0 focus-within:ring-border-focus-ring"
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+            />
+            <ScrollFade progress={fade.progress} />
+          </div>
+        )}
       </div>
 
-      {mode === 'markdown' ? (
-        <div className="overflow-hidden rounded-2lg bg-background-tertiary-default">
+      {attachmentsSlot}
+
+      {mode === 'markdown' && showFormatting ? (
+        <div className="shrink-0 border-t border-separator-border bg-background-secondary-default">
           <div
-            className="flex flex-wrap items-center gap-1 border-b border-separator-border px-1.5 py-1"
+            className="flex flex-wrap items-center gap-1 px-3 py-1.5"
             // 按下工具栏按钮时不抢走 textarea 的焦点，否则选区与滚动位置会丢
             onMouseDown={(event) => {
               if ((event.target as HTMLElement).closest('button')) {
@@ -476,7 +476,7 @@ export function ComposeBodyField({
           </div>
 
           {showHelp ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-b border-separator-border px-3 py-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-separator-border px-3 py-2 sm:grid-cols-3">
               {HELP_ITEMS.map(([syntax, meaning]) => (
                 <p
                   key={syntax}
@@ -485,55 +485,13 @@ export function ComposeBodyField({
                   <code className="shrink-0 rounded-sm bg-background-primary-default px-1 font-mono text-caption-1-regular text-text-primary">
                     {syntax}
                   </code>
-                  <span className="truncate">{meaning}</span>
+                  <span className="truncate">{t(meaning)}</span>
                 </p>
               ))}
             </div>
           ) : null}
-
-          {view === 'preview' ? (
-            <iframe
-              title={t('compose.body.previewTitle')}
-              // 与阅读页同一套沙箱：不给 allow-scripts，预览内容无法执行脚本
-              sandbox="allow-popups allow-popups-to-escape-sandbox"
-              referrerPolicy="no-referrer"
-              srcDoc={srcDoc}
-              style={{ height: EDITOR_HEIGHT }}
-              // 邮件画布固定白底，与阅读页保持一致；补一圈内边框让白色区域不糊在弹窗上
-              className="w-full border-x border-b border-separator-border bg-white"
-            />
-          ) : (
-            <TextareaBase
-              ref={textareaRef}
-              aria-label={t('compose.body.aria')}
-              placeholder={t('compose.body.markdownPlaceholder')}
-              value={value}
-              onChange={(event) => onChange(event.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={EDITOR_ROWS}
-              resize="none"
-              maxLength={MAX_MARKDOWN_CHARS}
-              fieldClassName="rounded-none"
-            />
-          )}
         </div>
-      ) : (
-        <TextareaBase
-          aria-label={t('compose.body.aria')}
-          placeholder={t('compose.body.plainPlaceholder')}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          rows={EDITOR_ROWS}
-          resize="none"
-          maxLength={MAX_MARKDOWN_CHARS}
-        />
-      )}
-
-      <p className="text-caption-1-regular text-text-tertiary">
-        {mode === 'markdown'
-          ? t('compose.body.markdownHint')
-          : t('compose.body.plainHint')}
-      </p>
+      ) : null}
     </div>
   )
 }
@@ -554,17 +512,18 @@ function ToolbarButton({
   pressed?: boolean
 }) {
   return (
-    <Button
-      variant="ghost"
-      size="small"
-      iconOnly
-      leadingIcon={icon}
-      aria-label={label}
+    <ComposeIconButton
+      icon={icon}
+      label={label}
       aria-pressed={pressed}
       title={hint}
       onClick={onClick}
       disabled={disabled}
-      className={pressed ? 'bg-button-ghost-active' : undefined}
+      className={
+        pressed
+          ? 'bg-background-tertiary-default text-foreground-icon-primary'
+          : undefined
+      }
     />
   )
 }

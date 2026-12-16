@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -52,7 +52,9 @@ import type { MailboxView } from '#/server/mail/mailbox'
 import { removeMailboxFn } from '#/server/fns/mail'
 import { localizeError } from '#/i18n/errors'
 
-import { ComposeModal } from './compose-modal'
+import { ComposeWindow } from './compose-window'
+import type { ComposeSeed } from './compose/compose-types'
+import { loadLatestComposeDraft } from './compose/draft-store'
 import { ComposeContext } from './compose-context'
 import type { ComposeOptions } from './compose-context'
 import { CreateMailboxModal } from './create-mailbox-modal'
@@ -69,6 +71,13 @@ import { requestMailRefresh } from './refresh-bus'
 
 const mailRoute = getRouteApi('/mail')
 const rootApi = getRouteApi('__root__')
+
+interface ComposeSession {
+  id: string
+  seed: ComposeSeed
+  minimized: boolean
+  fullscreen: boolean
+}
 
 const FOLDERS = [
   { key: 'inbox', labelKey: 'folders.inbox', icon: RiInboxLine },
@@ -373,15 +382,114 @@ function RailContent({
 export function MailShell({ children }: { children: ReactNode }) {
   const sseConnected = useEventConnection()
   useMailEvents()
-  const [composeOpen, setComposeOpen] = useState(false)
-  const [composeOptions, setComposeOptions] = useState<ComposeOptions>({})
+  const { site } = rootApi.useLoaderData()
+  const { session } = rootApi.useRouteContext()
+  const ownerId = session?.id
+  const [composeSessions, setComposeSessions] = useState<ComposeSession[]>([])
+  const composeSessionsRef = useRef<ComposeSession[]>([])
   const [createOpen, setCreateOpen] = useState(false)
+
+  const openCompose = useCallback(
+    (options?: ComposeOptions) => {
+      const value = options ?? {}
+      const current = composeSessionsRef.current
+      const prefilled = Boolean(
+        value.to || value.cc || value.subject || value.text || value.inReplyTo,
+      )
+      let id: string = crypto.randomUUID()
+      let seed: ComposeSeed
+
+      if (prefilled) {
+        seed = {
+          fromId: value.fromMailboxId,
+          to: value.to,
+          cc: value.cc,
+          subject: value.subject,
+          text: value.text,
+          inReplyTo: value.inReplyTo,
+        }
+      } else {
+        const draft = loadLatestComposeDraft(
+          ownerId,
+          new Set(current.map((item) => item.id)),
+        )
+        if (draft) {
+          id = draft.id
+          seed = {
+            restored: true,
+            fromId: draft.fromId ?? value.fromMailboxId,
+            to: draft.to,
+            cc: draft.cc,
+            bcc: draft.bcc,
+            subject: draft.subject,
+            text: draft.text,
+            mode: draft.mode,
+            inReplyTo: draft.inReplyTo,
+          }
+        } else {
+          seed = { fromId: value.fromMailboxId }
+        }
+      }
+
+      const next = [
+        ...current.map((item) => ({
+          ...item,
+          minimized: true,
+          fullscreen: false,
+        })),
+        { id, seed, minimized: false, fullscreen: false },
+      ]
+      composeSessionsRef.current = next
+      setComposeSessions(next)
+    },
+    [ownerId],
+  )
+
+  function commitSessions(next: ComposeSession[]) {
+    composeSessionsRef.current = next
+    setComposeSessions(next)
+  }
+
+  function minimizeSession(id: string) {
+    commitSessions(
+      composeSessionsRef.current.map((item) =>
+        item.id === id ? { ...item, minimized: true, fullscreen: false } : item,
+      ),
+    )
+  }
+
+  function restoreSession(id: string) {
+    // 同一时间只展开一个：展开目标，其余最小化
+    commitSessions(
+      composeSessionsRef.current.map((item) => ({
+        ...item,
+        minimized: item.id !== id,
+        fullscreen: false,
+      })),
+    )
+  }
+
+  function toggleFullscreenSession(id: string) {
+    const target = composeSessionsRef.current.find((item) => item.id === id)
+    if (!target) return
+    const nextFullscreen = !target.fullscreen
+    commitSessions(
+      composeSessionsRef.current.map((item) =>
+        item.id === id
+          ? { ...item, minimized: false, fullscreen: nextFullscreen }
+          : { ...item, minimized: true, fullscreen: false },
+      ),
+    )
+  }
+
+  function closeSession(id: string) {
+    commitSessions(composeSessionsRef.current.filter((item) => item.id !== id))
+  }
 
   // 命令面板通过 window 事件唤起，避免把 ComposeContext 提到全局
   useEffect(() => {
     function onCompose() {
-      setComposeOptions({})
-      setComposeOpen(true)
+      openCompose()
     }
     function onCreate() {
       setCreateOpen(true)
@@ -392,15 +500,15 @@ export function MailShell({ children }: { children: ReactNode }) {
       window.removeEventListener(OPEN_COMPOSE_EVENT, onCompose)
       window.removeEventListener(CREATE_MAILBOX_EVENT, onCreate)
     }
-  }, [])
+  }, [openCompose])
 
   // 从设置/管理页通过命令面板跳转过来时，事件在挂载前就派发了，
   // 这里消费一次待执行意图。
   useEffect(() => {
     const intent = consumeMailIntent()
-    if (intent === 'compose') setComposeOpen(true)
+    if (intent === 'compose') openCompose()
     if (intent === 'create-mailbox') setCreateOpen(true)
-  }, [])
+  }, [openCompose])
   const [q, setQ] = useState('')
   const search = mailRoute.useSearch()
   const navigate = useNavigate({ from: '/mail' })
@@ -423,8 +531,6 @@ export function MailShell({ children }: { children: ReactNode }) {
     return result
   }, [mailboxQuery.data])
   const { t } = useTranslation('mail')
-  const { site } = rootApi.useLoaderData()
-  const { session } = rootApi.useRouteContext()
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -456,8 +562,7 @@ export function MailShell({ children }: { children: ReactNode }) {
       if (target?.closest('[role="dialog"]')) return
       if (event.key === 'c') {
         event.preventDefault()
-        setComposeOptions({})
-        setComposeOpen(true)
+        openCompose()
         return
       }
       if (event.key === '/') {
@@ -467,7 +572,7 @@ export function MailShell({ children }: { children: ReactNode }) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [openCompose])
 
   // 未读数靠 60s 轮询更新，但轮询在隐藏标签页暂停、聚焦刷新又全局关闭，
   // 切回来必须主动补一次，否则要盯着旧徽标等半分钟。
@@ -491,6 +596,15 @@ export function MailShell({ children }: { children: ReactNode }) {
     // 只刷新列表首页，不再走 navigate 触发全量 loader 重跑
     requestMailRefresh()
   }
+
+  const fullscreenSession = composeSessions.find((item) => item.fullscreen)
+  const newestFirst = [...composeSessions].reverse()
+  const expandedSession = newestFirst.find((item) => !item.minimized)
+  const minimizedSessions = newestFirst.filter((item) => item.minimized)
+  // 全屏时其他窗口仍然挂载，只是用 display:none 藏起来，避免状态与未落盘草稿丢失
+  const orderedComposeSessions = expandedSession
+    ? [expandedSession, ...minimizedSessions]
+    : minimizedSessions
 
   return (
     <>
@@ -531,8 +645,7 @@ export function MailShell({ children }: { children: ReactNode }) {
             loadingMore={mailboxQuery.isFetchingNextPage}
             onLoadMore={() => void mailboxQuery.fetchNextPage()}
             onCompose={() => {
-              setComposeOptions({})
-              setComposeOpen(true)
+              openCompose()
               closeNav()
             }}
             onCreate={() => {
@@ -543,31 +656,35 @@ export function MailShell({ children }: { children: ReactNode }) {
           />
         )}
       >
-        <ComposeContext.Provider
-          value={{
-            openCompose: (options) => {
-              setComposeOptions(options ?? {})
-              setComposeOpen(true)
-            },
-          }}
-        >
+        <ComposeContext.Provider value={{ openCompose }}>
           {children}
         </ComposeContext.Provider>
       </AppShell>
 
-      <ComposeModal
-        isOpen={composeOpen}
-        onOpenChange={setComposeOpen}
-        mailboxes={mailboxes}
-        allowTempSend={site.allowTempSend}
-        defaultFromId={composeOptions.fromMailboxId}
-        defaultTo={composeOptions.to}
-        defaultCc={composeOptions.cc}
-        defaultSubject={composeOptions.subject}
-        defaultText={composeOptions.text}
-        defaultInReplyTo={composeOptions.inReplyTo}
-        draftOwnerId={session?.id}
-      />
+      {orderedComposeSessions.length > 0 ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex h-dvh flex-col-reverse items-end gap-3 p-2 sm:p-4">
+          {orderedComposeSessions.map((item) => {
+            const shown = !fullscreenSession || item.fullscreen
+            return (
+              <div key={item.id} className={shown ? 'contents' : 'hidden'}>
+                <ComposeWindow
+                  sessionId={item.id}
+                  ownerId={ownerId}
+                  seed={item.seed}
+                  mailboxes={mailboxes}
+                  allowTempSend={site.allowTempSend}
+                  minimized={item.minimized}
+                  fullscreen={item.fullscreen}
+                  onMinimize={() => minimizeSession(item.id)}
+                  onRestore={() => restoreSession(item.id)}
+                  onToggleFullscreen={() => toggleFullscreenSession(item.id)}
+                  onClose={() => closeSession(item.id)}
+                />
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
       <CreateMailboxModal isOpen={createOpen} onOpenChange={setCreateOpen} />
     </>
   )
