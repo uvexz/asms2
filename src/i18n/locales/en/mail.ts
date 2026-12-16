@@ -242,6 +242,8 @@ export const mail = {
     noDomains:
       'No domain is available for this mailbox type. Please contact the site administrator.',
     prefixRequired: 'Please enter an email prefix',
+    senderName: 'Sender name',
+    senderNameHint: 'Leave empty to use your account nickname',
     created: 'Created {{address}}',
     createFailed:
       'Failed to create mailbox. Check your connection and try again.',

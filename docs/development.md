@@ -56,13 +56,13 @@ src/routes / src/components → server/fns → server/{mail,webhooks,jobs} → p
 
 ## 4. 面板 server functions
 
-| 文件                  | 主要函数                                                                                                                                                  |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fns/site.ts`         | `getPublicSiteFn`、`getPublicLoginConfigFn`、`getSessionFn`                                                                                               |
-| `fns/mail.ts`         | `listMailboxesFn`、`createMailboxFn`、`removeMailboxFn`、`listDomainsFn`、`listMessagesFn`、`getMessageFn`、`updateMessageFn`、`sendMailFn`、`getQuotaFn` |
-| `fns/upgrade-code.ts` | `redeemUpgradeCodeFn`（升级码兑换，`requireVerifiedUser`）                                                                                                |
-| `fns/account.ts`      | `listSsoAccountsFn`、`unlinkSsoAccountFn`、`deleteAccountFn`（注销：三次确认 + 密码校验 + 最后管理员保护）                                                |
-| `fns/admin.ts`        | `adminOverviewFn`、站点读写、域名 CRUD/验证、服务商 CRUD、Webhook CRUD、登录配置、用户管理、等级 CRUD、升级码 CRUD、审计/事件/墓碑查询                    |
+| 文件                  | 主要函数                                                                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fns/site.ts`         | `getPublicSiteFn`、`getPublicLoginConfigFn`、`getSessionFn`                                                                                                                            |
+| `fns/mail.ts`         | `listMailboxesFn`、`createMailboxFn`、`updateMailboxSenderNameFn`、`removeMailboxFn`、`listDomainsFn`、`listMessagesFn`、`getMessageFn`、`updateMessageFn`、`sendMailFn`、`getQuotaFn` |
+| `fns/upgrade-code.ts` | `redeemUpgradeCodeFn`（升级码兑换，`requireVerifiedUser`）                                                                                                                             |
+| `fns/account.ts`      | `listSsoAccountsFn`、`unlinkSsoAccountFn`、`deleteAccountFn`（注销：三次确认 + 密码校验 + 最后管理员保护）                                                                             |
+| `fns/admin.ts`        | `adminOverviewFn`、站点读写、域名 CRUD/验证、服务商 CRUD、Webhook CRUD、登录配置、用户管理、等级 CRUD、升级码 CRUD、审计/事件/墓碑查询                                                 |
 
 每个函数模样都一样：入参过 zod，首行 `requireVerifiedUser()`（业务能力）、`requireUser()`（仅账号设置）或 `requireAdmin()`，返回 `attempt()` 包过的 `{ ok, data | error }`。不这么写，前端那套 `unwrap()` 就接不住。
 

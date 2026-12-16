@@ -21,7 +21,11 @@ import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilitiesById } from '#/server/levels'
 import type { UserCapabilities } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
-import { MAILBOX_LIST_LIMIT, PREFIX_MAX_LENGTH } from '#/lib/limits'
+import {
+  MAILBOX_LIST_LIMIT,
+  MAILBOX_SENDER_NAME_MAX_LENGTH,
+  PREFIX_MAX_LENGTH,
+} from '#/lib/limits'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 
 import { validateLocalPart } from './address'
@@ -38,6 +42,12 @@ const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
 
 export type MailboxKind = 'permanent' | 'temp'
 export type MailboxStatus = 'active' | 'expired' | 'disabled' | 'deleted'
+
+/** 发件名/备注统一归一：去首尾空白，空串视为未配置，截断到列上限。 */
+function normalizeDisplayName(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? ''
+  return trimmed ? trimmed.slice(0, MAILBOX_SENDER_NAME_MAX_LENGTH) : null
+}
 
 export interface MailboxView {
   id: string
@@ -404,7 +414,7 @@ export async function createMailbox(
         domainId: targetDomain.id,
         localPart,
         address,
-        displayName: input.displayName ?? null,
+        displayName: normalizeDisplayName(input.displayName),
         kind: input.kind,
         status: 'active',
         expiresAt,
@@ -581,6 +591,39 @@ export async function removeMailbox(userId: string, mailboxId: string) {
   })
 
   return { id: row.id }
+}
+
+/**
+ * 配置主邮箱发件名。空值表示恢复默认（发信时使用用户昵称）。
+ *
+ * 发件名沿用 `mailbox.displayName` 列；别名邮箱的该列是 addy.io 备注，
+ * 因此只允许主邮箱在这里修改。
+ */
+export async function updateMailboxSenderName(
+  userId: string,
+  mailboxId: string,
+  senderName: string | null,
+): Promise<MailboxView> {
+  const row = await getMailboxOrThrow(userId, mailboxId, {
+    allowExpired: true,
+    allowDisabled: true,
+  })
+  if (row.kind !== 'permanent') {
+    throw new AppError('validation_failed', '只有主邮箱可以配置发件名', 400)
+  }
+  await db
+    .update(mailbox)
+    .set({
+      displayName: normalizeDisplayName(senderName),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(mailbox.id, row.id), eq(mailbox.userId, userId)))
+
+  publishUserEvent(userId, {
+    type: 'mailbox.changed',
+    mailboxId: row.id,
+  })
+  return getMailboxView(userId, row.id)
 }
 
 export async function listSelectableDomains(

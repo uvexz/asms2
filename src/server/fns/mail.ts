@@ -14,6 +14,7 @@ import {
   saveSpamFilterSchema,
   sendSchema,
   testSpamFilterSchema,
+  updateMailboxSenderNameSchema,
   updateMessageSchema,
 } from '#/server/mail/validation'
 import {
@@ -30,6 +31,7 @@ import {
   listMailboxes,
   listSelectableDomains,
   removeMailbox,
+  updateMailboxSenderName,
 } from '#/server/mail/mailbox'
 import { getTempCreateCountThisHour } from '#/server/mail/mailbox-quota'
 import {
@@ -94,6 +96,15 @@ export const removeMailboxFn = createServerFn({ method: 'POST' })
     attempt(async () => {
       const user = await requireVerifiedUser()
       return removeMailbox(user.id, data.id)
+    }),
+  )
+
+export const updateMailboxSenderNameFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => updateMailboxSenderNameSchema.parse(data))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return updateMailboxSenderName(user.id, data.id, data.senderName)
     }),
   )
 

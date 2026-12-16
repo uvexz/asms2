@@ -14,6 +14,7 @@ import {
   RiAddLine,
   RiDeleteBinLine,
   RiDownloadLine,
+  RiEditLine,
   RiFileCopyLine,
   RiMailOpenLine,
   RiRefreshLine,
@@ -23,6 +24,13 @@ import { Button } from '#/components/base/buttons/button'
 import { IconButton } from '#/components/base/buttons/icon-button'
 import { Chip } from '#/components/base/badges/chip'
 import { Counter } from '#/components/base/badges/counter'
+import { Input } from '#/components/base/input/input'
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+} from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
@@ -38,10 +46,16 @@ import {
   mailboxesInfiniteQuery,
   remainingLabel,
   removeMailboxFromCaches,
+  replaceMailboxInCaches,
   unwrap,
 } from '#/lib/api'
+import { MAILBOX_SENDER_NAME_MAX_LENGTH } from '#/lib/limits'
 import { queryKeys } from '#/lib/query-keys'
-import { listUncertainSendsFn, removeMailboxFn } from '#/server/fns/mail'
+import {
+  listUncertainSendsFn,
+  removeMailboxFn,
+  updateMailboxSenderNameFn,
+} from '#/server/fns/mail'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
@@ -93,6 +107,7 @@ function statusText(item: MailboxView, t: TranslateLike, locale: string) {
 
 function MailboxSettingsPage() {
   const { site } = rootApi.useLoaderData()
+  const { session } = Route.useRouteContext()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { t, i18n } = useTranslation(['settings', 'common'])
@@ -105,6 +120,10 @@ function MailboxSettingsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [deleting, setDeleting] = useState<MailboxView | null>(null)
   const [exportingId, setExportingId] = useState<string | null>(null)
+  const [editingSender, setEditingSender] = useState<MailboxView | null>(null)
+  const [senderName, setSenderName] = useState('')
+  const [savingSender, setSavingSender] = useState(false)
+  const defaultSenderName = session?.name ?? ''
 
   const mailboxes = useMemo(() => {
     const seen = new Set<string>()
@@ -134,6 +153,35 @@ function MailboxSettingsPage() {
     setDeleting(null)
     void queryClient.invalidateQueries({ queryKey: queryKeys.quota })
     requestMailRefresh()
+  }
+
+  function openSenderEditor(item: MailboxView) {
+    setSenderName(item.displayName ?? '')
+    setEditingSender(item)
+  }
+
+  async function saveSenderName() {
+    if (!editingSender || savingSender) return
+    setSavingSender(true)
+    try {
+      const result = await updateMailboxSenderNameFn({
+        data: {
+          id: editingSender.id,
+          senderName: senderName.trim() || null,
+        },
+      })
+      if (!result.ok) {
+        toast.error(localizeError(t, result.error))
+        return
+      }
+      replaceMailboxInCaches(queryClient, result.data)
+      toast.success(t('mailbox.senderNameSaved'))
+      setEditingSender(null)
+    } catch (error) {
+      toast.error(localizeError(t, error))
+    } finally {
+      setSavingSender(false)
+    }
   }
 
   async function exportMbox(item: MailboxView) {
@@ -202,13 +250,34 @@ function MailboxSettingsPage() {
                   ) : null}
                 </div>
                 <span className="text-caption-1-regular text-text-tertiary">
-                  {item.displayName ? `${item.displayName} · ` : ''}
+                  {item.kind === 'permanent'
+                    ? `${t(
+                        item.displayName
+                          ? 'mailbox.senderNameValue'
+                          : 'mailbox.senderNameDefault',
+                        {
+                          name: item.displayName || defaultSenderName,
+                        },
+                      )} · `
+                    : item.displayName
+                      ? `${item.displayName} · `
+                      : ''}
                   {t('mailbox.createdOn', {
                     time: formatDateTime(item.createdAt, i18n.language),
                   })}
                 </span>
               </div>
               <div className="flex items-center gap-1">
+                {item.kind === 'permanent' ? (
+                  <IconButton
+                    size="small"
+                    icon={RiEditLine}
+                    aria-label={t('mailbox.editSenderAria', {
+                      address: item.address,
+                    })}
+                    onClick={() => openSenderEditor(item)}
+                  />
+                ) : null}
                 <IconButton
                   size="small"
                   icon={RiFileCopyLine}
@@ -366,6 +435,50 @@ function MailboxSettingsPage() {
       ) : null}
 
       <CreateMailboxModal isOpen={createOpen} onOpenChange={setCreateOpen} />
+
+      <Modal
+        isOpen={Boolean(editingSender)}
+        onOpenChange={(open) => {
+          if (!open) setEditingSender(null)
+        }}
+        size="sm"
+      >
+        {(renderProps) => (
+          <>
+            <ModalHeader
+              title={t('mailbox.senderNameTitle')}
+              description={t('mailbox.senderNameDescription', {
+                address: editingSender?.address ?? '',
+              })}
+              icon={RiEditLine}
+            />
+            <ModalBody>
+              <Input
+                label={t('mailbox.senderNameLabel')}
+                placeholder={defaultSenderName}
+                value={senderName}
+                onChange={setSenderName}
+                maxLength={MAILBOX_SENDER_NAME_MAX_LENGTH}
+                autoComplete="off"
+                hint={t('mailbox.senderNameHint', {
+                  name: defaultSenderName,
+                })}
+              />
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="secondary" onClick={renderProps.close}>
+                {t('common:actions.cancel')}
+              </Button>
+              <Button
+                onClick={() => void saveSenderName()}
+                disabled={savingSender}
+              >
+                {savingSender ? t('mailbox.saving') : t('mailbox.save')}
+              </Button>
+            </ModalFooter>
+          </>
+        )}
+      </Modal>
 
       <ConfirmDeleteDialog
         isOpen={Boolean(deleting)}

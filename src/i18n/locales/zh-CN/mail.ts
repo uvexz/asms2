@@ -235,6 +235,8 @@ export const mail = {
     domainsError: '读取可用域名失败',
     noDomains: '当前暂无可用于新建此类邮箱的域名，请联系站点管理员配置。',
     prefixRequired: '请填写邮箱前缀',
+    senderName: '发件名',
+    senderNameHint: '留空则使用账号昵称',
     created: '已创建 {{address}}',
     createFailed: '创建邮箱失败，请检查网络后重试',
     submit: '创建邮箱',

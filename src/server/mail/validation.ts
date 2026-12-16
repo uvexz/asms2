@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { AppError, logError } from '#/server/errors'
+import { MAILBOX_SENDER_NAME_MAX_LENGTH } from '#/lib/limits'
 
 export const DEFAULT_MAX_JSON_CHARS = 1024 * 1024
 
@@ -102,11 +103,17 @@ export const createMailboxSchema = z.object({
   // 前缀长度由 validateLocalPart 按等级最短长度与全站 32 位上限再校验,这里只挡超长载荷
   localPart: z.string().min(1).max(64),
   domainId: z.string().optional(),
-  displayName: z.string().max(60).optional(),
+  displayName: z.string().trim().max(MAILBOX_SENDER_NAME_MAX_LENGTH).optional(),
 })
 
 export const apiCreateMailboxSchema = createMailboxSchema.extend({
   kind: createMailboxSchema.shape.kind.default('permanent'),
+})
+
+/** 配置主邮箱发件名；null 表示清空并回退到用户昵称。 */
+export const updateMailboxSenderNameSchema = z.object({
+  id: z.string().min(1).max(64),
+  senderName: z.string().trim().max(MAILBOX_SENDER_NAME_MAX_LENGTH).nullable(),
 })
 
 /**

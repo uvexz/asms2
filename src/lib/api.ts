@@ -280,6 +280,25 @@ export function prependMailboxToCaches(
   )
 }
 
+/** 修改邮箱属性（如发件名）后，用服务端返回的完整视图替换列表中的对应行 */
+export function replaceMailboxInCaches(
+  client: QueryClient,
+  updated: MailboxView,
+) {
+  client.setQueryData<InfiniteData<MailboxView[]>>(
+    [...queryKeys.mailboxes, 'pages'],
+    (old) =>
+      old
+        ? {
+            ...old,
+            pages: old.pages.map((page) =>
+              page.map((item) => (item.id === updated.id ? updated : item)),
+            ),
+          }
+        : old,
+  )
+}
+
 /** 未读数是服务端算好的绝对值；用 delta 会在连点/重试/跨端时漂移 */
 export function setMailboxUnread(
   client: QueryClient,

@@ -121,11 +121,12 @@ Authorization: Bearer $ASMS_API_KEY
   "kind": "permanent",
   "localPart": "hello",
   "domainId": "dom_x",
-  "displayName": "可选"
+  "displayName": "可选，主邮箱发件名"
 }
 ```
 
 - `kind`：`permanent`（默认）或 `temp`。
+- `displayName`：可选，主邮箱发件时显示的名称；留空时使用账号昵称。别名邮箱的该字段仍作为 addy.io 备注使用（见第 5 节），不能通过面板配置发件名。
 - 前缀规则：仅 `[a-z0-9]`，最长固定 32 位，最短长度按账号等级（默认主邮箱 3 位、别名邮箱 8 位）。
 - 域名必须已验证、开启接收，且对该类型开启了「允许新建」。
 - 主邮箱受用户等级配额限制；别名邮箱不限量但有每小时创建频率限制（上限同样来自等级）。

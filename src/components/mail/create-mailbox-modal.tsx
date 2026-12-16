@@ -22,7 +22,11 @@ import { Spinner } from '#/components/base/spinner/spinner'
 import { ErrorState } from '#/components/application/errors/error-state'
 import { createMailboxFn } from '#/server/fns/mail'
 import { domainsQuery, prependMailboxToCaches, quotaQuery } from '#/lib/api'
-import { LEVEL_DEFAULTS, PREFIX_MAX_LENGTH } from '#/lib/limits'
+import {
+  LEVEL_DEFAULTS,
+  MAILBOX_SENDER_NAME_MAX_LENGTH,
+  PREFIX_MAX_LENGTH,
+} from '#/lib/limits'
 import { queryKeys } from '#/lib/query-keys'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 import { localizeError } from '#/i18n/errors'
@@ -45,9 +49,11 @@ export function CreateMailboxModal({
       ? t('create.ttlHours', { count: minutes / 60 })
       : t('create.ttlMinutes', { count: minutes })
   const { site } = rootApi.useLoaderData()
+  const { session } = rootApi.useRouteContext()
   const [kind, setKind] = useState<'permanent' | 'temp'>('permanent')
   const [prefix, setPrefix] = useState('')
   const [domainId, setDomainId] = useState<string | null>(null)
+  const [senderName, setSenderName] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const allowDomainChoice = site.allowUserDomainChoice
@@ -66,6 +72,7 @@ export function CreateMailboxModal({
 
   useEffect(() => {
     if (!isOpen) return
+    setSenderName('')
     if (kind === 'permanent') {
       setPrefix('')
       setDomainId(null)
@@ -102,6 +109,10 @@ export function CreateMailboxModal({
           kind,
           localPart: prefix.trim(),
           domainId: selectedDomain?.id,
+          displayName:
+            kind === 'permanent' && senderName.trim()
+              ? senderName.trim()
+              : undefined,
         },
       })
       if (!result.ok) {
@@ -216,6 +227,18 @@ export function CreateMailboxModal({
                 </SelectItem>
               ))}
             </Select>
+
+            {kind === 'permanent' ? (
+              <Input
+                label={t('create.senderName')}
+                placeholder={session?.name ?? ''}
+                value={senderName}
+                onChange={setSenderName}
+                maxLength={MAILBOX_SENDER_NAME_MAX_LENGTH}
+                autoComplete="off"
+                hint={t('create.senderNameHint')}
+              />
+            ) : null}
 
             {domains.isLoading ? (
               <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">

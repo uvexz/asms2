@@ -69,6 +69,10 @@ beforeEach(async () => {
   await client.execute(
     "UPDATE user_level SET allow_send = 1, allow_send_attachments = 1 WHERE id = 'default'",
   )
+  await client.execute({
+    sql: 'UPDATE mailbox SET display_name = NULL WHERE id = ?',
+    args: [MAILBOX],
+  })
   await getLevelsCache(true)
   await truncate(
     'outbound_request',
@@ -237,6 +241,32 @@ describe('等级发件权限', () => {
 
     const ok = await sendMail(user, input('plain'))
     expect(ok.id).toBeTruthy()
+  })
+})
+
+describe('发件名', () => {
+  it('未配置时使用用户昵称', async () => {
+    await sendMail(user, input('name-default'))
+    expect(fake.current!.send.mock.calls[0]?.[0].from).toEqual({
+      address: 'sender@t.local',
+      name: 'test',
+    })
+  })
+
+  it('配置后使用主邮箱发件名；空白视为未配置', async () => {
+    await client.execute({
+      sql: 'UPDATE mailbox SET display_name = ? WHERE id = ?',
+      args: ['Alice', MAILBOX],
+    })
+    await sendMail(user, input('name-custom'))
+    expect(fake.current!.send.mock.calls[0]?.[0].from.name).toBe('Alice')
+
+    await client.execute({
+      sql: 'UPDATE mailbox SET display_name = ? WHERE id = ?',
+      args: ['   ', MAILBOX],
+    })
+    await sendMail(user, input('name-blank'))
+    expect(fake.current!.send.mock.calls[1]?.[0].from.name).toBe('test')
   })
 })
 

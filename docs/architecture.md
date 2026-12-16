@@ -185,12 +185,12 @@ erDiagram
 
 **邮箱与邮件（4 张）**
 
-| 表             | 关键字段                                                                                                                                                | 说明                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `mailbox`      | id, userId, domainId, localPart, address(UK), kind, status, expiresAt, **retainedAt**, lastReceivedAt, deletedAt                                        | 别名邮箱考察期结束前收件 → `retainedAt` 有值、`expiresAt=NULL` |
-| `message`      | id, userId(冗余), mailboxId, direction, folder, providerMessageId, from/to/cc, subject, snippet, status, isRead, isStarred, attachmentCount, receivedAt | 列表只查此表，不拖正文                                         |
-| `message_body` | messageId(PK/FK), htmlRaw, htmlSanitized, textBody, headersJson                                                                                         | 1:1，净化结果入库                                              |
-| `attachment`   | id, messageId, providerAttachmentId, filename, contentType, size                                                                                        | 只存元数据，内容按需向服务商取                                 |
+| 表             | 关键字段                                                                                                                                                | 说明                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `mailbox`      | id, userId, domainId, localPart, address(UK), displayName, kind, status, expiresAt, **retainedAt**, lastReceivedAt, deletedAt                           | 别名邮箱考察期结束前收件 → `retainedAt` 有值、`expiresAt=NULL`；`displayName` 主邮箱为发件名（空则用用户昵称），别名邮箱为 addy.io 备注 |
+| `message`      | id, userId(冗余), mailboxId, direction, folder, providerMessageId, from/to/cc, subject, snippet, status, isRead, isStarred, attachmentCount, receivedAt | 列表只查此表，不拖正文                                                                                                                  |
+| `message_body` | messageId(PK/FK), htmlRaw, htmlSanitized, textBody, headersJson                                                                                         | 1:1，净化结果入库                                                                                                                       |
+| `attachment`   | id, messageId, providerAttachmentId, filename, contentType, size                                                                                        | 只存元数据，内容按需向服务商取                                                                                                          |
 
 **服务商与域名（3 张）**
 
@@ -304,6 +304,7 @@ erDiagram
 ```
 
 - 附件：base64 传给服务商，单封 ≤10MB、≤3 个。
+- 发件人名称：取邮箱 `displayName`（主邮箱可在 `/settings/mailbox` 配置，建邮箱时与 `POST /api/v1/mailboxes` 的 `displayName` 也可设置）；未配置或为空白时回退到用户昵称 `user.name`。
 - 别名邮箱默认不可发信（`allow_temp_send`）。
 - 失败可重试（5xx/429）时保留配额，由用户重试；4xx 明确失败则回滚。
 
@@ -422,6 +423,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 | `/verify-email`                                             | 邮箱验证提醒与重发                                          |
 | `/mail`、`/mail/$messageId`                                 | 三栏邮件界面，阅读区可深链                                  |
 | `/settings/profile`                                         | 昵称、Telegram 绑定                                         |
+| `/settings/mailbox`                                         | 邮箱管理：主邮箱发件名、复制 / 查看 / 导出 / 删除邮箱       |
 | `/settings/level`                                           | 当前等级、配额占用、升级码兑换                              |
 | `/settings/security`                                        | 邮箱验证、Passkey、修改密码、登录设备、第三方账号、注销账号 |
 | `/settings/api`                                             | API Key 管理、接口文档、Bitwarden addy.io 集成              |

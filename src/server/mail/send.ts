@@ -557,7 +557,8 @@ async function dispatchSendMail(
   const outbound: OutboundMessage = {
     from: {
       address: box.address,
-      name: box.displayName ?? user.name,
+      // 发件名取主邮箱配置的 displayName；未配置或为空时回退到用户昵称
+      name: box.displayName?.trim() || user.name,
     },
     to,
     cc,

@@ -235,6 +235,8 @@ export const mail = {
     domainsError: '讀取可用網域失敗',
     noDomains: '目前暫無可用於新增此類郵箱的網域，請聯絡站點管理員設定。',
     prefixRequired: '請填寫郵箱前綴',
+    senderName: '寄件人名稱',
+    senderNameHint: '留空則使用帳號暱稱',
     created: '已建立 {{address}}',
     createFailed: '建立郵箱失敗，請檢查網路後重試',
     submit: '建立郵箱',
