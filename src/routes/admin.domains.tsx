@@ -15,6 +15,7 @@ import {
 import { Button } from '#/components/base/buttons/button'
 import { Chip } from '#/components/base/badges/chip'
 import { Input } from '#/components/base/input/input'
+import { WithTooltip } from '#/components/base/tooltip/with-tooltip'
 import {
   AlertDialog,
   Modal,
@@ -454,22 +455,30 @@ function DomainCard({
       )}
     >
       <div className="flex items-center gap-2 p-4">
-        <span
-          role="button"
-          tabIndex={0}
-          draggable
-          aria-label={t('domains.dragAria', {
+        <WithTooltip
+          content={t('domains.dragAria', {
             hostname: item.hostname,
             index: index + 1,
             total,
           })}
-          onDragStart={(event) => onDragStart(event, item.id)}
-          onDragEnd={onDragEnd}
-          onKeyDown={handleKeyDown}
-          className="shrink-0 cursor-grab rounded-md p-1 text-foreground-icon-tertiary outline-none hover:bg-background-secondary-hover hover:text-foreground-icon-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring active:cursor-grabbing"
         >
-          <RiDraggable className="size-5" aria-hidden />
-        </span>
+          <span
+            role="button"
+            tabIndex={0}
+            draggable
+            aria-label={t('domains.dragAria', {
+              hostname: item.hostname,
+              index: index + 1,
+              total,
+            })}
+            onDragStart={(event) => onDragStart(event, item.id)}
+            onDragEnd={onDragEnd}
+            onKeyDown={handleKeyDown}
+            className="shrink-0 cursor-grab rounded-md p-1 text-foreground-icon-tertiary outline-none hover:bg-background-secondary-hover hover:text-foreground-icon-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring active:cursor-grabbing"
+          >
+            <RiDraggable className="size-5" aria-hidden />
+          </span>
+        </WithTooltip>
 
         <button
           type="button"

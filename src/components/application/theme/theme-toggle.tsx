@@ -9,6 +9,7 @@ import { RiMoonLine, RiSunLine } from "@remixicon/react";
 import { Switch as AriaSwitch } from "react-aria-components";
 import { SwitchTrack } from "#/components/base/switch/switch";
 import { cx } from "#/utils/cx";
+import { WithTooltip } from "#/components/base/tooltip/with-tooltip";
 import { THEME_STORAGE_KEY } from "./theme-init";
 
 export { THEME_STORAGE_KEY };
@@ -303,43 +304,46 @@ export function ThemeToggle({
         {options.map(({ mode, label, Icon }) => {
           const selected = theme === mode;
           return (
-            <button
+            <WithTooltip
               key={mode}
-              type="button"
-              aria-label={label}
-              aria-pressed={selected}
-              title={mode === "light" ? t("theme.light") : t("theme.dark")}
-              onClick={(event) => {
-                if (selected) return;
-                const pointerOrigin =
-                  event.clientX === 0 && event.clientY === 0
-                    ? null
-                    : { x: event.clientX, y: event.clientY };
-                void applyThemeWithTransition(mode, {
-                  origin: pointerOrigin,
-                  element: event.currentTarget,
-                  duration: transitionDuration,
-                });
-              }}
-              className={cx(
-                "relative z-10 grid size-8 cursor-pointer place-items-center rounded-full outline-none",
-                glass && "size-7 sm:size-8",
-                small && "size-6",
-                "transition-colors duration-150 ease",
-                "focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                glass
-                  ? selected
-                    ? // Reads against the selected pill, which is white in
-                      // light and dark grey in dark — so it flips with it.
-                      "text-black dark:text-white"
-                    : "text-black/45 hover:text-black/70 dark:text-white/45 dark:hover:text-white/70"
-                  : selected
-                    ? "text-foreground-icon-primary"
-                    : "text-foreground-icon-secondary hover:text-foreground-icon-primary",
-              )}
+              content={mode === "light" ? t("theme.light") : t("theme.dark")}
             >
-              <Icon className={small ? "size-3.5" : "size-4"} aria-hidden />
-            </button>
+              <button
+                type="button"
+                aria-label={label}
+                aria-pressed={selected}
+                onClick={(event) => {
+                  if (selected) return;
+                  const pointerOrigin =
+                    event.clientX === 0 && event.clientY === 0
+                      ? null
+                      : { x: event.clientX, y: event.clientY };
+                  void applyThemeWithTransition(mode, {
+                    origin: pointerOrigin,
+                    element: event.currentTarget,
+                    duration: transitionDuration,
+                  });
+                }}
+                className={cx(
+                  "relative z-10 grid size-8 cursor-pointer place-items-center rounded-full outline-none",
+                  glass && "size-7 sm:size-8",
+                  small && "size-6",
+                  "transition-colors duration-150 ease",
+                  "focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                  glass
+                    ? selected
+                      ? // Reads against the selected pill, which is white in
+                        // light and dark grey in dark — so it flips with it.
+                        "text-black dark:text-white"
+                      : "text-black/45 hover:text-black/70 dark:text-white/45 dark:hover:text-white/70"
+                    : selected
+                      ? "text-foreground-icon-primary"
+                      : "text-foreground-icon-secondary hover:text-foreground-icon-primary",
+                )}
+              >
+                <Icon className={small ? "size-3.5" : "size-4"} aria-hidden />
+              </button>
+            </WithTooltip>
           );
         })}
       </div>
@@ -349,32 +353,33 @@ export function ThemeToggle({
   if (collapsed) {
     const Icon = dark ? RiSunLine : RiMoonLine;
     return localize((
-      <button
-        type="button"
-        aria-label={dark ? t("theme.switchToLight") : t("theme.switchToDark")}
-        aria-pressed={dark}
-        title={dark ? t("theme.light") : t("theme.dark")}
-        onClick={(event) => {
-          const pointerOrigin =
-            event.clientX === 0 && event.clientY === 0
-              ? null
-              : { x: event.clientX, y: event.clientY };
-          void applyThemeWithTransition(dark ? "light" : "dark", {
-            origin: pointerOrigin,
-            element: event.currentTarget,
-            duration: transitionDuration,
-          });
-        }}
-        className={cx(
-          "flex size-9 cursor-pointer items-center justify-center rounded-2lg",
-          "text-foreground-icon-secondary transition-colors duration-150 ease",
-          "hover:bg-background-secondary-hover hover:text-foreground-icon-primary",
-          "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-          className,
-        )}
-      >
-        <Icon className="size-5" aria-hidden />
-      </button>
+      <WithTooltip content={dark ? t("theme.light") : t("theme.dark")}>
+        <button
+          type="button"
+          aria-label={dark ? t("theme.switchToLight") : t("theme.switchToDark")}
+          aria-pressed={dark}
+          onClick={(event) => {
+            const pointerOrigin =
+              event.clientX === 0 && event.clientY === 0
+                ? null
+                : { x: event.clientX, y: event.clientY };
+            void applyThemeWithTransition(dark ? "light" : "dark", {
+              origin: pointerOrigin,
+              element: event.currentTarget,
+              duration: transitionDuration,
+            });
+          }}
+          className={cx(
+            "flex size-9 cursor-pointer items-center justify-center rounded-2lg",
+            "text-foreground-icon-secondary transition-colors duration-150 ease",
+            "hover:bg-background-secondary-hover hover:text-foreground-icon-primary",
+            "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+            className,
+          )}
+        >
+          <Icon className="size-5" aria-hidden />
+        </button>
+      </WithTooltip>
     ));
   }
 

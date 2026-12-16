@@ -516,7 +516,7 @@ function ToolbarButton({
       icon={icon}
       label={label}
       aria-pressed={pressed}
-      title={hint}
+      tooltip={hint}
       onClick={onClick}
       disabled={disabled}
       className={

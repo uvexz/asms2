@@ -29,6 +29,7 @@ import {
 import { Input } from '#/components/base/input/input'
 import { Select, SelectItem } from '#/components/base/select/select'
 import { toast } from '#/components/base/toast/toast'
+import { Tooltip, TooltipTrigger } from '#/components/base/tooltip/tooltip'
 import { formatBytes, formatDateTime, quotaQuery } from '#/lib/api'
 import { parseAddress } from '#/lib/email-address'
 import {
@@ -508,7 +509,6 @@ export function ComposeWindow({
               size="xs"
               icon={RiCloseLine}
               label={t('compose.removeAttachment', { name: item.filename })}
-              title={t('compose.removeAttachment', { name: item.filename })}
               onClick={() =>
                 setAttachments((current) =>
                   current.filter((file) => file.key !== item.key),
@@ -588,7 +588,6 @@ export function ComposeWindow({
           <ComposeIconButton
             icon={minimized ? RiArrowUpSLine : RiSubtractLine}
             label={minimized ? t('compose.restore') : t('compose.minimize')}
-            title={minimized ? t('compose.restore') : t('compose.minimize')}
             onClick={minimize}
           />
           {!minimized ? (
@@ -600,11 +599,6 @@ export function ComposeWindow({
                   ? t('compose.exitFullscreen')
                   : t('compose.fullscreen')
               }
-              title={
-                fullscreen
-                  ? t('compose.exitFullscreen')
-                  : t('compose.fullscreen')
-              }
               aria-pressed={fullscreen}
               onClick={onToggleFullscreen}
             />
@@ -612,7 +606,6 @@ export function ComposeWindow({
           <ComposeIconButton
             icon={RiCloseLine}
             label={t('compose.closeHint')}
-            title={t('compose.closeHint')}
             onClick={close}
           />
         </div>
@@ -778,7 +771,6 @@ export function ComposeWindow({
                 <ComposeIconButton
                   icon={RiFontFamily}
                   label={t('compose.body.formatting')}
-                  title={t('compose.body.formatting')}
                   aria-pressed={showFormatting}
                   onClick={() => setShowFormatting((current) => !current)}
                   className={
@@ -790,11 +782,6 @@ export function ComposeWindow({
                 <ComposeIconButton
                   icon={bodyView === 'preview' ? RiPencilLine : RiEyeLine}
                   label={
-                    bodyView === 'preview'
-                      ? t('compose.body.write')
-                      : t('compose.body.preview')
-                  }
-                  title={
                     bodyView === 'preview'
                       ? t('compose.body.write')
                       : t('compose.body.preview')
@@ -813,22 +800,25 @@ export function ComposeWindow({
             <ComposeIconButton
               icon={RiAttachment2}
               label={t('compose.addAttachment')}
-              title={attachTitle}
+              tooltip={attachTitle}
               disabled={attachDisabled}
               onClick={() => fileInputRef.current?.click()}
             />
 
             <Dropdown isOpen={moreOpen} onOpenChange={setMoreOpen}>
-              <DropdownTrigger
-                aria-label={t('compose.more')}
-                className={cx(
-                  composeIconControl,
-                  'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none',
-                  'focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-border-focus-ring',
-                )}
-              >
-                <RiMoreLine className="size-[18px]" aria-hidden />
-              </DropdownTrigger>
+              <TooltipTrigger delay={300}>
+                <DropdownTrigger
+                  aria-label={t('compose.more')}
+                  className={cx(
+                    composeIconControl,
+                    'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none',
+                    'focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-border-focus-ring',
+                  )}
+                >
+                  <RiMoreLine className="size-[18px]" aria-hidden />
+                </DropdownTrigger>
+                <Tooltip>{t('compose.more')}</Tooltip>
+              </TooltipTrigger>
               <DropdownPopover
                 aria-label={t('compose.body.format')}
                 placement="top end"

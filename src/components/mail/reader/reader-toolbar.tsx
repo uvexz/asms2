@@ -66,7 +66,7 @@ export function ReaderToolbar({
           size="small"
           icon={RiCornerUpLeftLine}
           aria-label={t('toolbar.reply')}
-          title={replyDisabledHint}
+          tooltip={replyDisabledHint}
           disabled={!canReply}
           onClick={onReply}
         />
@@ -104,7 +104,7 @@ export function ReaderToolbar({
           size="small"
           icon={RiForbidLine}
           aria-label={t('toolbar.blockSender')}
-          title={t('toolbar.blockTitle')}
+          tooltip={t('toolbar.blockTitle')}
           disabled={blocking}
           onClick={onBlock}
         />

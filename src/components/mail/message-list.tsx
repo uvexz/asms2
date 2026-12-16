@@ -16,6 +16,7 @@ import {
 import { Button } from '#/components/base/buttons/button'
 import { Skeleton } from '#/components/base/skeleton/skeleton'
 import { toast } from '#/components/base/toast/toast'
+import { WithTooltip } from '#/components/base/tooltip/with-tooltip'
 import { ErrorState } from '#/components/application/errors/error-state'
 import {
   ScrollFade,
@@ -319,30 +320,38 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
                 </button>
 
                 {/* 星标放在按钮外，避免交互控件嵌套 */}
-                <button
-                  type="button"
-                  aria-label={
+                <WithTooltip
+                  content={
                     item.isStarred
                       ? t('toolbar.removeStar')
                       : t('toolbar.addStar')
                   }
-                  aria-pressed={item.isStarred}
-                  disabled={
-                    starMutation.isPending &&
-                    starMutation.variables.id === item.id
-                  }
-                  onClick={() => toggleStar(item.id, item.isStarred)}
-                  className="absolute end-1.5 top-2 grid size-6 place-items-center rounded-md text-foreground-icon-tertiary outline-none transition-colors hover:text-accent-600 focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {item.isStarred ? (
-                    <RiStarFill
-                      className="size-4 text-accent-600"
-                      aria-hidden
-                    />
-                  ) : (
-                    <RiStarLine className="size-4" aria-hidden />
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    aria-label={
+                      item.isStarred
+                        ? t('toolbar.removeStar')
+                        : t('toolbar.addStar')
+                    }
+                    aria-pressed={item.isStarred}
+                    disabled={
+                      starMutation.isPending &&
+                      starMutation.variables.id === item.id
+                    }
+                    onClick={() => toggleStar(item.id, item.isStarred)}
+                    className="absolute end-1.5 top-2 grid size-6 place-items-center rounded-md text-foreground-icon-tertiary outline-none transition-colors hover:text-accent-600 focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {item.isStarred ? (
+                      <RiStarFill
+                        className="size-4 text-accent-600"
+                        aria-hidden
+                      />
+                    ) : (
+                      <RiStarLine className="size-4" aria-hidden />
+                    )}
+                  </button>
+                </WithTooltip>
               </li>
             ))}
           </ul>

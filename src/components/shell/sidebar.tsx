@@ -29,6 +29,7 @@ import {
   DropdownPopover,
   DropdownTrigger,
 } from '#/components/base/dropdown/dropdown'
+import { Tooltip, TooltipTrigger } from '#/components/base/tooltip/tooltip'
 import { UserAvatar } from '#/components/shell/user-avatar'
 import { cx } from '#/utils/cx'
 import { performSignOut } from '#/lib/sign-out'
@@ -151,12 +152,15 @@ export function SidebarAccount() {
         </div>
       </div>
       <Dropdown>
-        <DropdownTrigger
-          aria-label={t('nav.accountMenu')}
-          className="rounded-lg p-1.5 text-foreground-icon-secondary hover:bg-background-secondary-hover"
-        >
-          <RiArrowDownSLine className="size-4" aria-hidden />
-        </DropdownTrigger>
+        <TooltipTrigger delay={300}>
+          <DropdownTrigger
+            aria-label={t('nav.accountMenu')}
+            className="rounded-lg p-1.5 text-foreground-icon-secondary hover:bg-background-secondary-hover"
+          >
+            <RiArrowDownSLine className="size-4" aria-hidden />
+          </DropdownTrigger>
+          <Tooltip>{t('nav.accountMenu')}</Tooltip>
+        </TooltipTrigger>
         <DropdownPopover
           aria-label={t('nav.accountMenu')}
           placement="bottom end"

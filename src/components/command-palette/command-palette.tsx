@@ -438,7 +438,7 @@ export function CommandPalette() {
         size="small"
         icon={RiCommandLine}
         aria-label={t('commandPalette.open')}
-        title={`${t('commandPalette.title')} (⌘K)`}
+        tooltip={`${t('commandPalette.title')} (⌘K)`}
         onClick={() => setOpen(true)}
       />
       <Modal

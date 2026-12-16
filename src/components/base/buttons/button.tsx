@@ -5,8 +5,10 @@ import type {
   ReactNode,
   Ref,
 } from "react";
+import { isValidElement } from "react";
 import { cx, sortCx } from "#/utils/cx";
 import { directionalIconClass } from "#/utils/directional-icon";
+import { WithTooltip } from "#/components/base/tooltip/with-tooltip";
 
 /**
  * Figma source: Board UI → Buttons (node 3656:13819).
@@ -60,6 +62,8 @@ export interface ButtonProps
   leadingIcon?: IconComponent;
   trailingIcon?: IconComponent;
   children?: ReactNode;
+  /** Tooltip shown on hover and keyboard focus. Icon buttons default to `aria-label`. */
+  tooltip?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -71,6 +75,8 @@ export interface ButtonLinkProps
   leadingIcon?: IconComponent;
   trailingIcon?: IconComponent;
   children?: ReactNode;
+  /** Tooltip shown on hover and keyboard focus. Icon buttons default to `aria-label`. */
+  tooltip?: ReactNode;
   ref?: Ref<HTMLAnchorElement>;
 }
 
@@ -152,29 +158,41 @@ export function Button({
   className,
   type = "button",
   ref,
+  tooltip,
   ...props
 }: ButtonProps) {
+  // Icon-only buttons may pass the glyph as `children` instead of
+  // `leadingIcon` + `iconOnly`; in that case a single element child is the
+  // visible icon, so `aria-label` doubles as the tooltip.
+  const tooltipContent =
+    tooltip ??
+    (props["aria-label"] && (iconOnly || isValidElement(children))
+      ? props["aria-label"]
+      : undefined);
+
   return (
-    <button
-      ref={ref}
-      type={type}
-      className={cx(
-        styles.base,
-        styles.size[size],
-        styles.variant[variant],
-        iconOnly && styles.iconOnlySize[size],
-        className,
-      )}
-      {...props}
-    >
-      {Leading ? <Leading className={cx(styles.icon[size], directionalIconClass(Leading))} aria-hidden /> : null}
-      {!iconOnly && children !== undefined && children !== null && (
-        <span className={styles.label[size]}>{children}</span>
-      )}
-      {!iconOnly && Trailing ? (
-        <Trailing className={cx(styles.icon[size], directionalIconClass(Trailing))} aria-hidden />
-      ) : null}
-    </button>
+    <WithTooltip content={tooltipContent}>
+      <button
+        ref={ref}
+        type={type}
+        className={cx(
+          styles.base,
+          styles.size[size],
+          styles.variant[variant],
+          iconOnly && styles.iconOnlySize[size],
+          className,
+        )}
+        {...props}
+      >
+        {Leading ? <Leading className={cx(styles.icon[size], directionalIconClass(Leading))} aria-hidden /> : null}
+        {!iconOnly && children !== undefined && children !== null && (
+          <span className={styles.label[size]}>{children}</span>
+        )}
+        {!iconOnly && Trailing ? (
+          <Trailing className={cx(styles.icon[size], directionalIconClass(Trailing))} aria-hidden />
+        ) : null}
+      </button>
+    </WithTooltip>
   );
 }
 
@@ -188,28 +206,37 @@ export function ButtonLink({
   children,
   className,
   ref,
+  tooltip,
   ...props
 }: ButtonLinkProps) {
+  const tooltipContent =
+    tooltip ??
+    (props["aria-label"] && (iconOnly || isValidElement(children))
+      ? props["aria-label"]
+      : undefined);
+
   return (
-    <a
-      ref={ref}
-      className={cx(
-        styles.base,
-        styles.size[size],
-        styles.variant[variant],
-        iconOnly && styles.iconOnlySize[size],
-        className,
-      )}
-      {...props}
-    >
-      {Leading ? <Leading className={cx(styles.icon[size], directionalIconClass(Leading))} aria-hidden /> : null}
-      {!iconOnly && children !== undefined && children !== null && (
-        <span className={styles.label[size]}>{children}</span>
-      )}
-      {!iconOnly && Trailing ? (
-        <Trailing className={cx(styles.icon[size], directionalIconClass(Trailing))} aria-hidden />
-      ) : null}
-    </a>
+    <WithTooltip content={tooltipContent}>
+      <a
+        ref={ref}
+        className={cx(
+          styles.base,
+          styles.size[size],
+          styles.variant[variant],
+          iconOnly && styles.iconOnlySize[size],
+          className,
+        )}
+        {...props}
+      >
+        {Leading ? <Leading className={cx(styles.icon[size], directionalIconClass(Leading))} aria-hidden /> : null}
+        {!iconOnly && children !== undefined && children !== null && (
+          <span className={styles.label[size]}>{children}</span>
+        )}
+        {!iconOnly && Trailing ? (
+          <Trailing className={cx(styles.icon[size], directionalIconClass(Trailing))} aria-hidden />
+        ) : null}
+      </a>
+    </WithTooltip>
   );
 }
 

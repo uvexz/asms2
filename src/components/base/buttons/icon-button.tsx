@@ -1,10 +1,12 @@
 import type {
   ButtonHTMLAttributes,
   ComponentType,
+  ReactNode,
   Ref,
 } from "react";
 import { cx, sortCx } from "#/utils/cx";
 import { directionalIconClass } from "#/utils/directional-icon";
+import { WithTooltip } from "#/components/base/tooltip/with-tooltip";
 
 /**
  * Figma source: Board UI → dashboard 1 icon-only buttons (notification button
@@ -34,6 +36,8 @@ export interface IconButtonProps
   size?: IconButtonSize;
   /** Accessible name — required since there is no visible label. */
   "aria-label": string;
+  /** Tooltip shown on hover and keyboard focus. Defaults to `aria-label`. */
+  tooltip?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -65,16 +69,19 @@ export function IconButton({
   className,
   type = "button",
   ref,
+  tooltip,
   ...props
 }: IconButtonProps) {
   return (
-    <button
-      ref={ref}
-      type={type}
-      className={cx(styles.base, styles.size[size], className)}
-      {...props}
-    >
-      <Icon className={cx(styles.icon[size], directionalIconClass(Icon))} aria-hidden />
-    </button>
+    <WithTooltip content={tooltip ?? props["aria-label"]}>
+      <button
+        ref={ref}
+        type={type}
+        className={cx(styles.base, styles.size[size], className)}
+        {...props}
+      >
+        <Icon className={cx(styles.icon[size], directionalIconClass(Icon))} aria-hidden />
+      </button>
+    </WithTooltip>
   );
 }

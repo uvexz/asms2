@@ -1,5 +1,6 @@
-import type { ButtonHTMLAttributes, Ref } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { cx, sortCx } from "#/utils/cx";
+import { WithTooltip } from "#/components/base/tooltip/with-tooltip";
 
 /**
  * Compact circular dismiss control — the "X" used to close announcements,
@@ -34,6 +35,8 @@ export interface CloseButtonProps
   size?: CloseButtonSize;
   /** Accessible name — required since there is no visible label. */
   "aria-label": string;
+  /** Tooltip shown on hover and keyboard focus. Defaults to `aria-label`. */
+  tooltip?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -82,6 +85,7 @@ export function CloseButton({
   className,
   type = "button",
   ref,
+  tooltip,
   ...props
 }: CloseButtonProps) {
   const glyph = GLYPH_SIZE[size];
@@ -89,26 +93,28 @@ export function CloseButton({
   const inset = GLYPH_INSET[size];
 
   return (
-    <button
-      ref={ref}
-      type={type}
-      className={cx(styles.base, styles.container[size], className)}
-      {...props}
-    >
-      <svg width={glyph} height={glyph} viewBox={`0 0 ${glyph} ${glyph}`} fill="none" aria-hidden>
-        <path
-          d={`M${inset} ${inset}L${glyph - inset} ${glyph - inset}`}
-          stroke="currentColor"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-        />
-        <path
-          d={`M${glyph - inset} ${inset}L${inset} ${glyph - inset}`}
-          stroke="currentColor"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-        />
-      </svg>
-    </button>
+    <WithTooltip content={tooltip ?? props["aria-label"]}>
+      <button
+        ref={ref}
+        type={type}
+        className={cx(styles.base, styles.container[size], className)}
+        {...props}
+      >
+        <svg width={glyph} height={glyph} viewBox={`0 0 ${glyph} ${glyph}`} fill="none" aria-hidden>
+          <path
+            d={`M${inset} ${inset}L${glyph - inset} ${glyph - inset}`}
+            stroke="currentColor"
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+          />
+          <path
+            d={`M${glyph - inset} ${inset}L${inset} ${glyph - inset}`}
+            stroke="currentColor"
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+    </WithTooltip>
   );
 }

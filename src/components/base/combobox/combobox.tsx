@@ -41,6 +41,7 @@ import { useDirection } from "#/components/foundations/direction/direction";
 import { ChevronDownSmall } from "#/components/foundations/icons/chevrons";
 import { ScrollFade, useScrollFade } from "#/components/foundations/scroll-fade/scroll-fade";
 import { cx } from "#/utils/cx";
+import { WithTooltip } from "#/components/base/tooltip/with-tooltip";
 
 /**
  * ComboBox — a text field that filters a list as you type: pick an assignee,
@@ -525,24 +526,26 @@ function SelectedTag({ tagKey, isLeaving, animatesIn, onExited, onRemove, remove
           {children}
         </span>
         {onRemove ? (
-          <button
-            type="button"
-            // Out of the tab order: by keyboard, Backspace takes the last tag
-            // and the list unchecks any of them.
-            tabIndex={-1}
-            aria-label={removeLabel}
-            // Keeps focus in the input, so the list stays open.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onRemove(tagKey)}
-            className={cx(
-              "absolute inset-y-0 end-0 flex cursor-pointer items-center pe-1 text-current/60 opacity-0 outline-none",
-              "transition-[opacity,color] duration-150 ease-out group-hover/tag:opacity-100 hover:text-current",
-              // No hover on a touch screen: the button is always there, in the tag's own flow.
-              "pointer-coarse:static pointer-coarse:ps-0.5 pointer-coarse:pe-0 pointer-coarse:opacity-100",
-            )}
-          >
-            <RiCloseLine aria-hidden className="size-3.5" />
-          </button>
+          <WithTooltip content={removeLabel}>
+            <button
+              type="button"
+              // Out of the tab order: by keyboard, Backspace takes the last tag
+              // and the list unchecks any of them.
+              tabIndex={-1}
+              aria-label={removeLabel}
+              // Keeps focus in the input, so the list stays open.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onRemove(tagKey)}
+              className={cx(
+                "absolute inset-y-0 end-0 flex cursor-pointer items-center pe-1 text-current/60 opacity-0 outline-none",
+                "transition-[opacity,color] duration-150 ease-out group-hover/tag:opacity-100 hover:text-current",
+                // No hover on a touch screen: the button is always there, in the tag's own flow.
+                "pointer-coarse:static pointer-coarse:ps-0.5 pointer-coarse:pe-0 pointer-coarse:opacity-100",
+              )}
+            >
+              <RiCloseLine aria-hidden className="size-3.5" />
+            </button>
+          </WithTooltip>
         ) : null}
       </span>
     </span>

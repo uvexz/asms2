@@ -1,6 +1,7 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { cx, sortCx } from "#/utils/cx";
 import { SOCIAL_COLOR_LOGOS } from "#/components/base/social-button/social-color-logos";
+import { WithTooltip } from "#/components/base/tooltip/with-tooltip";
 import {
   SOCIAL_PROVIDERS
   
@@ -225,32 +226,40 @@ export function SocialButton({ href, ...props }: SocialButtonProps | SocialButto
         }
       : undefined;
 
+  const tooltipContent = iconOnly
+    ? ((rest["aria-label"] as ReactNode | undefined) ?? accessibleName)
+    : undefined;
+
   if (href !== undefined) {
     return (
-      <a
+      <WithTooltip content={tooltipContent}>
+        <a
+          ref={ref}
+          href={href}
+          aria-label={accessibleName}
+          className={classes}
+          style={inlineStyle}
+          {...(rest)}
+        >
+          {content}
+        </a>
+      </WithTooltip>
+    );
+  }
+
+  return (
+    <WithTooltip content={tooltipContent}>
+      <button
         ref={ref}
-        href={href}
+        type="button"
         aria-label={accessibleName}
         className={classes}
         style={inlineStyle}
         {...(rest)}
       >
         {content}
-      </a>
-    );
-  }
-
-  return (
-    <button
-      ref={ref}
-      type="button"
-      aria-label={accessibleName}
-      className={classes}
-      style={inlineStyle}
-      {...(rest)}
-    >
-      {content}
-    </button>
+      </button>
+    </WithTooltip>
   );
 }
 
