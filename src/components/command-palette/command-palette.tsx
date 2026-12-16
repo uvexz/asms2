@@ -150,7 +150,12 @@ export function CommandPalette() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'k'
+      ) {
         // 弹窗内（例如写信的 Markdown 编辑器用同一个快捷键插入链接）不抢焦点；
         // 命令面板自己打开时仍允许再按一次关闭。
         const target = event.target as HTMLElement | null

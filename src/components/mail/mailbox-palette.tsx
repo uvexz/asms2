@@ -140,27 +140,30 @@ export function MailboxPalette({
       }}
       footer={
         <>
-          <LinkButton
-            size="small"
-            variant="secondary"
-            leadingIcon={RiSettings3Line}
-            onClick={() => {
-              onOpenChange(false)
-              onManage()
-            }}
-          >
-            {t('manageMailboxes')}
-          </LinkButton>
-          {hasMore ? (
+          <span>{t('common:commandPalette.footer')}</span>
+          <span className="flex items-center gap-2">
             <LinkButton
               size="small"
               variant="secondary"
-              disabled={loadingMore}
-              onClick={onLoadMore}
+              leadingIcon={RiSettings3Line}
+              onClick={() => {
+                onOpenChange(false)
+                onManage()
+              }}
             >
-              {loadingMore ? t('loadingMore') : t('loadMoreMailboxes')}
+              {t('manageMailboxes')}
             </LinkButton>
-          ) : null}
+            {hasMore ? (
+              <LinkButton
+                size="small"
+                variant="secondary"
+                disabled={loadingMore}
+                onClick={onLoadMore}
+              >
+                {loadingMore ? t('loadingMore') : t('loadMoreMailboxes')}
+              </LinkButton>
+            ) : null}
+          </span>
         </>
       }
     >

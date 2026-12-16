@@ -23,6 +23,7 @@ import { cx } from '#/utils/cx'
 import { Button } from '#/components/base/buttons/button'
 import { IconButton } from '#/components/base/buttons/icon-button'
 import { Input } from '#/components/base/input/input'
+import { Kbd } from '#/components/base/kbd/kbd'
 import { AlertDialog } from '#/components/base/modal/modal'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { ErrorState } from '#/components/application/errors/error-state'
@@ -55,6 +56,7 @@ import { useEventConnection } from '#/lib/events'
 import {
   consumeMailIntent,
   CREATE_MAILBOX_EVENT,
+  OPEN_MAILBOX_PALETTE_EVENT,
   OPEN_COMPOSE_EVENT,
 } from '#/lib/ui-events'
 import { useMailEvents } from '#/hooks/use-mail-events'
@@ -111,6 +113,19 @@ function RailContent({
   const fade = useScrollFade()
   const [deleting, setDeleting] = useState<MailboxView | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const paletteTriggerRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    function onOpenPalette() {
+      const trigger = paletteTriggerRef.current
+      // 侧栏在桌面 aside 与移动抽屉里各挂一份，只让当前可见的那份打开弹层
+      if (!trigger || trigger.getClientRects().length === 0) return
+      setPaletteOpen(true)
+    }
+    window.addEventListener(OPEN_MAILBOX_PALETTE_EVENT, onOpenPalette)
+    return () =>
+      window.removeEventListener(OPEN_MAILBOX_PALETTE_EVENT, onOpenPalette)
+  }, [])
 
   const selected = search.mailboxId
     ? mailboxes.find((item) => item.id === search.mailboxId)
@@ -223,8 +238,11 @@ function RailContent({
           </button>
 
           <button
+            ref={paletteTriggerRef}
             type="button"
             aria-haspopup="dialog"
+            aria-keyshortcuts="Meta+Shift+K Control+Shift+K"
+            title={`${t('searchMailbox')} (⌘⇧K)`}
             onClick={() => setPaletteOpen(true)}
             className="mt-2 flex h-8 w-full items-center gap-2 rounded-2lg bg-background-tertiary-default px-2 py-1.5 text-start outline-none transition-colors hover:ring-2 hover:ring-inset hover:ring-border-button-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
           >
@@ -235,6 +253,9 @@ function RailContent({
             <span className="min-w-0 flex-1 truncate text-body-regular text-text-tertiary">
               {t('searchMailbox')}
             </span>
+            <Kbd className="shrink-0" aria-hidden>
+              ⌘⇧K
+            </Kbd>
           </button>
 
           {selected ? (
@@ -495,9 +516,25 @@ export function MailShell({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer)
   }, [q, search.q, navigate])
 
-  // 文档里承诺的快捷键：c 写信、/ 聚焦搜索
+  // 文档里承诺的快捷键：c 写信、/ 聚焦搜索、⌘/Ctrl+Shift+K 搜索邮箱
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'k'
+      ) {
+        const target = event.target as HTMLElement | null
+        const editable =
+          target?.tagName === 'INPUT' ||
+          target?.tagName === 'TEXTAREA' ||
+          target?.isContentEditable
+        if (editable || target?.closest('[role="dialog"]')) return
+        event.preventDefault()
+        window.dispatchEvent(new Event(OPEN_MAILBOX_PALETTE_EVENT))
+        return
+      }
       if (event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement | null
       const tag = target?.tagName

@@ -433,23 +433,23 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 ### 6.2 布局
 
 - 侧栏 272px（手机端抽屉）→ 列表 380–420px → 阅读区自适应；≤768px 列表与阅读二选一。
-- 侧栏「搜索邮箱」打开命令面板式弹层（`src/components/mail/mailbox-palette.tsx`）：输入即过滤邮箱，按主邮箱 / 别名邮箱分组，底部固定「管理邮箱」与分页加载入口；选中后写入 `mailboxId` 并保持当前文件夹不变。
+- 侧栏「搜索邮箱」打开命令面板式弹层（`src/components/mail/mailbox-palette.tsx`）：输入即过滤邮箱，按主邮箱 / 别名邮箱分组，底部固定快捷键提示、「管理邮箱」与分页加载入口；选中后写入 `mailboxId` 并保持当前文件夹不变。弹层的搜索框、图标颜色与行内边距对齐全局命令面板；`⌘/Ctrl+Shift+K` 可随时唤起（由 `MailShell` 处理，桌面侧栏与移动抽屉共用）。
 - 侧栏桌面端粘住视口（`sticky top-0 h-dvh`，占满一屏），页面滚动时底部的外观偏好不随文档滚走；导航列表在侧栏内部独立滚动。
 - `/settings` 与 `/admin` 共用 `NavShell`（`src/components/shell/nav-shell.tsx`）：同一套账户卡 + 侧栏导航，设置页内容限宽 4xl；`/mail`、`/settings`、`/admin` 侧栏底部统一复用 `SidebarPreferences`（主题切换 + 语言切换）。
 - 写信是右下角悬浮窗口（Gmail 风格）：可同时开多封，同一时间只展开一封，其余最小化为标题条；支持最小化、全屏、保存并关闭，手机端自动铺满可用视口。新建邮箱仍用 Modal；管理表格用卡片行 + Switch。
 
 ### 6.3 组件
 
-| 界面         | 复用的 BoardUI 组件                                                                    |
-| ------------ | -------------------------------------------------------------------------------------- |
-| 登录 / 注册  | `AuthCard` + `SocialButton` + `LoginMethodButtons` + `Input` + `Button`                |
-| 应用外壳     | `Button` / `IconButton` / `Avatar` / `Counter` / `Dropdown` / `Drawer` / `ThemeToggle` |
-| 新建邮箱     | `Modal` + `SegmentedControl` + `Input` + `Select`                                      |
-| 写信         | `Select` + `Dropdown` + `Input` + `Textarea` + `TagGroup` + `Button`                   |
-| 邮件列表     | 组合行（`Counter` `Skeleton` `Spinner`），非表格                                       |
-| 邮箱切换弹层 | `CommandPalette` + `CommandPaletteSection` + `CommandPaletteItem`（关闭内置快捷键）    |
-| 阅读器       | `IconButton` + `Chip` + `Divider` + sandbox `iframe`                                   |
-| 管理后台     | `PageSection`（组合）+ `Switch` + `Select` + `Input` + `Chip` + `Modal`                |
+| 界面         | 复用的 BoardUI 组件                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| 登录 / 注册  | `AuthCard` + `SocialButton` + `LoginMethodButtons` + `Input` + `Button`                      |
+| 应用外壳     | `Button` / `IconButton` / `Avatar` / `Counter` / `Dropdown` / `Drawer` / `ThemeToggle`       |
+| 新建邮箱     | `Modal` + `SegmentedControl` + `Input` + `Select`                                            |
+| 写信         | `Select` + `Dropdown` + `Input` + `Textarea` + `TagGroup` + `Button`                         |
+| 邮件列表     | 组合行（`Counter` `Skeleton` `Spinner`），非表格                                             |
+| 邮箱切换弹层 | `CommandPalette` + `CommandPaletteSection` + `CommandPaletteItem`（快捷键由 MailShell 处理） |
+| 阅读器       | `IconButton` + `Chip` + `Divider` + sandbox `iframe`                                         |
+| 管理后台     | `PageSection`（组合）+ `Switch` + `Select` + `Input` + `Chip` + `Modal`                      |
 
 - 一律优先使用 `src/components/` 下的 BoardUI 组件；缺件先 `npx boardui@latest add <name>`，不手写替代品。
 - 没有现成件的「邮箱列表 / 邮件行 / 阅读器」由 BoardUI 原语组合，只用语义 token 与复合排版类。
@@ -463,7 +463,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - Query key 统一定义在 `src/lib/query-keys.ts`，组件里不写裸字面量，失效时才不会漏。
 - 列表 20s 轮询只刷新首页、邮箱列表 60s；已读/星标走 `useMutation` 乐观补丁，不做整表失效，由下一轮轮询收敛。
 - server function 返回 `{ ok, data | error }`，统一 `unwrap()` 抛错给 UI。
-- 快捷键：`c` 写信、`/` 聚焦搜索；写信为悬浮窗口（同一窗口内 `⌘/Ctrl+Enter` 发送），阅读为可深链路由。
+- 快捷键：`c` 写信、`/` 聚焦搜索、`⌘/Ctrl+Shift+K` 搜索邮箱；写信为悬浮窗口（同一窗口内 `⌘/Ctrl+Enter` 发送），阅读为可深链路由。
 
 ## 7. 安全要点
 

@@ -274,3 +274,12 @@
 - **服务端**：新增 `updateMailboxSenderNameFn`（`requireVerifiedUser`，按 `userId` 校验归属），只允许修改主邮箱；保存前去除首尾空白，最长 60 字符，空值存 `NULL`。发信时 `from.name` 取 `displayName?.trim() || user.name`。
 - **API**：`POST /api/v1/mailboxes` 的 `displayName` 语义与面板一致，文档已补；别名邮箱仍用该字段存 addy.io 备注。
 - **测试**：新增 `tests/db/mailbox-sender-name.test.ts`（设置 / 清空 / 别名拒绝 / 越权拒绝），发件测试补充默认昵称与自定义发件名、空白回退。
+
+## 25. 2026-12-16 邮箱切换弹层视觉对齐与快捷键
+
+无新迁移。
+
+- **弹层视觉**：`src/components/base/command-palette/command-palette.tsx` 的搜索框、列表行、分区标题与底栏对齐全局命令面板：640px 面板、36px 搜索框、`background-full` 表面、12px 行内边距、`foreground-icon-quaternary` 图标与 `background-secondary-hover` 高亮；邮箱弹层底栏补上方向键 / 回车 / Esc 快捷键提示，保留「管理邮箱」与分页加载。
+- **快捷键**：`MailShell` 新增 `⌘/Ctrl+Shift+K` 打开邮箱弹层，侧栏入口显示 `⌘⇧K`；侧栏在桌面与移动抽屉各挂一份时只让可见的那份打开弹层。全局命令面板的 `⌘K` 不再响应 Shift 组合，避免两个弹层同时出现。
+- **文档**：README、`docs/architecture.md` 同步快捷键与弹层说明。
+- **验证**：`tsc` / `eslint` / `prettier` / `vitest`（42 文件 324 用例）/ `build` 全绿；浏览器实测邮箱弹层的面板、搜索框与行样式对齐命令面板，`⌘⇧K` 只打开邮箱弹层、`⌘K` 只打开命令面板，过滤与 Enter 选择正常。
