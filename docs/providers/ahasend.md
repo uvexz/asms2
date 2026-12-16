@@ -2,10 +2,10 @@
 
 ## 1. 边界
 
-AhaSend 是欧盟区事务性邮件服务商，适配器代码在 `src/server/providers/ahasend.ts`：
+AhaSend 是欧盟区的事务性邮件服务商，适配器代码在 `src/server/providers/ahasend.ts`：
 
 - 基地址：`https://api.ahasend.com`，所有接口形如 `/v2/accounts/{account_id}/...`。
-- **必须配置 Account ID**（账号 UUID）：AhaSend 没有「列出账号」接口，API 路径里必须显式带上，后台服务商表单已加该字段。
+- **必须配置 Account ID**（账号 UUID）：AhaSend 没有「列出账号」接口，API 路径里必须显式带上，后台服务商表单已经加了这个字段。
 - 发件：统一走 `POST /v2/accounts/{account_id}/messages/conversation`。
 - 收件：在 AhaSend 控制台配置 Route（MX + 地址匹配），收到 `message.routing` 事件，**正文与附件直接在事件里**。
 - 域名：`POST /domains`、`GET /domains/{hostname}`、`POST /domains/{hostname}/check-dns`。
@@ -18,7 +18,7 @@ AhaSend 控制台 → API Keys → 创建 v2 Key，作用域至少：
 
 - `messages:send:all`（或按域名 `messages:send:{domain}`）
 - `domains:read` / `domains:write`（自动创建、验证域名）
-- 若要用 API 管理 Webhook/Route，再补对应作用域（本站不代建，可省）
+- 若要靠 API 管理 Webhook/Route，再补对应作用域（本站不代建，可省）
 
 填到「管理后台 → 服务商」：类型 `AhaSend`，同时填 **Account ID**（控制台账号设置里的 UUID）。Key 加密存储，只显示末四位。
 
@@ -30,17 +30,17 @@ AhaSend 控制台 → API Keys → 创建 v2 Key，作用域至少：
 - 否则 `pending`；
 - 「验证」按钮调用 `check-dns`，再 `GET /domains/{hostname}` 回写状态。
 
-发信要求域名 DNS 全部通过，且域名未被暂停（`paused`）。
+发信要求域名 DNS 全部通过，且域名没被暂停（`paused`）。
 
 ### 2.3 收件（Routes）
 
-AhaSend 的入站是独立产品能力，需要在控制台建 Route：
+AhaSend 的入站是独立的一项能力，得在控制台建 Route：
 
 1. 域名 MX 指向 AhaSend（控制台会给具体主机名）。
 2. Routes → 新建：匹配 `*@inbox.example.com` 之类的地址模式，Webhook 指向本站端点。
-3. 打开「包含附件 / 头」选项，正文与附件才会进 payload。
+3. 打开「包含附件 / 头」选项，正文和附件才会进 payload。
 
-事件类型是 `message.routing`，签名密钥是 **route secret**（`aha-rsec-...`），不是普通 webhook 的 `aha-whsec-...`；在后台建端点时粘贴对应那个。
+事件类型是 `message.routing`，签名密钥是 **route secret**（`aha-rsec-...`），不是普通 webhook 的 `aha-whsec-...`；在后台建端点时贴对应的那个。
 
 ### 2.4 Webhook
 
@@ -72,10 +72,10 @@ AhaSend 遵循 Standard Webhooks：
 
 ## 5. 收件流程
 
-1. 验签 → `message.routing` 归一化为 `kind: 'inbound'`。
+1. 验签，把 `message.routing` 归一化为 `kind: 'inbound'`。
 2. 正文（`html_body` / `plain_body`）、头、附件元数据直接从事件取，**不再回查 API**（AhaSend 没有按 ID 读取路由邮件的接口）。
 3. `content_id` / `filename` / `size` 写入 `attachment` 元数据；附件 base64 本体不入库。
-4. 按 `to` 反查邮箱，后续与其它服务商一致。
+4. 按 `to` 反查邮箱，后面和其它服务商一致。
 
 ## 6. 已知限制
 

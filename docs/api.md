@@ -11,8 +11,8 @@ x-api-key: asms_xxx
 Authorization: Bearer $ASMS_API_KEY
 ```
 
-- Key 存哈希,也有限流(每个 Key 120 次/分钟,由服务端统一配置)。API 管理页只创建不限期的默认 Key;`metadata.mailboxId`、过期时间目前需通过 Better Auth API 创建时传入。
-- 绑定 `metadata.mailboxId` 后,发信只能从这个邮箱出,列邮件、列邮箱都只看到它,也不能再新建邮箱或别名。
+- Key 存哈希，也有限流：每个 Key 120 次/分钟，数字由服务端统一配置。API 管理页只能创建不限期的默认 Key；要指定 `metadata.mailboxId` 或过期时间，目前得在调用 Better Auth API 创建时传。
+- 绑定了 `metadata.mailboxId` 之后，发信只能从这个邮箱出，列邮件、列邮箱也只看到它，新建邮箱或别名同样不行。
 - Key 过期、被吊销返回 401；用户被封禁，或站点要求验证邮箱而账号未验证，返回 403。
 
 ## 2. 发信
@@ -34,15 +34,15 @@ Authorization: Bearer $ASMS_API_KEY
 }
 ```
 
-| 字段             | 必填     | 说明                                                                       |
-| ---------------- | -------- | -------------------------------------------------------------------------- |
-| `fromMailboxId`  | ✅       | 必须是自己的邮箱;别名邮箱需站点开启 `allowTempSend`;Key 绑定了邮箱时可省略 |
-| `to`             | ✅       | 字符串或数组                                                               |
-| `cc` / `bcc`     | —        | 同上；`to + cc + bcc` 去重后合计最多 20 个                                 |
-| `subject`        | —        | 为空时使用 `(无主题)`                                                      |
-| `text` / `html`  | 至少一个 | 纯文本会按空行转段落                                                       |
-| `attachments`    | —        | 最多 3 个，单封合计 ≤10MB，`content` 为合法 base64                         |
-| `idempotencyKey` | —        | 同一封邮件重试时必须复用；缺省时由服务端生成并随成功结果返回               |
+| 字段             | 必填     | 说明                                                                         |
+| ---------------- | -------- | ---------------------------------------------------------------------------- |
+| `fromMailboxId`  | ✅       | 必须是自己的邮箱；别名邮箱需站点开启 `allowTempSend`；Key 绑定了邮箱时可省略 |
+| `to`             | ✅       | 字符串或数组                                                                 |
+| `cc` / `bcc`     | —        | 同上；`to + cc + bcc` 去重后合计最多 20 个                                   |
+| `subject`        | —        | 为空时使用 `(无主题)`                                                        |
+| `text` / `html`  | 至少一个 | 纯文本会按空行转段落                                                         |
+| `attachments`    | —        | 最多 3 个，单封合计 ≤10MB，`content` 为合法 base64                           |
+| `idempotencyKey` | —        | 同一封邮件重试时必须复用；缺省时由服务端生成并随成功结果返回                 |
 
 成功：
 
@@ -112,7 +112,7 @@ Authorization: Bearer $ASMS_API_KEY
 
 ## 4. 邮箱
 
-`GET /api/v1/mailboxes?offset=0` → 自己的邮箱列表(含 `expiresAt`、`retained`、`unreadCount`);单页最多 200 条,用 `offset` 翻页。
+`GET /api/v1/mailboxes?offset=0` → 自己的邮箱列表（含 `expiresAt`、`retained`、`unreadCount`）；单页最多 200 条，用 `offset` 翻页。
 
 `POST /api/v1/mailboxes`
 
@@ -135,9 +135,9 @@ Authorization: Bearer $ASMS_API_KEY
 ## 5. addy.io 兼容接口(Bitwarden)
 
 Bitwarden 的「生成器 → 用户名 → 转发邮箱别名 → Addy.io」会请求
-`POST {baseUrl}/api/v1/aliases`,本站实现了这个协议,用于直接创建别名邮箱。
+`POST {baseUrl}/api/v1/aliases`。本站接了这个协议，用来直接创建别名邮箱。
 
-请求体(Bitwarden 只会发这两个字段):
+请求体（Bitwarden 只会发这两个字段）：
 
 ```json
 {
@@ -146,14 +146,14 @@ Bitwarden 的「生成器 → 用户名 → 转发邮箱别名 → Addy.io」会
 }
 ```
 
-- `domain` 可省略,缺省使用站点默认别名域;传入时必须已验证、开启接收并允许创建别名邮箱。
-- 站点关闭「允许用户选择域名」时,只接受默认别名域。
-- `description` 最长 200 字符；写入邮箱备注时截断到 60 字符（响应回显请求值）。
-- 每次创建随机前缀的**别名邮箱**;考察期内收到任意一封邮件即永久保留,超时未收到则失效。
-- 本站不做转发:邮件在本站邮箱里查看,不会转发到其他地址。
-- Key 绑定 `metadata.mailboxId` 时不能创建别名,返回 403。
+- `domain` 可省略，缺省用站点的默认别名域；传了的话，必须已验证、开启接收并允许创建别名邮箱。
+- 站点关闭「允许用户选择域名」时，只接受默认别名域。
+- `description` 最长 200 字符；写进邮箱备注时会截到 60 字符（响应里回显的是请求值）。
+- 每次创建的都是随机前缀的**别名邮箱**；考察期内收到任意一封邮件就永久保留，超时没收到就失效。
+- 本站不做转发：邮件只能在本站邮箱里看，不会转去别的地址。
+- Key 绑定了 `metadata.mailboxId` 就不能创建别名，返回 403。
 
-成功(HTTP 201):
+成功（HTTP 201）：
 
 ```json
 {
@@ -170,15 +170,15 @@ Bitwarden 的「生成器 → 用户名 → 转发邮箱别名 → Addy.io」会
 }
 ```
 
-Bitwarden 配置:
+Bitwarden 配置：
 
-| 字段            | 值                                                               |
-| --------------- | ---------------------------------------------------------------- |
-| Self-hosted URL | 本站地址,不带结尾斜杠,例如 `https://mail.example.com`            |
-| API Key         | 在 `/settings/api` 创建、未绑定单个邮箱的 Key                    |
-| Email domain    | 站点开启「允许创建别名邮箱」的域名,可在 `/settings/api` 直接复制 |
+| 字段            | 值                                                                |
+| --------------- | ----------------------------------------------------------------- |
+| Self-hosted URL | 本站地址，不带结尾斜杠，例如 `https://mail.example.com`           |
+| API Key         | 在 `/settings/api` 创建、未绑定单个邮箱的 Key                     |
+| Email domain    | 站点开启「允许创建别名邮箱」的域名，可在 `/settings/api` 直接复制 |
 
-接口同时支持 `OPTIONS` 预检并返回 CORS 头,便于需要在浏览器发起请求的客户端。
+需要在浏览器里直接发起请求的客户端也能用：接口支持 `OPTIONS` 预检，并返回 CORS 头。
 
 ## 6. 导出
 
@@ -215,23 +215,23 @@ Bitwarden 配置:
 }
 ```
 
-| code                    | HTTP | 场景                                   |
-| ----------------------- | ---- | -------------------------------------- |
-| `unauthorized`          | 401  | 缺少/无效 API Key                      |
-| `forbidden`             | 403  | 越权、账号被封禁、Key 绑定单邮箱后新建 |
-| `validation_failed`     | 400  | 参数不合法（前缀过短、地址格式错）     |
-| `forbidden`             | 403  | 当前等级不允许发信或发送附件           |
-| `not_found`             | 404  | 邮箱/邮件不存在或已过期                |
-| `address_taken`         | 409  | 地址被占用或仍在冷却期                 |
-| `mailbox_limit_reached` | 409  | 主邮箱达上限                           |
-| `quota_exceeded`        | 429  | 当日发件额度用尽                       |
-| `rate_limited`          | 429  | 频率限制                               |
-| `provider_error`        | 502  | 服务商调用失败                         |
-| `provider_retryable`    | 503  | 服务商明确未受理(429/408),可同键重试   |
-| `send_uncertain`        | 503  | 服务商可能已受理,需人工核对            |
-| `conflict`              | 409  | 幂等键已用于另一份内容                 |
-| `internal`              | 500  | 未预期错误                             |
-| `not_implemented`       | 501  | 服务商能力未接入                       |
+| code                    | HTTP | 场景                                    |
+| ----------------------- | ---- | --------------------------------------- |
+| `unauthorized`          | 401  | 缺少/无效 API Key                       |
+| `forbidden`             | 403  | 越权、账号被封禁、Key 绑定单邮箱后新建  |
+| `validation_failed`     | 400  | 参数不合法（前缀过短、地址格式错）      |
+| `forbidden`             | 403  | 当前等级不允许发信或发送附件            |
+| `not_found`             | 404  | 邮箱/邮件不存在或已过期                 |
+| `address_taken`         | 409  | 地址被占用或仍在冷却期                  |
+| `mailbox_limit_reached` | 409  | 主邮箱达上限                            |
+| `quota_exceeded`        | 429  | 当日发件额度用尽                        |
+| `rate_limited`          | 429  | 频率限制                                |
+| `provider_error`        | 502  | 服务商调用失败                          |
+| `provider_retryable`    | 503  | 服务商明确未受理（429/408），可同键重试 |
+| `send_uncertain`        | 503  | 服务商可能已受理，需人工核对            |
+| `conflict`              | 409  | 幂等键已用于另一份内容                  |
+| `internal`              | 500  | 未预期错误                              |
+| `not_implemented`       | 501  | 服务商能力未接入                        |
 
 ## 8. 收件 Webhook（服务商 → 本站）
 

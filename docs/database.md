@@ -2,7 +2,7 @@
 
 ## 1. 数据源
 
-同一套 schema 支持两种运行形态：
+同一套 schema，两种跑法：
 
 | 形态        | `DATABASE_URL`                 | 说明                                  |
 | ----------- | ------------------------------ | ------------------------------------- |
@@ -11,7 +11,7 @@
 
 驱动是 `@libsql/client` + `drizzle-orm/libsql`。`drizzle.config.ts` 会根据 URL 前缀自动切换 `sqlite` / `turso` 方言，迁移文件两边共用。
 
-本地 `file:` 模式启动时会启用 WAL，并为每个池连接设置 5 秒 busy timeout，避免 Webhook、定时清理与面板请求并发时直接抛 `SQLITE_BUSY`；Turso 远程模式忽略这些本地 pragma。
+本地 `file:` 模式启动时会启用 WAL，并为每个池连接设置 5 秒 busy timeout。这样 Webhook、定时清理和面板请求并发时不会直接抛 `SQLITE_BUSY`。Turso 远程模式忽略这些本地 pragma。
 
 ## 2. 迁移流程
 
@@ -35,7 +35,7 @@ bun run db:migrate
 
 ### 2.2 数据回填
 
-结构变更需要修数据时，直接追加到生成的迁移文件里（迁移是纯 SQL，按顺序执行）。例：`drizzle/0002_wise_ser_duncan.sql` 在加列后回填历史别名邮箱：
+结构变更还需要修数据时，直接把语句追加进生成的迁移文件（迁移是纯 SQL，按顺序执行）。例：`drizzle/0002_wise_ser_duncan.sql` 在加列后回填历史别名邮箱：
 
 ```sql
 UPDATE mailbox
@@ -44,7 +44,7 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
   AND status IN ('active', 'expired');
 ```
 
-等级体系的两条回填也是这么写的：`0024` 建默认等级并把存量用户全部挂上，`0025` 在加 `user.level_since` 后回填 `level_since = created_at`（自动升级的计时起点）。生成后一定要自己读一遍——回填语义错了不会报错，只会在上线后静默改掉一批用户的状态。
+等级体系的两条回填也是这么写的：`0024` 建默认等级并把存量用户全部挂上，`0025` 在加 `user.level_since` 后回填 `level_since = created_at`（自动升级的计时起点）。生成后自己读一遍——回填语义写错了不会报错，只会在上线后悄悄改掉一批用户的状态。
 
 ### 2.3 迁移前
 

@@ -42,7 +42,7 @@ drizzle/                # 迁移（提交）
 scripts/seed-demo.ts    # 仅本地演示
 ```
 
-**别名**：只有 `#/` → `src/`，业务代码与 BoardUI 共用。落盘位置由根目录 `boardui.json` 声明（`components`/`utils`/`styles` 均在 `src/` 下），不要用 `--path` 覆盖。服务端模块不得进入客户端 bundle。
+**别名**：只有 `#/` → `src/`，业务代码与 BoardUI 共用。落盘位置由根目录 `boardui.json` 声明（`components`/`utils`/`styles` 均在 `src/` 下），不要用 `--path` 覆盖。服务端模块不能进客户端 bundle。
 
 ## 3. 依赖方向
 
@@ -64,7 +64,7 @@ src/routes / src/components → server/fns → server/{mail,webhooks,jobs} → p
 | `fns/account.ts`      | `listSsoAccountsFn`、`unlinkSsoAccountFn`、`deleteAccountFn`（注销：三次确认 + 密码校验 + 最后管理员保护）                                                                             |
 | `fns/admin.ts`        | `adminOverviewFn`、站点读写、域名 CRUD/验证、服务商 CRUD、Webhook CRUD、登录配置、用户管理、等级 CRUD、升级码 CRUD、审计/事件/墓碑查询                                                 |
 
-每个函数模样都一样：入参过 zod，首行 `requireVerifiedUser()`（业务能力）、`requireUser()`（仅账号设置）或 `requireAdmin()`，返回 `attempt()` 包过的 `{ ok, data | error }`。不这么写，前端那套 `unwrap()` 就接不住。
+每个函数都是同一个套路：入参用 zod 过一遍，首行 `requireVerifiedUser()`（业务能力）、`requireUser()`（只改账号设置）或 `requireAdmin()`，返回 `attempt()` 包过的 `{ ok, data | error }`。不这么写，前端那套 `unwrap()` 就接不住。
 
 ## 5. 常见改动
 
@@ -89,7 +89,7 @@ src/routes / src/components → server/fns → server/{mail,webhooks,jobs} → p
 
 **改数据模型**
 
-先看 [database.md](./database.md#2-迁移流程)。三件事别忘：不删列、生成的 SQL 必须自己看一遍、要回填就手写进迁移文件。
+动数据模型之前先看 [database.md](./database.md#2-迁移流程)。三件事别忘：不删列、生成的 SQL 必须自己看一遍、要回填就手写进迁移文件。
 
 ## 6. 代码约定
 
@@ -108,8 +108,8 @@ src/routes / src/components → server/fns → server/{mail,webhooks,jobs} → p
 ## 8. 多语言（i18n）
 
 - 支持 `zh-CN`（默认）、`zh-TW`、`en`。资源在 `src/i18n/locales/<locale>/<namespace>.ts`，由 `src/i18n/resources.ts` 汇总；三种语言的 key 集合与插值变量必须一致（测试会检查）。
-- 组件用 `useTranslation('namespace')` 或 `useTranslation(['a', 'b'])`，`t` 的 key 受 `CustomTypeOptions` 类型约束。动态 key 映射表用 `Record<K, TranslationKey<'ns'>>` 标注，传给辅助函数的 `t` 用 `Translate<'ns'>`（见 `src/i18n/types.ts`）；数组型文案用 `ArrayTranslationKey<'ns'>` 配 `returnObjects: true`。不要用 `as never` 绕过类型检查。
-- 服务端请求期语言用 `getServerLocale()`（cookie → `Accept-Language` → 默认），系统邮件与 Telegram 用 `getServerT(locale)`；SSR 在 `src/routes/__root.tsx` 注入 `I18nextProvider` 并设置 `<html lang>`。
+- 组件用 `useTranslation('namespace')` 或 `useTranslation(['a', 'b'])`，`t` 的 key 受 `CustomTypeOptions` 类型约束。动态 key 映射表用 `Record<K, TranslationKey<'ns'>>` 标注；传给辅助函数的 `t` 用 `Translate<'ns'>`（见 `src/i18n/types.ts`）。数组型文案用 `ArrayTranslationKey<'ns'>` 配 `returnObjects: true`。不要用 `as never` 绕过类型检查。
+- 服务端取请求语言用 `getServerLocale()`（cookie → `Accept-Language` → 默认），系统邮件和 Telegram 用 `getServerT(locale)`。SSR 在 `src/routes/__root.tsx` 注入 `I18nextProvider`，同时设置 `<html lang>`。
 - 新增文案时三种语言同时补齐，再跑 `bun run test`（i18n 测试会校验 key 集合、插值变量与服务端语言解析）。
 
 ## 9. 质量门

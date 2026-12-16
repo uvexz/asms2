@@ -2,7 +2,7 @@
 
 ## 1. 边界
 
-Resend 是这套适配层最早对接的一家，也是唯一用官方 SDK 的（其余六家都是手写 HTTP）。代码在 `src/server/providers/resend.ts`：
+Resend 是适配层最早对接的服务商，也是唯一用官方 SDK 的——其余六家都手写 HTTP。代码在 `src/server/providers/resend.ts`：
 
 - 发件：`POST /emails`，`from` 必须是该账号下已验证的域名。
 - 收件：域名 MX 指向 Resend，它收下后推 `email.received`；**Webhook 只有元数据**，正文得再调 Receiving API 拉一次。
@@ -23,10 +23,10 @@ Resend 控制台 → API Keys → 创建。需要：
 
 ### 2.2 域名
 
-建议使用子域，例如 `mail.example.com` 或 `temp.example.com`：
+建议用子域，比如 `mail.example.com` 或 `temp.example.com`：
 
-- 避免与根域已有的企业邮箱 MX 冲突；
-- 主域与别名域分开，降低别名邮箱被滥用后的信誉影响。
+- 不和根域已有的企业邮箱 MX 打架；
+- 主域和别名域分开，别名邮箱被滥用后信誉影响小一些。
 
 在「管理后台 → 域名」点「添加域名」，系统会调用 Resend API 创建并返回 DNS 记录。
 
@@ -40,7 +40,7 @@ Resend 控制台 → API Keys → 创建。需要：
 
 根域如果已经有 MX（Google Workspace / 企业邮），**必须用子域**，否则整个域的邮件都会被导到 Resend。
 
-配置完成后回后台点「验证」，状态变为 `verified` 才能开启收发。
+配完回后台点「验证」，状态变成 `verified` 才能开启收发。
 
 ### 2.3 Webhook
 
@@ -53,22 +53,22 @@ Resend 控制台 → Webhooks → 添加：
   - 建议：`email.sent`、`email.delivered`、`email.bounced`、`email.complained`、`email.failed`、`email.delivery_delayed`
 - Signing Secret：形如 `whsec_...`，复制回端点的「签名密钥」。
 
-端点 URL 带一段不可猜的 ID，且每个事件都会验签；两者缺一不可。
+端点 URL 里带一段不可猜的 ID，每个事件也都验签，两样都不能省。
 
 ### 2.4 验证闭环
 
-1. 给任一邮箱发一封信，`/mail` 应在 20 秒内出现（列表轮询 20s）。
-2. 用该邮箱向 `delivered@resend.dev` 发信，状态应变为 `delivered`。
+1. 往任一邮箱发一封信，`/mail` 应在 20 秒内出现（列表轮询 20s）。
+2. 用该邮箱给 `delivered@resend.dev` 发信，状态应变为 `delivered`。
 3. 后台「日志 → Webhook」应能看到 `email.received` 与投递事件。
 
 ## 3. 发件规则
 
-- `from` 域名必须与已验证域名**完全一致**；验证了 `send.example.com` 不能用 `example.com` 发。
+- `from` 域名必须和已验证域名**完全一致**；验证了 `send.example.com` 就不能用 `example.com` 发。
 - 默认的 `onboarding@resend.dev` 只能发给账号邮箱，生产必须用自有域名。
-- 速率:Resend 默认约 **2 req/s**;429/408 返回 `provider_retryable`,退款后用同一幂等键重试,不要新建幂等键。
+- 速率：Resend 默认约 **2 req/s**；429/408 返回 `provider_retryable`，退款后用同一幂等键重试，不要新建幂等键。
 - 附件：单封 ≤10MB、≤3 个（本项目限制），base64 传输；批量接口不支持附件。
 - 幂等：每封带 `idempotencyKey = send/{mailboxId}/{uuid}`，避免重试造成重复投递。
-- SDK 不抛异常而是返回 `{ data, error }`，服务层已统一转成 `ProviderError`。
+- SDK 不抛异常，返回 `{ data, error }`；服务层已统一转成 `ProviderError`。
 
 ## 4. 收件机制
 
@@ -91,7 +91,7 @@ Webhook 载荷只有元数据：
 
 1. 用端点密钥验签（svix 头，时间窗 ±5 分钟）。
 2. 以 `email_id` 做幂等（`webhook_event` 唯一索引）。
-3. 按 `to` 找邮箱；找不到写 `unrouted_message`，返回 200。
+3. 按 `to` 找邮箱；找不到就写 `unrouted_message`，返回 200。
 4. 调 `emails.receiving.get(emailId)` 取 `html/text/headers/attachments`。
 5. 净化 HTML 后入库；别名邮箱若仍在考察期，置 `retainedAt` 并清空 `expiresAt`。
 

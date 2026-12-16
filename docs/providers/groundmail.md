@@ -2,9 +2,9 @@
 
 ## 1. 边界
 
-Groundmail 是「发信接口长得像 Resend」的服务商，适配器代码在 `src/server/providers/groundmail.ts`：
+Groundmail 的发信接口长得像 Resend，适配器代码在 `src/server/providers/groundmail.ts`：
 
-- 发件：`POST /emails`，Bearer `gm_...`；字段名与 Resend 一致（`from` / `to` / `subject` / `html` / `text` / `reply_to` / `cc` / `bcc` / `headers` / `attachments` / `Idempotency-Key`）。
+- 发件：`POST /emails`，Bearer `gm_...`；字段名和 Resend 一致（`from` / `to` / `subject` / `html` / `text` / `reply_to` / `cc` / `bcc` / `headers` / `attachments` / `Idempotency-Key`）。
 - 收件：域名开启入站并把 MX 指向 `mx.groundmail.dev` 后，`email.received` Webhook **只推元数据**，正文由适配器再调 `GET /received-emails/{id}` 拉取。
 - 域名：`POST /domains` 创建，`POST /domains/{id}` + `{ "action": "verify" }` 触发 DNS 检查。
 - 基地址：`https://api.groundmail.dev`（可在服务商配置里用 `API Base URL` 覆盖）。
@@ -30,23 +30,23 @@ Groundmail 控制台 → API Keys → 创建，至少需要：
 
 点「验证」时调用 `POST /domains/{id}`：
 
-- 只有 **DKIM** 与 **return-path** 都被邮件服务器认到，域名才算 `verified`；
-- DMARC 只回报、不阻断验证；
-- DNS 已发布但邮件服务器还没同步时，Groundmail 直接回 **400**，适配器会提示「等 DNS 传播后再点验证」——隔几分钟重试即可。
+- **DKIM** 和 **return-path** 都被邮件服务器认到，域名才算 `verified`；
+- DMARC 只回报，不阻断验证；
+- DNS 已发布但邮件服务器还没同步时，Groundmail 直接回 **400**，适配器会提示「等 DNS 传播后再点验证」——隔几分钟重试就行。
 
-**建议用子域**（`mail.example.com` / `temp.example.com`）：根域通常已被企业邮箱占用 MX，混用会互相抢信。
+**建议用子域**（`mail.example.com` / `temp.example.com`）：根域的 MX 通常已被企业邮箱占用，混用会互相抢信。
 
 ### 2.3 开启入站（必须手工确认）
 
-适配器**不会**在建域名时自动开入站 —— 开入站要改 MX，会接管该名字下的全部邮件：
+适配器**不会**在建域名时自动开入站——开入站要改 MX，会接管这个名字下的全部邮件：
 
-1. Groundmail 控制台 → 域名 → 开启 inbound；或 `PATCH /domains/{id}`，body `{ "inbound_enabled": true }`。
+1. Groundmail 控制台 → 域名 → 开启 inbound；或者 `PATCH /domains/{id}`，body `{ "inbound_enabled": true }`。
 2. 发布返回的 MX：`<你的域名> MX 10 mx.groundmail.dev`。域名已有 MX（Google Workspace / M365 / Fastmail）时**不要**开，换独立子域。
 3. 回后台点「验证」，`GET /domains/{id}` 里的 `inbound_records` 会合并进 DNS 列表，确认 `inbound_status = active`。
 
 ### 2.4 Webhook
 
-Groundmail 控制台 → Webhooks → 新建，或在后台「服务商 → 收件 Webhook」先建端点拿地址：
+Groundmail 控制台 → Webhooks → 新建，或者在后台「服务商 → 收件 Webhook」先建端点拿地址：
 
 - URL：`https://<你的域名>/api/webhooks/groundmail/<endpointId>`
 - 事件：`email.received`，以及 `email.sent` / `email.delivered` / `email.delivery_delayed` / `email.bounced` / `email.complained` / `email.failed` / `email.suppressed`。
@@ -79,7 +79,7 @@ Handler 要在 15 秒内回 2xx；否则 Groundmail 会再重试 4 次（5 秒 /
 
 ## 5. 收件流程
 
-1. 验签 → 归一化事件（`email.received` → `kind: 'inbound'`，事件名与 `data.email_id` 与 Resend 同构，复用 `email-event.ts`）。
+1. 验签，把事件归一化（`email.received` → `kind: 'inbound'`，事件名与 `data.email_id` 与 Resend 同构，复用 `email-event.ts`）。
 2. 以 `providerMessageId` 去重（`webhook_event` 端点 + 事件 ID 唯一）。
 3. 按 `to` 反查 `mailbox`；未命中写 `unrouted_message(unknown)`，别名邮箱过期写 `expired`，均返回 200。
 4. 调 `GET /received-emails/{id}` 取 `html_body` / `text_body` / 附件元数据。

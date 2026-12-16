@@ -2,13 +2,13 @@
 
 ## 1. 定位与边界
 
-asms2 是**邮件应用层**，不是邮件传输代理（MTA）。这句话决定了后面几乎所有设计，值得展开：
+asms2 是**邮件应用层**，不是邮件传输代理（MTA）。后面的设计基本都从这一点推出来：
 
 - **发件**交给域名绑定的那家服务商，`from` 必须是它已经验证过的域名。支持 Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop，也可以接自建的 Resend 协议网关。
 - **收件**靠对方代收：域名 MX 指过去，服务商收到后发 Webhook，我们再去拉正文。有的服务商事件里直接带正文，有的只给 ID，得回查一次。Cloudflare Email Routing 仅支持收件，由管理后台生成的 Worker 代码主动把原始邮件推回本站。
 - 因此**没有 SMTP / IMAP / POP3**，也**没法在投递阶段退信**。地址不存在或别名邮箱已过期，只能写 `unrouted_message` 或者丢弃，对外仍然返回 200。
 
-这条边界带出来几个绕不过去的产品行为：别名邮箱过期就不复活、收不下的信需要墓碑表、投递状态只能等 Webhook 回写。
+这条边界带来几个绕不过去的产品行为：别名邮箱过期不复活、收不下的信要有墓碑表、投递状态只能等 Webhook 回写。
 
 ### 1.1 非目标
 
@@ -59,7 +59,7 @@ routes / components → server/fns → server/{mail,webhooks,jobs,telegram} → 
 
 ### 2.2 适配层契约
 
-`MailProvider` 是服务商唯一出口，业务层只认接口与 `ProviderError`：
+`MailProvider` 是服务商的唯一出口，业务层只认这个接口和 `ProviderError`：
 
 | 方法                                         | 说明                                                               | 必需     |
 | -------------------------------------------- | ------------------------------------------------------------------ | -------- |
@@ -268,7 +268,7 @@ erDiagram
 
 - 管理员不能读取邮件正文；`admin_can_read_mail` 列仅为避免破坏性迁移保留，已废弃且不再出现在后台。
 - 服务商 Key、OAuth Secret、Webhook Secret 只存密文，接口只回末四位或 `hasSecret`。
-- 封禁用户立即停止收发并使会话失效;已有邮件按普通保留策略处理,不单独承诺 30 天。
+- 封禁用户立即停止收发并使会话失效；已有邮件按普通保留策略处理，不单独承诺 30 天。
 
 ## 5. 关键流程
 
@@ -402,7 +402,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 ### 5.8 账号注销
 
-用户自助注销走 `/settings/security` 的「注销账号」，三步确认（风险清单 → 输入账号邮箱 → 输入当前登录密码），服务端 `deleteAccountFn` 再独立校验一遍：`confirmations` 必须是字面量 3、邮箱二次比对、`verifyCurrentPassword()` 走 Better Auth 的 `verifyPassword`（无密码账号跳过）、最后一个未封禁管理员拒绝注销（与 `adminUpdateUserFn` 同口径）。成功后写审计 `account.self_delete`，`actorUserId` 留空（user 行已删），身份与清理计数进 `metaJson`。
+用户自助注销在 `/settings/security` 的「注销账号」里，流程是三步确认（风险清单 → 输入账号邮箱 → 输入当前登录密码）；服务端 `deleteAccountFn` 还会独立校验一遍：`confirmations` 必须是字面量 3、邮箱二次比对、`verifyCurrentPassword()` 走 Better Auth 的 `verifyPassword`（无密码账号跳过）、最后一个未封禁管理员拒绝注销（与 `adminUpdateUserFn` 同口径）。成功后写审计 `account.self_delete`，`actorUserId` 留空（user 行已删），身份与清理计数进 `metaJson`。
 
 数据清理在 `src/server/account/purge.ts`：
 
@@ -472,7 +472,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - **管理面**：Better Auth 的 `admin()` 插件权限面清零 —— `/api/auth/admin/*` 全部端点对任何角色 403，管理操作只走 `src/server/fns/admin/*`（带 `requireAdmin` + 审计 + 「不能降级/封禁自己」「至少保留一个未封禁管理员」）。`getFreshSession()` 额外拒绝 `impersonatedBy` 非空的会话。
 - **密钥**：AES-256-GCM，IV 和 tag 跟密文一起存。`SECRET_ENCRYPTION_KEY` 丢了，库里所有服务商 Key、OAuth Secret 都得重录，没有后门。
 - **CSRF**：Better Auth 自带；自己写的写接口要额外校验来源。
-- **枚举**：建邮箱必须登录，也不对外提供"这个地址存不存在"的查询。
+- **枚举**：建邮箱必须登录，也不对外提供「这个地址存不存在」的查询。
 - **滥用**：日发件限额、别名邮箱创建限流、可全站停发，投诉率超阈值就停用域名。Webhook 入口在验签前就要读 body，因此先按 IP 限流（进程内固定窗口，默认 600/分钟，`WEBHOOK_RATE_LIMIT` 可调）再读流。
 - **SSRF**：净化阶段不抓任何远程资源；邮件里的图片是浏览器直连，服务端不代取。管理员可填且会被服务端请求的地址（服务商 `apiBaseUrl`、OIDC `issuer`、对象存储 `endpoint`）统一走 `normalizeApiBaseUrl`：强制 https、拒绝本机与内网。
 - **审计**：管理写操作、密钥变更全部落 `audit_log`；管理员不能读邮件正文。

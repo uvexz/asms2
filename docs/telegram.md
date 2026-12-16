@@ -15,12 +15,12 @@ asms2 的 Telegram Bot 是**附加通道**，不改变邮件主链路：
 | 站点地址  | 管理后台「站点信息 → siteUrl」填对外地址，例如 `https://mail.example.com` |
 | Bot Token | 在 Telegram 找 [@BotFather](https://t.me/BotFather)，`/newbot` 创建后获得 |
 
-不需要新增环境变量：Token 与 Webhook Secret 都存在数据库里（AES-256-GCM 加密，只回显末四位），改完即时生效，不用重启。
+不用新增环境变量：Token 和 Webhook Secret 都存在数据库里（AES-256-GCM 加密，只回显末四位），改完即时生效，不用重启。
 
 ## 2. 后台配置（管理员）
 
 1. 打开 `/admin/telegram`。
-2. 填 **Bot Token**，保存配置。保存时会调用 `getMe` 校验 Token，并记录机器人用户名。
+2. 填好 **Bot Token** 后保存，站点会调用 `getMe` 校验 Token，并记录机器人用户名。
 3. 打开「启用 Telegram 机器人」，再次保存。
 4. 点「注册 / 更新」，站点会调用 `setWebhook`，把
    `https://<siteUrl>/api/telegram/webhook` 注册给 Telegram，并带上 `secret_token`。
@@ -32,7 +32,7 @@ asms2 的 Telegram Bot 是**附加通道**，不改变邮件主链路：
 ## 3. 用户绑定
 
 1. 用户在网页打开「个人设置 → Telegram 通知」。
-2. 点「生成绑定码」，得到 8 位绑定码（10 分钟有效，同一用户只保留最新一个）。
+2. 点「生成绑定码」，拿到 8 位绑定码（10 分钟有效，同一用户只保留最新一个）。
 3. 在 Telegram 里向机器人发送 `/bind 绑定码`（或点页面上的深链自动带上 `/start 绑定码`）。
 4. 绑定成功后回到网页点「刷新状态」。一个账号最多绑定 3 个会话，一个会话只能绑一个账号。
 
@@ -83,7 +83,7 @@ asms2 的 Telegram Bot 是**附加通道**，不改变邮件主链路：
 | `telegram_bind_code` | 一次性绑定码，10 分钟 TTL，`used_at` 原子消费                             |
 | `telegram_update`    | `update_id` 去重表，Telegram 重推时直接丢弃                               |
 
-`telegram_update` 保留 24 小时，绑定码保留 1 天后由 `sweep` 清理。
+`telegram_update` 保留 24 小时；绑定码保留 1 天，之后由 `sweep` 清理。
 
 ## 6. 安全设计
 
@@ -118,7 +118,7 @@ asms2 的 Telegram Bot 是**附加通道**，不改变邮件主链路：
 curl -s "https://api.telegram.org/bot<TOKEN>/getWebhookInfo" | jq
 ```
 
-`last_error_message` 与 `pending_update_count` 能直接说明问题。
+`last_error_message` 和 `pending_update_count` 能直接说明问题。
 
 ## 8. 与收件链路的关系
 
@@ -127,10 +127,10 @@ curl -s "https://api.telegram.org/bot<TOKEN>/getWebhookInfo" | jq
                                                 └→ notifyInboundMessage（best-effort）
 ```
 
-- 推送在 `db.batch` 成功、计数更新之后才发，而且**不 await**。所以它既拖不慢服务商回调，失败了也不会让服务商收到 5xx 去重试。
+- 推送放在 `db.batch` 成功、计数更新之后，并且**不 await**。这样既不会拖慢服务商回调，失败时也不会让服务商收到 5xx 去重试。
 - 这个"响应之后再干点活"依赖常驻 Node 进程。部署到响应即冻结的 serverless 上，得改成队列。
 - 一封邮件命中多个本站地址时只投第一个邮箱，推送也只针对那一个。
-- 别名邮箱在考察期内收到首封邮件时，先完成「永久保留」的更新，再推送，因此推送里的有效期文案不会误导。
+- 别名邮箱在考察期内收到首封邮件时，先完成「永久保留」的更新再推送，所以推送里的有效期文案不会误导。
 
 ## 9. 在 Telegram 里回复邮件
 
@@ -142,5 +142,5 @@ curl -s "https://api.telegram.org/bot<TOKEN>/getWebhookInfo" | jq
   2. 校验原邮件属于该账号、是入站邮件、所在邮箱为 active；别名邮箱只有在站点开启 `allowTempSend` 时才能回信；
   3. 调用 `sendMail`：发件邮箱 = 原收件邮箱，收件人 = Reply-To（没有则发件人），主题 `Re: 原主题`（已有 `Re:`/`回复:` 不重复加），带 `In-Reply-To`/`References`；配额、冷却期等规则照常生效。
 - 幂等：幂等键由 `tg/${chat_id}/${message_id}` 哈希得到。Telegram 重推同一个 update 会被 `telegram_update` 去重；即使换了 update_id，同一条 TG 消息也只会发出一封邮件。
-- 回复的不是推送消息、内容为空/图片/贴纸、超过 10000 字时，机器人给出提示且不发信。发送失败只回显业务错误（AppError）文案，不泄露内部错误。
+- 如果回复的不是推送消息，或者内容为空/图片/贴纸、超过 10000 字，机器人给出提示且不发信。发送失败只回显业务错误（AppError）文案，不泄露内部错误。
 - 回复以 `/` 开头时按普通命令处理。
