@@ -13,6 +13,7 @@ import {
   message,
   outboundRequest,
   passkey,
+  pushChannel,
   session,
   spamFilter,
   telegramBindCode,
@@ -105,6 +106,8 @@ export async function purgeUserAccount(
     db.delete(telegramPush).where(eq(telegramPush.userId, userId)),
     db.delete(telegramLink).where(eq(telegramLink.userId, userId)),
     db.delete(telegramBindCode).where(eq(telegramBindCode.userId, userId)),
+    // pushoo 推送通道含加密 Token，同样显式删除
+    db.delete(pushChannel).where(eq(pushChannel.userId, userId)),
     // 升级码兑换台账没有 onDelete 规则，留着会让 user 删除失败
     db
       .delete(levelUpgradeRedemption)

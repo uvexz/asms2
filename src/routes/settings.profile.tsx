@@ -3,10 +3,12 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
+  RiAddLine,
   RiDeleteBinLine,
   RiFileCopyLine,
   RiRefreshLine,
   RiSaveLine,
+  RiSendPlaneLine,
   RiTelegram2Line,
 } from '@remixicon/react'
 
@@ -30,6 +32,15 @@ import {
   unbindTelegramFn,
   updateTelegramNotifyFn,
 } from '#/server/fns/telegram'
+import {
+  createPushChannelFn,
+  deletePushChannelFn,
+  pushStatusFn,
+  testPushChannelFn,
+  updatePushChannelFn,
+} from '#/server/fns/push'
+import { PUSH_CHANNEL_IDS } from '#/lib/push-channels'
+import type { PushChannelId, PushScope } from '#/lib/push-channels'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
 
@@ -103,6 +114,8 @@ function ProfilePage() {
       </PageSection>
 
       <TelegramSection />
+
+      <PushSection />
     </div>
   )
 }
@@ -386,6 +399,327 @@ function TelegramSection() {
         pendingLabel={t('telegram.unbinding')}
         onConfirm={async () => {
           if (unbinding) await unbind(unbinding)
+        }}
+      />
+    </PageSection>
+  )
+}
+
+/* ------------------------------------------------------------ pushoo ui */
+
+interface PushChannelView {
+  id: string
+  channel: string
+  label: string | null
+  tokenLast4: string
+  notifyEnabled: boolean
+  notifyScope: PushScope
+  lastNotifiedAt: number | null
+  lastError: string | null
+  lastErrorAt: number | null
+  createdAt: number
+}
+
+function PushSection() {
+  const { t, i18n } = useTranslation(['settings', 'common'])
+  const status = useQuery({
+    queryKey: queryKeys.pushStatus,
+    queryFn: async () => unwrap(await pushStatusFn()),
+    staleTime: 10_000,
+  })
+  const [channel, setChannel] = useState<PushChannelId>('bark')
+  const [token, setToken] = useState('')
+  const [label, setLabel] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [testingId, setTestingId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<PushChannelView | null>(null)
+
+  const data = status.data
+
+  function channelLabel(id: string): string {
+    return t(`push.channels.${id}` as 'push.channels.bark')
+  }
+
+  function channelHint(id: PushChannelId): string {
+    return t(`push.hints.${id}` as 'push.hints.bark')
+  }
+
+  async function addChannel() {
+    if (adding || !token.trim()) return
+    setAdding(true)
+    try {
+      const result = await createPushChannelFn({
+        data: {
+          channel,
+          token,
+          label: label.trim() || undefined,
+        },
+      })
+      if (!result.ok) {
+        toast.error(localizeError(t, result.error))
+        return
+      }
+      toast.success(t('push.added'))
+      setToken('')
+      setLabel('')
+      await status.refetch()
+    } catch (error) {
+      toast.error(localizeError(t, error))
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  async function toggleNotify(row: PushChannelView, enabled: boolean) {
+    const result = await updatePushChannelFn({
+      data: { id: row.id, notifyEnabled: enabled },
+    })
+    if (!result.ok) {
+      toast.error(localizeError(t, result.error))
+      return
+    }
+    await status.refetch()
+  }
+
+  async function changeScope(row: PushChannelView, scope: PushScope) {
+    const result = await updatePushChannelFn({
+      data: { id: row.id, notifyScope: scope },
+    })
+    if (!result.ok) {
+      toast.error(localizeError(t, result.error))
+      return
+    }
+    await status.refetch()
+  }
+
+  async function testChannel(row: PushChannelView) {
+    if (testingId) return
+    setTestingId(row.id)
+    try {
+      const result = await testPushChannelFn({ data: { id: row.id } })
+      if (!result.ok) {
+        toast.error(localizeError(t, result.error))
+        await status.refetch()
+        return
+      }
+      toast.success(t('push.testSent'))
+      await status.refetch()
+    } catch (error) {
+      toast.error(localizeError(t, error))
+    } finally {
+      setTestingId(null)
+    }
+  }
+
+  async function removeChannel(row: PushChannelView) {
+    const result = await deletePushChannelFn({ data: { id: row.id } })
+    if (!result.ok) {
+      toast.error(localizeError(t, result.error))
+      throw new Error(localizeError(t, result.error))
+    }
+    toast.success(t('push.deleted'))
+    setDeleting(null)
+    await status.refetch()
+  }
+
+  return (
+    <PageSection
+      title={t('push.title')}
+      description={t('push.description')}
+      actions={
+        <Button
+          size="small"
+          variant="secondary"
+          leadingIcon={RiRefreshLine}
+          onClick={() => void status.refetch()}
+        >
+          {t('push.refresh')}
+        </Button>
+      }
+    >
+      {status.isLoading ? (
+        <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
+          <Spinner className="size-4" /> {t('push.loading')}
+        </div>
+      ) : null}
+
+      {status.isError ? (
+        <ErrorState
+          compact
+          title={t('push.loadFailed')}
+          error={status.error}
+          onRetry={() => void status.refetch()}
+          className="py-4"
+        />
+      ) : null}
+
+      {data ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-secondary-default p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Select
+                label={t('push.channel')}
+                selectedKey={channel}
+                onSelectionChange={(key) => setChannel(key as PushChannelId)}
+                className="w-full"
+              >
+                {PUSH_CHANNEL_IDS.map((id) => (
+                  <SelectItem key={id} id={id}>
+                    {channelLabel(id)}
+                  </SelectItem>
+                ))}
+              </Select>
+              <Input
+                label={t('push.label')}
+                value={label}
+                onChange={setLabel}
+                placeholder={t('push.labelPlaceholder')}
+              />
+            </div>
+            <Input
+              label={t('push.token')}
+              type="password"
+              value={token}
+              onChange={setToken}
+              inputDir="ltr"
+              autoComplete="off"
+              hint={channelHint(channel)}
+            />
+            <div className="flex justify-end">
+              <Button
+                size="small"
+                leadingIcon={RiAddLine}
+                onClick={() => void addChannel()}
+                disabled={
+                  adding ||
+                  !token.trim() ||
+                  data.channels.length >= data.maxChannels
+                }
+              >
+                {adding ? t('push.adding') : t('push.add')}
+              </Button>
+            </div>
+          </div>
+
+          <p className="text-caption-1-regular text-text-tertiary">
+            {t('push.count', {
+              count: data.channels.length,
+              max: data.maxChannels,
+            })}
+          </p>
+
+          {data.channels.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border-button-default p-4 text-center text-caption-1-regular text-text-tertiary">
+              {t('push.empty')}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {data.channels.map((row) => {
+                const name = row.label || channelLabel(row.channel)
+                return (
+                  <div
+                    key={row.id}
+                    className="flex flex-col gap-3 rounded-xl border border-border-button-default px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-body-medium text-text-primary">
+                          {name}
+                        </span>
+                        <Chip color={row.notifyEnabled ? 'lime' : 'gray'}>
+                          {row.notifyEnabled
+                            ? t('push.pushEnabled')
+                            : t('push.paused')}
+                        </Chip>
+                      </div>
+                      <span className="truncate text-caption-1-regular text-text-tertiary">
+                        {row.label ? `${channelLabel(row.channel)} · ` : ''}
+                        {t('push.tokenTail', { last4: row.tokenLast4 })}
+                        {' · '}
+                        {row.lastNotifiedAt
+                          ? t('push.lastPush', {
+                              time: formatDateTime(
+                                row.lastNotifiedAt,
+                                i18n.language,
+                              ),
+                            })
+                          : t('push.neverPushed')}
+                      </span>
+                      {row.lastError ? (
+                        <span className="break-all text-caption-1-regular text-text-error-primary">
+                          {row.lastError}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Select
+                        aria-label={t('push.scope')}
+                        size="sm"
+                        selectedKey={row.notifyScope}
+                        onSelectionChange={(key) =>
+                          void changeScope(row, key as PushScope)
+                        }
+                        className="w-36"
+                      >
+                        <SelectItem id="all">{t('push.all')}</SelectItem>
+                        <SelectItem id="temp">{t('push.tempOnly')}</SelectItem>
+                        <SelectItem id="permanent">
+                          {t('push.permanentOnly')}
+                        </SelectItem>
+                      </Select>
+                      <Switch
+                        size="sm"
+                        isSelected={row.notifyEnabled}
+                        onChange={(enabled) => void toggleNotify(row, enabled)}
+                      >
+                        {t('push.notify')}
+                      </Switch>
+                      <Button
+                        size="small"
+                        variant="secondary"
+                        leadingIcon={RiSendPlaneLine}
+                        onClick={() => void testChannel(row)}
+                        disabled={testingId !== null}
+                      >
+                        {testingId === row.id
+                          ? t('push.testing')
+                          : t('push.test')}
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="ghost"
+                        aria-label={t('push.deleteAria', { name })}
+                        onClick={() => setDeleting(row)}
+                      >
+                        <RiDeleteBinLine className="size-4" aria-hidden />
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      <AlertDialog
+        isOpen={Boolean(deleting)}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+        title={t('push.deleteTitle')}
+        description={
+          deleting
+            ? t('push.deleteConfirm', {
+                name: deleting.label || channelLabel(deleting.channel),
+              })
+            : ''
+        }
+        confirmLabel={t('push.delete')}
+        cancelLabel={t('common:actions.cancel')}
+        pendingLabel={t('push.deleting')}
+        onConfirm={async () => {
+          if (deleting) await removeChannel(deleting)
         }}
       />
     </PageSection>

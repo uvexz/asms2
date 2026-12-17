@@ -32,13 +32,14 @@ asms2 是**邮件应用层**，不是邮件传输代理（MTA）。后面的设�
 | 认证与权限    | Better Auth、角色、API Key、守卫                  | `src/server/auth/*`                                                                                                                        |
 | 等级与配额    | 能力解析、自动升级、升级码兑换                    | `src/server/levels*.ts`、`src/server/level-upgrade.ts`、`src/server/fns/admin/{levels,upgrade-codes}.ts`、`src/server/fns/upgrade-code.ts` |
 | Telegram 通知 | Bot 配置、绑定码、update 分发、入站推送           | `src/server/telegram/*`、`src/routes/api/telegram/webhook.ts`                                                                              |
+| 附加推送      | pushoo 多通道推送、token 加密与入站分发           | `src/server/push/*`、`src/server/fns/push.ts`                                                                                              |
 | 数据层        | Drizzle schema、libSQL 客户端、迁移               | `src/db/*`、`drizzle/*`                                                                                                                    |
 | 定时任务      | 过期邮箱、垃圾/墓碑清理                           | `src/server/jobs/sweep.ts`、`src/routes/api/cron/sweep.ts`                                                                                 |
 
 依赖方向（强约束）：
 
 ```
-routes / components → server/fns → server/{mail,webhooks,jobs,telegram} → providers / db
+routes / components → server/fns → server/{mail,webhooks,jobs,telegram,push} → providers / db
 ```
 
 反向依赖禁止：service 不引用路由，adapter 不读数据库与环境变量。

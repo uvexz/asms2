@@ -7,7 +7,7 @@
  *
  * 两层进程内缓存：列表 30 分钟，图片字节 12 小时。冷启动后第一篇请求会真的
  * 去拉一次，之后都命中缓存。Bing 不可达时两个方法都返回空，由路由退回仓库里
- * 的静态图（public/auth/*.webp），登录卡不会因此空一块。
+ * 的静态图（public/auth-art-*.webp），登录卡不会因此空一块。
  *
  * 这个文件只在服务端跑：不读数据库、不读环境变量，取图来源写死在这里。
  */
@@ -33,11 +33,14 @@ export const ART_SLOT_COUNT = SLOT_COUNT
 /**
  * 拿不到每日一图时退回的静态文件。顺序与 slot 一一对应，图已经随仓库提交，
  * 路由用 302 指向它们，静态服务负责发文件。
+ *
+ * 放在 public 根目录而不是 public/auth/：Nitro 构建的 copyPublicAssets 不会
+ * 为嵌套子目录建目录，放在子目录会导致 `bun run build` 复制静态文件时失败。
  */
 export const ART_FALLBACKS = [
-  '/auth/auth-art-himalaya.webp',
-  '/auth/auth-art-deer.webp',
-  '/auth/auth-art-apollo.webp',
+  '/auth-art-himalaya.webp',
+  '/auth-art-deer.webp',
+  '/auth-art-apollo.webp',
 ] as const
 
 export interface DailyArt {

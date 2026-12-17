@@ -49,6 +49,7 @@ export const queryKeys = {
   inboundRules: ['inbound-rules'] as const,
   spamFilter: ['spam-filter'] as const,
   telegramStatus: ['telegram', 'status'] as const,
+  pushStatus: ['push', 'status'] as const,
   ssoAccounts: ['sso-accounts'] as const,
 
   admin: {

@@ -25,6 +25,7 @@ import {
   getSiteSettings,
   isEmailVerificationSatisfied,
 } from '#/server/settings'
+import { notifyInboundPush } from '#/server/push/notify'
 import { notifyInboundMessage } from '#/server/telegram/notify'
 import {
   parseAddress,
@@ -481,12 +482,17 @@ export async function ingestInbound(params: {
     logError('[ingest] 附件转存失败:', error)
   }
 
-  // Telegram 推送是附加能力，失败只记日志，不影响 ingestInbound 的返回值。
+  // 通知推送（Telegram + pushoo）是附加能力，失败只记日志，不影响 ingestInbound 的返回值。
   // Serverless 平台在响应结束后会冻结实例，裸的 `void promise` 会被丢掉，
   // 所以优先交给调用方注入的 waitUntil 托管；没有 waitUntil 时最多等 4 秒。
-  const notification = notifyInboundMessage(messageId).catch((error) => {
-    logError('[telegram] notify failed after ingest:', error)
-  })
+  const notification = Promise.allSettled([
+    notifyInboundMessage(messageId).catch((error) => {
+      logError('[telegram] notify failed after ingest:', error)
+    }),
+    notifyInboundPush(messageId).catch((error) => {
+      logError('[push] notify failed after ingest:', error)
+    }),
+  ])
 
   if (params.background) {
     params.background(notification)

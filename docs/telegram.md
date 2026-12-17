@@ -2,6 +2,8 @@
 
 asms2 的 Telegram Bot 是**附加通道**，不改变邮件主链路：
 
+> 除 Telegram 外，也支持 Bark / 飞书 / 钉钉 / Server 酱等 pushoo 通道，见 [push.md](./push.md)。
+
 - 站点 → Telegram：新邮件实时推送（含验证码提取）。
 - Telegram → 站点：创建/查看别名邮箱、查看正文、标记已读、删除别名邮箱。
 - **不支持在 Telegram 里发信**；发信仍走网页或 `/api/v1/send`。

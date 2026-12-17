@@ -87,6 +87,7 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
 - `unrouted_message(provider_message_id)`：墓碑查重。
 - `user_level(name)` UNIQUE、`(auto_upgrade_level_id)`：等级名唯一；删等级前清理指向它的自动升级配置。
 - `level_upgrade_code(code)` UNIQUE：兑换按码定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。
+- `push_channel(user_id)`：按用户读取 pushoo 推送通道（附加通知，token 密文存库）。
 
 加查询之前先翻一眼现有索引，八成已经有能用的。另外列表查询别随手 `SELECT *`——`message_body` 会被一起拖出来，列表立刻慢一个量级。
 
