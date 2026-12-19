@@ -498,23 +498,213 @@ export const settings = {
       igot: 'iGot',
       webhook: '自定义 Webhook',
     },
-    hints: {
-      bark: '填写 Bark App 里的设备推送地址或 Key',
-      pushplus: '填写 pushplus.plus 的 token',
-      serverchan: '填写 sct.ftqq.com 的 SendKey（支持 scx-/sctp 前缀）',
-      dingtalk:
-        '填群机器人 Webhook 或 access_token；新邮件标题以「新邮件」开头，请把关键词设为「新邮件」',
-      wecombot: '填企业微信群机器人 Webhook 里的 key',
-      wecom: '填 企业ID#应用Secret#应用ID',
-      feishu: '填飞书群机器人 Webhook 或 access_token；关键词请设为「新邮件」',
-      lark: '填 Lark 群机器人 Webhook 或 access_token；关键词请设为「新邮件」',
-      discord: '填 Discord Webhook URL 或 id#token',
-      ntfy: '填 topic；自建实例请填完整 URL',
-      pushdeer: '填 PushDeer Key',
-      wxpusher: '填 appToken#topicId，多个 topic 用逗号分隔',
-      qmsg: '填 Qmsg 酱的 KEY',
-      igot: '填 iGot 推送 key',
-      webhook: '填接收 POST 请求的 https:// 地址（本机或内网地址不可用）',
+    guide: {
+      title: '{{channel}} 配置说明',
+      docs: '查看 pushoo 文档',
+      formatLabel: '填写格式',
+      stepsLabel: '获取步骤',
+      notesLabel: '注意事项',
+      channels: {
+        bark: {
+          hint: '填写 Bark App 里的设备推送地址或 Key',
+          format: 'Key，或 https://api.day.app/<Key>',
+          steps: [
+            '在 iPhone 上安装并打开 Bark App，允许通知权限。',
+            '在 App 首页复制「推送地址」，形如 https://api.day.app/你的Key。',
+            '把完整推送地址或末尾的 Key 粘贴到上方输入框。',
+          ],
+          notes: [
+            '仅支持 iOS；自建 Bark 服务时填写你的公网服务地址（如 https://bark.example.com/<Key>）。',
+            '若通知被静音，请检查 iOS 系统设置中 Bark 的通知权限。',
+          ],
+        },
+        pushplus: {
+          hint: '填写 pushplus.plus 的 token',
+          format: '32 位 token，例如 a1b2c3...',
+          steps: [
+            '访问 pushplus.plus，使用微信扫码登录并关注公众号。',
+            '在「一对一推送」页面复制你的 token。',
+            '把 token 粘贴到上方输入框。',
+          ],
+          notes: [
+            '消息通过 pushplus 微信公众号送达，需先关注并绑定微信，否则无法收到。',
+          ],
+        },
+        serverchan: {
+          hint: '填写 sct.ftqq.com 的 SendKey（支持 scx-/sctp 前缀）',
+          format: 'SCT... / sctp... / scx-...',
+          steps: [
+            '打开 sct.ftqq.com（Server 酱 Turbo）或 sc3.ftqq.com（Server 酱 3），微信扫码登录。',
+            '按页面指引关注对应的公众号并绑定微信。',
+            '复制页面上的 SendKey，粘贴到上方输入框。',
+          ],
+          notes: [
+            'pushoo 会根据前缀选择接口：scx- 走 Server 酱 Max，sctp 走 Server 酱 3，SCT 走 Server 酱 Turbo，不会混用。',
+            '消息通过微信公众号或客户端送达，每日免费额度以平台说明为准。',
+          ],
+        },
+        dingtalk: {
+          hint: '填群机器人 Webhook 或 access_token；新邮件标题以「新邮件」开头，请把关键词设为「新邮件」',
+          format:
+            'https://oapi.dingtalk.com/robot/send?access_token=... 或仅 access_token',
+          steps: [
+            '在钉钉群右上角打开「群设置 → 机器人 → 添加机器人 → 自定义（通过 Webhook 接入）」。',
+            '安全设置选择「自定义关键词」，关键词填写「新邮件」。',
+            '复制 Webhook 地址（或地址中的 access_token），粘贴到上方输入框。',
+          ],
+          notes: [
+            '消息标题固定以「新邮件」开头，关键词不匹配时会被钉钉拦截并返回错误。',
+            '不支持「加签」校验，请改用自定义关键词；pushoo 以纯文本消息发送，正文中的 Markdown 会转为纯文本。',
+          ],
+        },
+        wecombot: {
+          hint: '填企业微信群机器人 Webhook 里的 key',
+          format: '693a91f6-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+          steps: [
+            '在企业微信群中打开「群设置 → 群机器人 → 添加机器人 → 新创建一个机器人」。',
+            '创建后复制 Webhook 地址，形如 https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx。',
+            '只取地址中 key= 后面的部分，粘贴到上方输入框。',
+          ],
+          notes: [
+            'pushoo 以纯文本消息发送，邮件标题会并入正文第一行；不支持 Markdown 卡片。',
+            '若机器人被移除或 key 重置，需要重新生成并更新配置。',
+          ],
+        },
+        wecom: {
+          hint: '填 企业ID#应用Secret#应用ID',
+          format: '企业ID#应用Secret#应用ID，可追加 #接收人',
+          steps: [
+            '登录企业微信管理后台（work.weixin.qq.com），在「我的企业」页面复制「企业 ID」。',
+            '进入「应用管理 → 自建 → 创建应用」，创建后可在应用详情页获取「Secret」与「AgentId」。',
+            '按「企业ID#Secret#AgentId」拼接后粘贴；需要指定接收人时再追加「#成员账号」。',
+          ],
+          notes: [
+            '应用可见范围必须包含接收消息的成员，否则成员收不到消息或返回接收人无效。',
+            '若测试推送返回 errcode 60020，请到应用详情页的「企业可信 IP」中添加本站服务器的出口 IP。',
+            '第 4 段可填成员账号（多个用 | 分隔），省略时默认发送给应用可见范围内的所有人。',
+          ],
+        },
+        feishu: {
+          hint: '填飞书群机器人 Webhook 或 access_token；关键词请设为「新邮件」',
+          format:
+            'https://open.feishu.cn/open-apis/bot/v2/hook/... 或末尾 token',
+          steps: [
+            '在飞书群中打开「设置 → 群机器人 → 添加机器人 → 自定义机器人」。',
+            '安全设置选择「自定义关键词」，关键词填写「新邮件」。',
+            '复制 Webhook 地址（或 /hook/ 后面的部分），粘贴到上方输入框。',
+          ],
+          notes: [
+            '消息标题固定以「新邮件」开头，关键词不匹配会被飞书拒绝。',
+            '请确认机器人仍在目标群中，且未被群管理员移除。',
+          ],
+        },
+        lark: {
+          hint: '填 Lark 群机器人 Webhook 或 access_token；关键词请设为「新邮件」',
+          format:
+            'https://open.larksuite.com/open-apis/bot/v2/hook/... 或末尾 token',
+          steps: [
+            '在 Lark 群的设置中依次进入「机器人 → 添加机器人 → 自定义机器人」。',
+            '在安全设置中把关键词设为「新邮件」。',
+            '复制 Webhook 地址（或 /hook/ 后面的部分）并粘贴。',
+          ],
+          notes: [
+            'Lark 与飞书接口相同，仅开放平台域名不同（open.larksuite.com / open.feishu.cn）。',
+            '消息标题固定以「新邮件」开头，关键词不匹配会被拒绝。',
+          ],
+        },
+        discord: {
+          hint: '填 Discord Webhook URL 或 id#token',
+          format: 'https://discord.com/api/webhooks/<id>/<token> 或 id#token',
+          steps: [
+            '在 Discord 服务器中打开「频道设置 → 整合 → Webhook → 新建 Webhook」。',
+            '选择要接收通知的频道并保存，然后点击「复制 Webhook URL」。',
+            '把完整 Webhook URL 粘贴到上方输入框，或改写为 id#token 形式。',
+          ],
+          notes: [
+            '创建者需要拥有该频道的管理权限；若 Webhook 被删除或重置，需要重新复制地址。',
+            '不要把 id 与 token 填反，完整 URL 方式最稳妥。',
+          ],
+        },
+        ntfy: {
+          hint: '填 topic；自建实例请填完整 URL',
+          format:
+            'topic 名（如 my-mail-alerts），或 https://ntfy.sh/<topic> / 自建完整 URL',
+          steps: [
+            '在手机安装 ntfy App（或打开 ntfy.sh），订阅一个自定义 topic。',
+            '在网页端点击「Subscribe to topic」，输入同一个 topic 名完成订阅。',
+            '把 topic 名粘贴到上方输入框；自建实例填完整 URL（如 https://ntfy.example.com/topic）。',
+          ],
+          notes: [
+            'topic 只能包含字母、数字、下划线和连字符，最长 64 个字符。',
+            '公开的 ntfy.sh 上请使用难以猜测的 topic 名，否则他人也能订阅并看到邮件摘要。',
+            '自建实例必须是公网 http(s) 地址，且不支持在 URL 中携带账号密码。',
+          ],
+        },
+        pushdeer: {
+          hint: '填 PushDeer Key',
+          format: 'PDU...（PushDeer Key）',
+          steps: [
+            '在 iOS / Android 安装 PushDeer App，或使用自建的 PushDeer 服务。',
+            '登录后在「Key」页面复制一个 Key（如 PDUxxxx）。',
+            '把 Key 粘贴到上方输入框。',
+          ],
+          notes: [
+            'pushoo 固定调用官方接口 api2.pushdeer.com，使用自建 PushDeer 服务时无法接收。',
+            '每个 Key 对应一个设备或用户的推送，可配置多个通道实现多端通知。',
+          ],
+        },
+        wxpusher: {
+          hint: '填 appToken#topicId，多个 topic 用逗号分隔',
+          format: 'appToken#topicId，多个 topic：appToken#12,34',
+          steps: [
+            '打开 wxpusher.zjiecode.com 并用微信扫码登录。',
+            '在「应用管理」创建应用，复制 appToken；在「主题管理」创建主题并记下数字 topicId。',
+            '用微信关注该应用，再把「appToken#topicId」拼接后粘贴；多个 topic 用英文逗号分隔。',
+          ],
+          notes: [
+            'topicId 必须是数字，且需有至少一个已关注该主题的用户才能收到。',
+            '消息以 Markdown 类型发送，正文中的链接与格式会被保留。',
+          ],
+        },
+        qmsg: {
+          hint: '填 Qmsg 酱的 KEY',
+          format: 'Qmsg KEY，例如 xxxx',
+          steps: [
+            '访问 qmsg.zendee.cn，使用 QQ 扫码登录。',
+            '在「终端/QQ 号」中添加要接收消息的 QQ 号或 QQ 群，并确认已启用。',
+            '在首页复制 KEY，粘贴到上方输入框。',
+          ],
+          notes: [
+            'pushoo 发送时会把正文中的网址、IP 和邮箱地址自动移除，只保留文字内容。',
+            '默认通过 /send 接口发送到对应 QQ，不支持指定群号或机器人参数。',
+          ],
+        },
+        igot: {
+          hint: '填 iGot 推送 key',
+          format: 'iGot 推送 key（如 xxxx）',
+          steps: [
+            '关注 iGot 微信公众号或打开 iGot 推送页面并登录。',
+            '在个人页面或推送地址 https://push.hellyw.com/<key> 中复制你的 key。',
+            '把 key 粘贴到上方输入框。',
+          ],
+          notes: [
+            '该通道由 pushoo 固定请求 push.hellyw.com，请确认 key 未失效。',
+          ],
+        },
+        webhook: {
+          hint: '填接收 POST 请求的 https:// 地址（本机或内网地址不可用）',
+          format: 'https://your-domain.example/hook',
+          steps: [
+            '准备一个公网可访问、接收 POST 请求的 URL。',
+            '把完整地址粘贴到上方输入框，保存后点击「测试」验证。',
+          ],
+          notes: [
+            '请求体为 JSON：{"title":"新邮件 · 主邮箱","content":"Markdown 正文"}。',
+            '只允许公网 http/https 地址，拒绝本机、内网、链路本地地址以及带账号密码的 URL；单次请求超时 10 秒。',
+            '若接口返回 {"ok":false} 或 {"success":false}，会被判定为推送失败并记录到最近错误。',
+          ],
+        },
+      },
     },
   },
 } satisfies SettingsResource

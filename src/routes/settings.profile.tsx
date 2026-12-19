@@ -44,6 +44,8 @@ import type { PushChannelId, PushScope } from '#/lib/push-channels'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
 
+const PUSHOO_DOCS_URL = 'https://twikoo.js.org/pushoo.html'
+
 export const Route = createFileRoute('/settings/profile')({
   head: pageHead('settings:profile.pageTitle'),
   component: ProfilePage,
@@ -441,7 +443,21 @@ function PushSection() {
   }
 
   function channelHint(id: PushChannelId): string {
-    return t(`push.hints.${id}` as 'push.hints.bark')
+    return t(
+      `push.guide.channels.${id}.hint` as 'push.guide.channels.bark.hint',
+    )
+  }
+
+  function channelFormat(id: PushChannelId): string {
+    return t(
+      `push.guide.channels.${id}.format` as 'push.guide.channels.bark.format',
+    )
+  }
+
+  function channelList(id: PushChannelId, field: 'steps' | 'notes'): string[] {
+    return t(`push.guide.channels.${id}.${field}`, {
+      returnObjects: true,
+    })
   }
 
   async function addChannel() {
@@ -585,6 +601,52 @@ function PushSection() {
               autoComplete="off"
               hint={channelHint(channel)}
             />
+            <div className="flex flex-col gap-2.5 rounded-xl border border-separator-border bg-background-primary-default p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-caption-1-semibold text-text-primary">
+                  {t('push.guide.title', { channel: channelLabel(channel) })}
+                </span>
+                <a
+                  href={PUSHOO_DOCS_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-caption-1-medium text-accent-700 underline underline-offset-2"
+                >
+                  {t('push.guide.docs')}
+                </a>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-caption-1-regular text-text-tertiary">
+                  {t('push.guide.formatLabel')}
+                </span>
+                <code
+                  className="w-fit max-w-full break-all rounded-md bg-background-tertiary-default px-1.5 py-0.5 font-mono text-caption-1-medium text-text-secondary"
+                  dir="ltr"
+                >
+                  {channelFormat(channel)}
+                </code>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-caption-1-regular text-text-tertiary">
+                  {t('push.guide.stepsLabel')}
+                </span>
+                <ol className="flex list-decimal flex-col gap-1 ps-5 text-caption-1-regular text-text-secondary marker:text-text-tertiary">
+                  {channelList(channel, 'steps').map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-caption-1-regular text-text-tertiary">
+                  {t('push.guide.notesLabel')}
+                </span>
+                <ul className="flex list-disc flex-col gap-1 ps-5 text-caption-1-regular text-text-secondary marker:text-text-tertiary">
+                  {channelList(channel, 'notes').map((note, index) => (
+                    <li key={index}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
             <div className="flex justify-end">
               <Button
                 size="small"

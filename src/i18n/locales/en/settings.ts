@@ -534,26 +534,213 @@ export const settings = {
       igot: 'iGot',
       webhook: 'Custom Webhook',
     },
-    hints: {
-      bark: 'Enter the device push URL or key from the Bark app',
-      pushplus: 'Enter the token from pushplus.plus',
-      serverchan:
-        'Enter the SendKey from sct.ftqq.com (scx-/sctp prefixes supported)',
-      dingtalk:
-        'Enter the group bot Webhook or access_token. New-mail titles start with “新邮件”; set that as the keyword',
-      wecombot: 'Enter the key from the WeCom group bot Webhook',
-      wecom: 'Enter corpID#appSecret#agentID',
-      feishu:
-        'Enter the Feishu group bot Webhook or access_token; set the keyword to “新邮件”',
-      lark: 'Enter the Lark group bot Webhook or access_token; set the keyword to “新邮件”',
-      discord: 'Enter the Discord Webhook URL or id#token',
-      ntfy: 'Enter the topic; for a self-hosted server enter the full URL',
-      pushdeer: 'Enter the PushDeer Key',
-      wxpusher: 'Enter appToken#topicId; separate multiple topics with commas',
-      qmsg: 'Enter the Qmsg KEY',
-      igot: 'Enter the iGot push key',
-      webhook:
-        'Enter an https:// endpoint that accepts POST requests (local and private-network addresses are not allowed)',
+    guide: {
+      title: '{{channel}} setup guide',
+      docs: 'pushoo docs',
+      formatLabel: 'Token format',
+      stepsLabel: 'How to get it',
+      notesLabel: 'Notes',
+      channels: {
+        bark: {
+          hint: 'Enter the device push URL or key from the Bark app',
+          format: 'Key, or https://api.day.app/<key>',
+          steps: [
+            'Install and open Bark on your iPhone and allow notifications.',
+            'On the Bark home screen, copy the push URL shown as https://api.day.app/<key>.',
+            'Paste either the full URL or just the trailing key above.',
+          ],
+          notes: [
+            'iOS only. For a self-hosted Bark server, enter its public URL such as https://bark.example.com/<key>.',
+            'If notifications are silent, check Bark notification permissions in iOS Settings.',
+          ],
+        },
+        pushplus: {
+          hint: 'Enter the token from pushplus.plus',
+          format: '32-character token, e.g. a1b2c3...',
+          steps: [
+            'Open pushplus.plus and sign in by scanning the QR code with WeChat.',
+            'Follow the official account, then copy your token from the one-to-one push page.',
+            'Paste the token above.',
+          ],
+          notes: [
+            'Messages are delivered through the pushplus WeChat official account; follow it or you will not receive anything.',
+          ],
+        },
+        serverchan: {
+          hint: 'Enter the SendKey from sct.ftqq.com (scx-/sctp prefixes supported)',
+          format: 'SCT... / sctp... / scx-...',
+          steps: [
+            'Open sct.ftqq.com (Server Chan Turbo) or sc3.ftqq.com (Server Chan 3) and sign in with WeChat.',
+            'Follow the on-screen instructions to follow the official account and bind WeChat.',
+            'Copy the SendKey shown on the page and paste it above.',
+          ],
+          notes: [
+            'pushoo picks the endpoint by prefix: scx- uses Server Chan Max, sctp uses Server Chan 3, and SCT uses Server Chan Turbo.',
+            'Delivery goes through WeChat; check the platform for current free-tier limits.',
+          ],
+        },
+        dingtalk: {
+          hint: 'Enter the group bot Webhook or access_token. New-mail titles start with “新邮件”; set that as the keyword',
+          format:
+            'https://oapi.dingtalk.com/robot/send?access_token=... or just the access_token',
+          steps: [
+            'In your DingTalk group open Group Settings → Bots → Add Bot → Custom (via Webhook).',
+            'Under security settings choose Custom Keyword and enter 新邮件.',
+            'Copy the Webhook URL (or its access_token) and paste it above.',
+          ],
+          notes: [
+            'Titles always start with 新邮件; DingTalk blocks messages that do not match the keyword and returns an error.',
+            'Signing (加签) is not supported; use the custom keyword instead. Messages are sent as plain text, so Markdown is flattened.',
+          ],
+        },
+        wecombot: {
+          hint: 'Enter the key from the WeCom group bot Webhook',
+          format: '693a91f6-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+          steps: [
+            'In your WeCom group open Group Settings → Group Bots → Add Bot → Create a new bot.',
+            'Copy the Webhook URL, which looks like https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx.',
+            'Paste only the part after key= into the field above.',
+          ],
+          notes: [
+            'Messages are sent as plain text and the mail title is merged into the first line; Markdown cards are not supported.',
+            'If the bot is removed or the key is reset, generate a new one and update this channel.',
+          ],
+        },
+        wecom: {
+          hint: 'Enter corpID#appSecret#agentID',
+          format: 'corpID#appSecret#agentID, optionally append #touser',
+          steps: [
+            'Sign in to the WeCom admin console (work.weixin.qq.com) and copy the Corp ID from My Company.',
+            'Go to Apps → Self-built → Create App, then copy its Secret and AgentId from the app details page.',
+            'Combine them as corpID#Secret#AgentId and paste above; append #userid to target specific members.',
+          ],
+          notes: [
+            'The app visible scope must include the recipients, otherwise members will not receive or the request will report an invalid recipient.',
+            'If a test push returns errcode 60020, add this site’s outbound IP to Trusted IPs on the app detail page.',
+            'The optional 4th segment is a member account (separate multiple with |); defaults to everyone in the app visible scope.',
+          ],
+        },
+        feishu: {
+          hint: 'Enter the Feishu group bot Webhook or access_token; set the keyword to “新邮件”',
+          format:
+            'https://open.feishu.cn/open-apis/bot/v2/hook/... or the trailing token',
+          steps: [
+            'In your Feishu group open Settings → Bots → Add Bot → Custom Bot.',
+            'Under security settings choose Custom Keyword and enter 新邮件.',
+            'Copy the Webhook URL (or the part after /hook/) and paste it above.',
+          ],
+          notes: [
+            'Titles always start with 新邮件; Feishu rejects messages that do not match the keyword.',
+            'Make sure the bot is still in the target group and has not been removed by an admin.',
+          ],
+        },
+        lark: {
+          hint: 'Enter the Lark group bot Webhook or access_token; set the keyword to “新邮件”',
+          format:
+            'https://open.larksuite.com/open-apis/bot/v2/hook/... or the trailing token',
+          steps: [
+            'In your Lark group settings, go to Bots → Add Bot → Custom Bot.',
+            'Set the security keyword to 新邮件.',
+            'Copy the Webhook URL (or the part after /hook/) and paste it above.',
+          ],
+          notes: [
+            'Lark and Feishu share the same API; only the open-platform domain differs (open.larksuite.com vs open.feishu.cn).',
+            'Titles always start with 新邮件; messages that do not match the keyword are rejected.',
+          ],
+        },
+        discord: {
+          hint: 'Enter the Discord Webhook URL or id#token',
+          format: 'https://discord.com/api/webhooks/<id>/<token> or id#token',
+          steps: [
+            'In your Discord server open Channel Settings → Integrations → Webhooks → New Webhook.',
+            'Pick the target channel, save, then click Copy Webhook URL.',
+            'Paste the full URL above, or shorten it to id#token.',
+          ],
+          notes: [
+            'You need Manage Webhooks permission on the channel; if the Webhook is deleted or reset, copy a new URL.',
+            'Do not swap id and token; the full URL is the safest option.',
+          ],
+        },
+        ntfy: {
+          hint: 'Enter the topic; for a self-hosted server enter the full URL',
+          format:
+            'topic name (e.g. my-mail-alerts), or https://ntfy.sh/<topic> / a full self-hosted URL',
+          steps: [
+            'Install the ntfy app on your phone (or open ntfy.sh) and subscribe to a custom topic.',
+            'On the web app, click Subscribe to topic and enter the same topic name.',
+            'Paste the topic name above; for a self-hosted server paste the full URL (e.g. https://ntfy.example.com/topic).',
+          ],
+          notes: [
+            'Topic names may only contain letters, digits, underscores and hyphens, up to 64 characters.',
+            'On public ntfy.sh, use a hard-to-guess topic; anyone who knows it can subscribe and read mail summaries.',
+            'Self-hosted URLs must be public http(s) addresses and cannot contain credentials.',
+          ],
+        },
+        pushdeer: {
+          hint: 'Enter the PushDeer Key',
+          format: 'PDU... (PushDeer Key)',
+          steps: [
+            'Install the PushDeer app on iOS or Android, or use a self-hosted PushDeer server.',
+            'Sign in and copy a Key (such as PDUxxxx) from the Key page.',
+            'Paste the Key above.',
+          ],
+          notes: [
+            'pushoo always calls the official endpoint api2.pushdeer.com, so a self-hosted PushDeer server will not receive messages.',
+            'Each Key maps to one device or user; add several channels to notify multiple devices.',
+          ],
+        },
+        wxpusher: {
+          hint: 'Enter appToken#topicId; separate multiple topics with commas',
+          format: 'appToken#topicId, multiple topics: appToken#12,34',
+          steps: [
+            'Open wxpusher.zjiecode.com and sign in by scanning with WeChat.',
+            'Create an app under App Management and copy its appToken; create a topic under Topic Management and note its numeric topicId.',
+            'Follow the app in WeChat, then paste appToken#topicId above; separate multiple topics with English commas.',
+          ],
+          notes: [
+            'topicId must be numeric, and the topic needs at least one subscribed user to receive messages.',
+            'Messages are sent as Markdown, so links and formatting in the body are preserved.',
+          ],
+        },
+        qmsg: {
+          hint: 'Enter the Qmsg KEY',
+          format: 'Qmsg KEY, e.g. xxxx',
+          steps: [
+            'Open qmsg.zendee.cn and sign in by scanning with QQ.',
+            'Add the QQ account or group you want to notify and make sure it is enabled.',
+            'Copy the KEY from the home page and paste it above.',
+          ],
+          notes: [
+            'pushoo strips URLs, IP addresses and email addresses from the body before sending, leaving only plain text.',
+            'Messages use the default /send endpoint and cannot target a specific group or bot parameter.',
+          ],
+        },
+        igot: {
+          hint: 'Enter the iGot push key',
+          format: 'iGot push key (e.g. xxxx)',
+          steps: [
+            'Follow the iGot WeChat official account or open the iGot push page and sign in.',
+            'Copy your key from the account page or from https://push.hellyw.com/<key>.',
+            'Paste the key above.',
+          ],
+          notes: [
+            'pushoo always posts to push.hellyw.com; make sure the key is still valid.',
+          ],
+        },
+        webhook: {
+          hint: 'Enter an https:// endpoint that accepts POST requests (local and private-network addresses are not allowed)',
+          format: 'https://your-domain.example/hook',
+          steps: [
+            'Prepare a publicly reachable URL that accepts POST requests.',
+            'Paste the full URL above, save, then click Test to verify.',
+          ],
+          notes: [
+            'The request body is JSON: {"title":"新邮件 · 主邮箱","content":"Markdown body"}.',
+            'Only public http/https URLs are allowed; localhost, private-network, link-local and credential-bearing URLs are rejected, and requests time out after 10 seconds.',
+            'A response containing {"ok":false} or {"success":false} is treated as a failed push and recorded as the last error.',
+          ],
+        },
+      },
     },
   },
 }
