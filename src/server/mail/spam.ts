@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
+import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
-import { spamFilter } from '#/db/schema'
+import { spamDecision, spamFilter } from '#/db/schema'
 import { decryptSecret, encryptSecret, last4 } from '#/server/crypto/secret-box'
 import { AppError, logError } from '#/server/errors'
 import { checkRateLimit } from '#/server/security/rate-limit'
@@ -10,12 +11,24 @@ import { normalizeApiBaseUrl } from './provider-url'
 
 export type SpamAction = 'spam' | 'trash' | 'archive' | 'reject'
 
+export type SpamDecisionOutcome = 'ham' | SpamAction | 'error'
+
+const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
+
 /** TypeSafe System One 请求超时；收件链路不能被外部模型拖死，超时按「非垃圾」处理 */
 const DECISION_TIMEOUT_MS = 8_000
 /** 送给模型判定的正文字符上限，避免超大邮件耗费额度 */
 const MAX_DECISION_TEXT_CHARS = 6_000
 /** noul 概率达到该阈值即判定为垃圾邮件 */
 const SPAM_PROBABILITY_THRESHOLD = 0.5
+/** 台账字段截断上限，避免异常输入撑大记录表 */
+const MAX_RECORD_ADDRESS_CHARS = 320
+const MAX_RECORD_SUBJECT_CHARS = 500
+const MAX_RECORD_MODEL_CHARS = 120
+const MAX_RECORD_ERROR_CHARS = 300
+/** 设置页默认每页条数 */
+const DEFAULT_DECISION_PAGE_SIZE = 20
+const MAX_DECISION_PAGE_SIZE = 100
 
 export interface SpamFilterView {
   enabled: boolean
@@ -27,6 +40,24 @@ export interface SpamFilterView {
   /** 是否已具备开启自动屏蔽的必要配置 */
   configured: boolean
   updatedAt: number | null
+}
+
+export interface SpamDecisionView {
+  id: string
+  fromAddress: string
+  subject: string | null
+  model: string | null
+  /** 垃圾邮件概率；调用失败时为 null */
+  probability: number | null
+  outcome: SpamDecisionOutcome
+  error: string | null
+  /** 毫秒时间戳 */
+  createdAt: number
+}
+
+export interface SpamDecisionPage {
+  rows: SpamDecisionView[]
+  hasMore: boolean
 }
 
 export interface SaveSpamFilterInput {
@@ -92,6 +123,79 @@ export async function getSpamFilterView(
     apiKeyLast4: row.apiKeyLast4,
     configured: Boolean(row.baseUrl && row.model && row.apiKeyEnc),
     updatedAt: row.updatedAt.getTime(),
+  }
+}
+
+function sliceRecord(value: string | null | undefined, max: number) {
+  if (!value) return null
+  const trimmed = value.trim()
+  return trimmed ? trimmed.slice(0, max) : null
+}
+
+/**
+ * 写入一条决策记录。记录只是观测信息，任何失败都不能影响收件主链路，
+ * 因此内部吞掉异常只记日志。
+ */
+async function recordSpamDecision(input: {
+  userId: string
+  fromAddress: string
+  subject: string | null
+  model: string | null
+  probability: number | null
+  outcome: SpamDecisionOutcome
+  error?: string | null
+}): Promise<void> {
+  try {
+    await db.insert(spamDecision).values({
+      id: idPart(),
+      userId: input.userId,
+      fromAddress: input.fromAddress.slice(0, MAX_RECORD_ADDRESS_CHARS),
+      subject: sliceRecord(input.subject, MAX_RECORD_SUBJECT_CHARS),
+      model: sliceRecord(input.model, MAX_RECORD_MODEL_CHARS),
+      probability: input.probability,
+      outcome: input.outcome,
+      error: sliceRecord(input.error, MAX_RECORD_ERROR_CHARS),
+      createdAt: new Date(),
+    })
+  } catch (error) {
+    logError('[spam] 写入决策处理记录失败:', error)
+  }
+}
+
+/** 当前用户的反垃圾处理记录，按时间倒序分页；只返回该用户自己的记录 */
+export async function listSpamDecisions(
+  userId: string,
+  input: { limit?: number; offset?: number } = {},
+): Promise<SpamDecisionPage> {
+  const limit = Math.min(
+    Math.max(input.limit ?? DEFAULT_DECISION_PAGE_SIZE, 1),
+    MAX_DECISION_PAGE_SIZE,
+  )
+  const offset = Math.max(input.offset ?? 0, 0)
+  const rows = await db
+    .select({
+      id: spamDecision.id,
+      fromAddress: spamDecision.fromAddress,
+      subject: spamDecision.subject,
+      model: spamDecision.model,
+      probability: spamDecision.probability,
+      outcome: spamDecision.outcome,
+      error: spamDecision.error,
+      createdAt: spamDecision.createdAt,
+    })
+    .from(spamDecision)
+    .where(eq(spamDecision.userId, userId))
+    .orderBy(desc(spamDecision.createdAt), desc(spamDecision.id))
+    .limit(limit + 1)
+    .offset(offset)
+
+  const hasMore = rows.length > limit
+  return {
+    rows: (hasMore ? rows.slice(0, limit) : rows).map((row) => ({
+      ...row,
+      createdAt: row.createdAt.getTime(),
+    })),
+    hasMore,
   }
 }
 
@@ -336,11 +440,24 @@ export async function decideSpamForUser(
     return null
   }
 
+  const recordBase = {
+    userId,
+    fromAddress: input.from,
+    subject: input.subject,
+    model: row.model,
+  }
+
   let apiKey: string
   try {
     apiKey = decryptSecret(row.apiKeyEnc)
   } catch (error) {
     logError('[spam] 解密 API Key 失败:', error)
+    await recordSpamDecision({
+      ...recordBase,
+      probability: null,
+      outcome: 'error',
+      error: '已保存的 API Key 无法解密，请重新填写',
+    })
     return null
   }
 
@@ -353,13 +470,26 @@ export async function decideSpamForUser(
   try {
     // 历史配置可能是在加入 SSRF 校验前保存的，调用前再校验一次
     const baseUrl = normalizeBaseUrl(row.baseUrl)
-    const { probability } = await callSystemOne(
+    const { probability, model } = await callSystemOne(
       { baseUrl, model: row.model, apiKey },
       state,
     )
-    return probability >= SPAM_PROBABILITY_THRESHOLD ? row.action : null
+    const spam = probability >= SPAM_PROBABILITY_THRESHOLD
+    await recordSpamDecision({
+      ...recordBase,
+      model,
+      probability,
+      outcome: spam ? row.action : 'ham',
+    })
+    return spam ? row.action : null
   } catch (error) {
     logError('[spam] 决策模型请求失败:', error)
+    await recordSpamDecision({
+      ...recordBase,
+      probability: null,
+      outcome: 'error',
+      error: error instanceof AppError ? error.message : '决策模型请求失败',
+    })
     return null
   }
 }

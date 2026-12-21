@@ -11,6 +11,7 @@ import {
   message,
   outboundRequest,
   session,
+  spamDecision,
   telegramBindCode,
   telegramUpdate,
   unroutedMessage,
@@ -40,6 +41,7 @@ const DELETED_MAILBOX_BATCH = 100
 const USAGE_RETENTION_DAYS = 90
 const AUDIT_RETENTION_DAYS = 365
 const USER_ACTIVITY_RETENTION_DAYS = 180
+const SPAM_DECISION_RETENTION_DAYS = 30
 const UNCERTAIN_REQUEST_RETENTION_DAYS = 90
 const SWEEP_LEASE_KEY = 'sweep:lease'
 const SWEEP_LAST_STARTED_KEY = 'sweep:last_started_at'
@@ -102,6 +104,7 @@ export interface SweepStats {
   purgedRateLimits: number
   purgedAuditLogs: number
   purgedUserActivity: number
+  purgedSpamDecisions: number
   purgedStorageObjects: number
   failedStorageObjects: number
   autoUpgraded: number
@@ -432,6 +435,17 @@ export async function sweep(): Promise<SweepStats> {
     chunk: 1_000,
   })
 
+  // 反垃圾决策记录只用于用户在设置页查看近期判定，保留 30 天足够
+  const spamDecisionCutoff = new Date(
+    now - SPAM_DECISION_RETENTION_DAYS * 24 * 3600 * 1000,
+  )
+  const purgedSpamDecisions = await deleteInChunks({
+    table: spamDecision,
+    key: spamDecision.id,
+    where: lt(spamDecision.createdAt, spamDecisionCutoff),
+    chunk: 1_000,
+  })
+
   // 孤儿 FTS 清理是全表 anti-join，每分钟跑一次在大库上很贵；
   // 正常情况下 purgeMessages 已同步删索引，这里每小时兜底一次即可。
   const lastFtsPurge = Number((await getMeta('sweep:last_fts_purge_at')) ?? 0)
@@ -470,6 +484,7 @@ export async function sweep(): Promise<SweepStats> {
     purgedRateLimits,
     purgedAuditLogs,
     purgedUserActivity,
+    purgedSpamDecisions,
     purgedStorageObjects: counters.storageObjectsDeleted,
     failedStorageObjects: counters.storageObjectsFailed,
     autoUpgraded,

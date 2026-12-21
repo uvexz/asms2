@@ -15,6 +15,7 @@ import {
   passkey,
   pushChannel,
   session,
+  spamDecision,
   spamFilter,
   telegramBindCode,
   telegramLink,
@@ -103,6 +104,8 @@ export async function purgeUserAccount(
     db.delete(outboundRequest).where(eq(outboundRequest.userId, userId)),
     // 反垃圾配置含加密的第三方 API Key，必须显式删除（不依赖级联）
     db.delete(spamFilter).where(eq(spamFilter.userId, userId)),
+    // 决策模型处理记录同样显式删除
+    db.delete(spamDecision).where(eq(spamDecision.userId, userId)),
     db.delete(telegramPush).where(eq(telegramPush.userId, userId)),
     db.delete(telegramLink).where(eq(telegramLink.userId, userId)),
     db.delete(telegramBindCode).where(eq(telegramBindCode.userId, userId)),

@@ -280,6 +280,23 @@ export const settings = {
     errTestApiKey: '请先填写 API Key',
     presetApplied: '已填入 {{name}} 的配置，补上 API Key 后即可测试',
     testSuccess: '测试成功：垃圾邮件概率 {{probability}}%',
+    decisionTitle: '决策模型处理记录',
+    decisionDesc:
+      '最近 30 天的判定结果，仅记录收件时的自动判定（不含手动「测试模型」）；请求失败或超时会自动放行。',
+    decisionRefresh: '刷新',
+    decisionLoading: '加载中…',
+    decisionLoadFailed: '读取处理记录失败',
+    decisionEmpty:
+      '还没有处理记录。启用自动屏蔽并收到邮件后，这里会列出每次模型判定的结果。',
+    decisionNoSubject: '（无主题）',
+    decisionUnknownSender: '（未知发件人）',
+    decisionProbability: '垃圾概率 {{value}}%',
+    outcomeHam: '正常邮件',
+    outcomeSpam: '移入垃圾箱',
+    outcomeTrash: '移入回收站',
+    outcomeArchive: '归档',
+    outcomeReject: '拒收',
+    outcomeError: '调用失败 · 已放行',
   },
   blocklist: {
     title: '黑名单',

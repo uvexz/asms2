@@ -274,3 +274,9 @@ export const testSpamFilterSchema = z.object({
   model: z.string().trim().max(120).optional(),
   apiKey: z.string().trim().max(400).optional(),
 })
+
+/** 决策模型处理记录分页 */
+export const listSpamDecisionsSchema = z.object({
+  limit: z.number().int().min(1).max(100).optional(),
+  offset: z.number().int().min(0).max(100_000).optional(),
+})

@@ -201,15 +201,16 @@ erDiagram
 | `domain`           | id, hostname(UK), providerConfigId, providerDomainId, **allowPermanentCreate**, **allowTempCreate**, status, receivingEnabled, sendingEnabled, isDefault*, dnsRecordsJson | 一域一商；两个 `allow*Create` 只管新建；`purpose` 已废弃                                                |
 | `webhook_endpoint` | id(URL 中的 publicId), providerConfigId, label, signingSecretEnc, enabled, eventCount                                                                                     | 一商可多端点                                                                                            |
 
-**运营（5 张）**
+**运营（6 张）**
 
-| 表                 | 关键字段                                                                                                           | 说明                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-| `daily_usage`      | userId, usageDate, sentCount, receivedCount，UK(userId,usageDate)                                                  | 日发件配额计数                |
-| `webhook_event`    | endpointId, providerEventId, type, status, payloadJson，UK(endpointId,eventId)                                     | 幂等去重 + 死信               |
-| `unrouted_message` | providerMessageId, from, to, subject, reason(`unknown/expired/domain_disabled/mailbox_disabled/provider_mismatch`) | 无法投递的墓碑，默认保留 7 天 |
-| `audit_log`        | actorUserId, action, targetType, targetId, metaJson, ip, ua                                                        | 管理操作审计                  |
-| `user_activity`    | userId, action, detailJson, ip, ua                                                                                 | 用户操作流水，180 天保留      |
+| 表                 | 关键字段                                                                                                           | 说明                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `daily_usage`      | userId, usageDate, sentCount, receivedCount，UK(userId,usageDate)                                                  | 日发件配额计数                    |
+| `webhook_event`    | endpointId, providerEventId, type, status, payloadJson，UK(endpointId,eventId)                                     | 幂等去重 + 死信                   |
+| `unrouted_message` | providerMessageId, from, to, subject, reason(`unknown/expired/domain_disabled/mailbox_disabled/provider_mismatch`) | 无法投递的墓碑，默认保留 7 天     |
+| `audit_log`        | actorUserId, action, targetType, targetId, metaJson, ip, ua                                                        | 管理操作审计                      |
+| `user_activity`    | userId, action, detailJson, ip, ua                                                                                 | 用户操作流水，180 天保留          |
+| `spam_decision`    | userId, fromAddress, subject, model, probability, outcome(`ham/spam/trash/archive/reject/error`), error, createdAt | 反垃圾决策模型处理记录，30 天保留 |
 
 ### 3.3 关键索引与约束
 
@@ -219,6 +220,7 @@ erDiagram
 - `message(thread_key)`、`(internet_message_id)`：为后续线程聚合预留。
 - `daily_usage(user_id, usage_date)` UNIQUE：配额 UPSERT 的冲突目标。
 - `user_activity(user_id, created_at)`：用户详情按用户分页倒序读；`created_at` 给保留期清理扫描。
+- `spam_decision(user_id, created_at)`：个人设置按用户倒序分页读；`(created_at)` 给 30 天保留期清理扫描。
 - `webhook_event(endpoint_id, provider_event_id)` UNIQUE：重复投递直接忽略；唯一例外是上次处理失败（`status='failed'`），此时允许服务商重投重跑并递增 `attempts`，其余状态一律按重复丢弃。
 - `user_level(name)` UNIQUE；`user_level(auto_upgrade_level_id)`：删除等级前清理指向它的自动升级配置。
 - `level_upgrade_code(code)` UNIQUE：兑换按码 O(1) 定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。
@@ -290,8 +292,9 @@ erDiagram
 2. 命中且有效 → 继续；别名邮箱 `expiresAt` 已过 → 写 `unrouted_message(expired)`；未命中 → `unknown`。
 3. 调服务商的 `getInbound()` 拉正文，超时 15s；AhaSend 的 `message.routing` 已在事件里带正文，跳过这一步。失败抛 5xx 让服务商重试。
 4. `sanitize-html` 白名单净化，生成 snippet 与纯文本。
-5. `db.batch` 写 `message` + `message_body` + `attachment` + 更新 `mailbox`（别名邮箱同时置 `retainedAt`、清空 `expiresAt`）+ 收件计数。
-6. 唯一键冲突视为重复投递，返回 200。
+5. 开启用户级反垃圾时调用 TypeSafe System One 判定（超时/失败放行），每次调用写一条 `spam_decision`（30 天保留）；命中后按配置移入垃圾箱 / 回收站 / 归档，或拒收并写 `unrouted_message(reason='spam')`。
+6. `db.batch` 写 `message` + `message_body` + `attachment` + 更新 `mailbox`（别名邮箱同时置 `retainedAt`、清空 `expiresAt`）+ 收件计数。
+7. 唯一键冲突视为重复投递，返回 200。
 
 ### 5.2 发件
 

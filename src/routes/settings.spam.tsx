@@ -19,6 +19,7 @@ import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
 import { PageSection } from '#/components/application/ui/page-section'
 import { BlocklistSection } from '#/components/settings/spam/blocklist-section'
+import { DecisionLogSection } from '#/components/settings/spam/decision-log-section'
 import { queryKeys } from '#/lib/query-keys'
 import { unwrap } from '#/lib/api'
 import { pageHead } from '#/lib/page-title'
@@ -295,6 +296,8 @@ function SpamPage() {
           ) : null}
         </div>
       </PageSection>
+
+      <DecisionLogSection />
 
       <PageSection
         title={t('spam.presetsTitle')}

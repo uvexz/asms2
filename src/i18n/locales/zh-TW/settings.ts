@@ -280,6 +280,23 @@ export const settings = {
     errTestApiKey: '請先填寫 API Key',
     presetApplied: '已填入 {{name}} 的設定，補上 API Key 後即可測試',
     testSuccess: '測試成功：垃圾郵件機率 {{probability}}%',
+    decisionTitle: '決策模型處理記錄',
+    decisionDesc:
+      '最近 30 天的判定結果，僅記錄收信時的自動判定（不含手動「測試模型」）；請求失敗或逾時會自動放行。',
+    decisionRefresh: '重新整理',
+    decisionLoading: '載入中…',
+    decisionLoadFailed: '讀取處理記錄失敗',
+    decisionEmpty:
+      '還沒有處理記錄。啟用自動封鎖並收到郵件後，這裡會列出每次模型判定的結果。',
+    decisionNoSubject: '（無主旨）',
+    decisionUnknownSender: '（未知寄件人）',
+    decisionProbability: '垃圾機率 {{value}}%',
+    outcomeHam: '正常郵件',
+    outcomeSpam: '移入垃圾匣',
+    outcomeTrash: '移入垃圾桶',
+    outcomeArchive: '封存',
+    outcomeReject: '拒收',
+    outcomeError: '呼叫失敗 · 已放行',
   },
   blocklist: {
     title: '黑名單',

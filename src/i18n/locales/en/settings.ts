@@ -309,6 +309,23 @@ export const settings = {
     errTestApiKey: 'Enter an API Key first',
     presetApplied: 'Filled in the {{name}} config. Add an API Key, then test.',
     testSuccess: 'Test succeeded: spam probability {{probability}}%',
+    decisionTitle: 'Decision model history',
+    decisionDesc:
+      'Judgement results from the last 30 days. Only automatic checks on incoming mail are recorded; the manual “Test model” button is not included. Timeouts and failed requests are allowed through.',
+    decisionRefresh: 'Refresh',
+    decisionLoading: 'Loading…',
+    decisionLoadFailed: 'Failed to load decision history',
+    decisionEmpty:
+      'No decisions yet. Once automatic blocking is enabled, each incoming message judged by the model will appear here.',
+    decisionNoSubject: '(No subject)',
+    decisionUnknownSender: '(Unknown sender)',
+    decisionProbability: 'Spam probability {{value}}%',
+    outcomeHam: 'Not spam',
+    outcomeSpam: 'Moved to spam',
+    outcomeTrash: 'Moved to trash',
+    outcomeArchive: 'Archived',
+    outcomeReject: 'Rejected',
+    outcomeError: 'Request failed · allowed',
   },
   blocklist: {
     title: 'Blocklist',

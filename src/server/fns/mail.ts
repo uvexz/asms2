@@ -9,6 +9,7 @@ import {
   blockMessageSenderSchema,
   createMailboxSchema,
   listMessagesSchema,
+  listSpamDecisionsSchema,
   removeBlockEntrySchema,
   removeInboundRuleSchema,
   saveSpamFilterSchema,
@@ -52,6 +53,7 @@ import {
 } from '#/server/mail/send'
 import {
   getSpamFilterView,
+  listSpamDecisions,
   saveSpamFilter,
   testSpamFilter,
 } from '#/server/mail/spam'
@@ -336,5 +338,14 @@ export const testSpamFilterFn = createServerFn({ method: 'POST' })
     attempt(async () => {
       const user = await requireVerifiedUser()
       return testSpamFilter(user.id, data)
+    }),
+  )
+
+export const listSpamDecisionsFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => listSpamDecisionsSchema.parse(data ?? {}))
+  .handler(async ({ data }) =>
+    attempt(async () => {
+      const user = await requireVerifiedUser()
+      return listSpamDecisions(user.id, data)
     }),
   )

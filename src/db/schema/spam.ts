@@ -1,5 +1,11 @@
 import { sql } from 'drizzle-orm'
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import {
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+} from 'drizzle-orm/sqlite-core'
 
 import { user } from './auth'
 
@@ -38,3 +44,39 @@ export const spamFilter = sqliteTable('spam_filter', {
     .default(sql`(unixepoch())`)
     .notNull(),
 })
+
+/**
+ * 决策模型处理记录：收件链路中每次调用反垃圾决策模型的结果。
+ *
+ * - outcome='ham'       模型判定为正常邮件，未做处理
+ * - outcome='spam' 等    命中垃圾邮件，按当时配置的动作处理
+ * - outcome='error'      模型请求失败（超时/网络/响应格式错误等），已按放行处理
+ *
+ * 仅保留最近 30 天，由 sweep 清理；`userId` 不设外键，账号注销时由
+ * `purgeUserAccount` 显式删除（项目不依赖级联删除）。
+ */
+export const spamDecision = sqliteTable(
+  'spam_decision',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    fromAddress: text('from_address').notNull(),
+    subject: text('subject'),
+    model: text('model'),
+    /** 模型返回的垃圾邮件概率；请求失败时为 null */
+    probability: real('probability'),
+    outcome: text('outcome', {
+      enum: ['ham', 'spam', 'trash', 'archive', 'reject', 'error'],
+    }).notNull(),
+    /** 失败原因（已脱敏，不存上游响应体） */
+    error: text('error'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .default(sql`(unixepoch())`)
+      .notNull(),
+  },
+  (table) => [
+    index('spam_decision_user_created_idx').on(table.userId, table.createdAt),
+    // sweep 按时间清理过期记录
+    index('spam_decision_created_idx').on(table.createdAt),
+  ],
+)
