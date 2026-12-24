@@ -21,10 +21,7 @@ import type {
 import { isUniqueConstraintError, logError } from '#/server/errors'
 import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilities } from '#/server/levels'
-import {
-  getSiteSettings,
-  isEmailVerificationSatisfied,
-} from '#/server/settings'
+import { getSiteSettings } from '#/server/settings'
 import { notifyInboundPush } from '#/server/push/notify'
 import { notifyInboundMessage } from '#/server/telegram/notify'
 import {
@@ -220,15 +217,38 @@ export async function ingestInbound(params: {
     .where(inArray(mailbox.address, lookupAddresses))
 
   const byAddress = new Map(candidates.map((row) => [row.mailbox.address, row]))
-  const matched = recipients
-    .map((item) => {
-      const fallback = adminFallback.get(item.address)
-      // 保留前缀统一转投同域名 admin@；admin@ 不存在时按 unrouted 处理，
-      // 不能因为管理员恰好注册了 postmaster@ 就绕过转发规则。
-      if (fallback) return byAddress.get(fallback)
-      return byAddress.get(item.address)
-    })
-    .find(Boolean)
+  const nowMs = Date.now()
+
+  // 单个候选不可投递的原因；返回 null 表示可投递。判定顺序与历史单收件人分支一致，
+  // 保证「全部候选不可投递」时 unrouted 原因码与旧行为完全兼容。
+  const blockReason = (
+    row: (typeof candidates)[number],
+  ): UnroutedReason | null => {
+    const box = row.mailbox
+    // 一域一商：只接受域名当前绑定的服务商推来的邮件，
+    // 防止共享账号（如 Resend 团队级 Webhook）往本站任意域名注入来信
+    if (row.domainProviderConfigId !== providerConfigId) {
+      return 'provider_mismatch'
+    }
+    if (row.domainStatus !== 'verified') return 'domain_disabled'
+    if (!row.domainReceivingEnabled) return 'domain_disabled'
+    if (box.status === 'disabled' || box.status === 'deleted') {
+      return 'mailbox_disabled'
+    }
+    if (box.status === 'expired') return 'expired'
+    if (row.banned) return 'account_disabled'
+    if (!row.emailVerified && settings.emailVerificationRequired) {
+      return 'account_disabled'
+    }
+    if (
+      box.kind === 'temp' &&
+      box.expiresAt !== null &&
+      box.expiresAt.getTime() <= nowMs
+    ) {
+      return 'expired'
+    }
+    return null
+  }
 
   const unrouted = async (
     reason: UnroutedReason,
@@ -247,32 +267,24 @@ export async function ingestInbound(params: {
     return { status: 'unrouted', reason }
   }
 
-  if (!matched) return unrouted('unknown')
+  // 同一封信命中多个本站地址时只投第一个「可投递」邮箱，其余记在 to_json。
+  // 不能直接用 find(Boolean) 取第一个存在的行：排在前面但已过期（grace 期内未墓碑化）
+  // 或被停用的邮箱会把后面有效的本站收件人一起拖进 unrouted。
+  const resolved = recipients
+    .map((item) => {
+      const fallback = adminFallback.get(item.address)
+      // 保留前缀统一转投同域名 admin@；admin@ 不存在时不回退去投普通前缀本身。
+      if (fallback) return byAddress.get(fallback)
+      return byAddress.get(item.address)
+    })
+    .filter((row) => row !== undefined)
+  const matched = resolved.find((row) => blockReason(row) === null)
+
+  if (!matched) {
+    const first = resolved.at(0)
+    return unrouted(first ? (blockReason(first) ?? 'unknown') : 'unknown')
+  }
   const target = matched.mailbox
-
-  // 一域一商：只接受域名当前绑定的服务商推来的邮件，
-  // 防止共享账号（如 Resend 团队级 Webhook）往本站任意域名注入来信
-  if (matched.domainProviderConfigId !== providerConfigId) {
-    return unrouted('provider_mismatch')
-  }
-  if (matched.domainStatus !== 'verified') {
-    return unrouted('domain_disabled')
-  }
-  if (!matched.domainReceivingEnabled) return unrouted('domain_disabled')
-  if (target.status === 'disabled') return unrouted('mailbox_disabled')
-  if (matched.banned) return unrouted('account_disabled')
-  if (!(await isEmailVerificationSatisfied(matched.emailVerified))) {
-    return unrouted('account_disabled')
-  }
-  if (target.status === 'deleted') return unrouted('mailbox_disabled')
-
-  if (
-    target.kind === 'temp' &&
-    target.expiresAt !== null &&
-    target.expiresAt.getTime() <= Date.now()
-  ) {
-    return unrouted('expired')
-  }
 
   // 幂等：同一服务商邮件 ID 只入库一次
   const seen = await db

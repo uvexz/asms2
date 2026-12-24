@@ -46,6 +46,8 @@ vi.mock('#/server/storage/s3', () => ({
 
 const { sweep, acquireSweepLease, releaseSweepLease } =
   await import('#/server/jobs/sweep')
+const { getSiteSettings } = await import('#/server/settings')
+const { createMailbox } = await import('#/server/mail/mailbox')
 
 const MAILBOX = 'mb_sweep'
 /** 远早于任何 trashRetentionDays 默认值 */
@@ -234,5 +236,54 @@ describe('sweep 清理完整性', () => {
       )
     ).rows[0]
     expect(Number(row.value)).toBeGreaterThan(0)
+  })
+})
+
+describe('过期别名冷却期从墓碑化起算', () => {
+  it('grace 时长不小于冷却时长时，墓碑化后地址仍在冷却期内', async () => {
+    const before = await getSiteSettings(true)
+    await client.execute({
+      sql: 'UPDATE site_settings SET temp_grace_minutes = 1440, temp_cooldown_hours = 24 WHERE id = ?',
+      args: [before.id],
+    })
+    await getSiteSettings(true)
+    await client.execute(
+      `UPDATE domain SET status = 'verified', receiving_enabled = 1, allow_temp_create = 1 WHERE id = '${TEST_DOMAIN}'`,
+    )
+
+    try {
+      const expiredAt = Math.floor(Date.now() / 1000) - 25 * 3600
+      await client.execute({
+        sql: `INSERT INTO mailbox (id, user_id, domain_id, local_part, address, kind, status, expires_at)
+              VALUES ('mb_cooldown_check', ?, ?, 'oldtemplocal', 'oldtemplocal@t.local', 'temp', 'active', ?)`,
+        args: [TEST_USER, TEST_DOMAIN, expiredAt],
+      })
+
+      await sweep()
+
+      const row = (
+        await client.execute(
+          "SELECT status, deleted_at FROM mailbox WHERE id = 'mb_cooldown_check'",
+        )
+      ).rows[0]
+      expect(row.status).toBe('deleted')
+      // deleted_at 应为本次实际删除时间，而不是回推 24 小时的 graceCutoff
+      expect(Number(row.deleted_at)).toBeGreaterThanOrEqual(
+        Math.floor(Date.now() / 1000) - 60,
+      )
+
+      await expect(
+        createMailbox(TEST_USER, {
+          kind: 'temp',
+          localPart: 'oldtemplocal',
+        }),
+      ).rejects.toMatchObject({ code: 'address_taken', status: 409 })
+    } finally {
+      await client.execute({
+        sql: 'UPDATE site_settings SET temp_grace_minutes = ?, temp_cooldown_hours = ? WHERE id = ?',
+        args: [before.tempGraceMinutes, before.tempCooldownHours, before.id],
+      })
+      await getSiteSettings(true)
+    }
   })
 })

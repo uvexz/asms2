@@ -103,7 +103,7 @@ describe('Cloudflare Email Routing 适配器', () => {
     if (event.kind !== 'inbound') throw new Error('expected inbound event')
     expect(event.data.providerMessageId).toContain('msg-1@example.com')
     expect(event.data.from).toBe('Alice <alice@example.com>')
-    expect(event.data.to).toEqual(['inbox@t.local', 'other@t.local'])
+    expect(event.data.to).toEqual(['inbox@t.local'])
     expect(event.data.cc).toEqual(['other@t.local'])
     expect(event.data.subject).toBe('Hello Worker')
     expect(event.data.content).toMatchObject({

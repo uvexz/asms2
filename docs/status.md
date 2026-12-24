@@ -293,3 +293,15 @@
 - **页面**：个人设置 → 反垃圾新增「决策模型处理记录」，按时间倒序分页展示最近 30 天记录（每页 20 条），显示时间、主题、发件人、概率、模型与处理结果，支持刷新。手动「测试模型」不写入记录。
 - **清理**：sweep 按 30 天保留期分批删除 `spam_decision`；账号注销显式删除该用户的记录。
 - **测试**：新增 `tests/db/spam-decision.test.ts`（ham / 命中动作 / 请求失败 / 分页与用户隔离），账号注销用例补充记录清理断言。
+
+## 27. 2026-12-24 审查修复与 Cloudflare 本地闭环测试
+
+无新迁移。依赖变更：`better-auth`、`@better-auth/api-key`、`@better-auth/passkey` 升级到 `1.7.32`（用 bun）。
+
+- **别名冷却期起算**：`sweep` 对过期别名做墓碑化时 `deletedAt` 改为实际删除时刻，不再回推 `graceCutoff`。此前当 `tempGraceMinutes >= tempCooldownHours * 60` 时，冷却期会在墓碑化瞬间归零、地址立即可被重新注册。
+- **多收件人路由**：`ingestInbound` 从命中候选里选第一个「可投递」的邮箱，前面已过期（grace 期内未墓碑化）或被停用的邮箱不再把后面的有效收件人一起拖进 `unrouted`；所有候选不可投递时按第一个候选原因返回，保持单收件人原因码不变。
+- **SSRF IPv6 校验**：`isPrivateHost` 改为完整 IPv6 分组解析，补齐 `fe80::/10`（不再只匹配 `fe80` 前缀）、`::/96`（含 WHATWG 压缩后的 IPv4-compatible 如 `::7f00:1`）、站点本地 `fec0::/10`、组播 `ff00::/8`，以及嵌入私网 IPv4 的 NAT64（`64:ff9b::/96`）和 6to4（`2002::/16`）地址；解析失败的含冒号地址 fail closed。
+- **Cloudflare 适配器**：`to` 只包含信封收件人和 MIME `To`（不再混入 `Cc`），修正 `to_json` 把抄送人显示成收件人的问题。
+- **测试与验证**：
+  - 新增 `tests/db/sweep-purge.test.ts`（grace ≥ cooldown 冷却回归）、`tests/db/webhook.test.ts`（多收件人跳过过期/停用候选、全不可投递原因码）3 条、`tests/unit/provider-url.test.ts`（IPv4/IPv6 SSRF 边界）6 条。
+  - 新增 `tests/db/cloudflare-e2e.test.ts`：在 VM 中真实执行 `buildCloudflareWorkerCode()` 生成的 Worker JS，拦截其带真实 HMAC 签名的 `fetch` 请求送入 `processWebhook`，覆盖验签通过 → `postal-mime` 解析 → HTML 净化 → 别名首封永久保留（`retainedAt` 写入、`expiresAt` 置空）→ `to`/`cc` 分离 → 重投去重、错误密钥验签失败、超限 `setReject` 不外呼共 3 条。**注意**：这仍是本地闭环联调，不等于真实 Cloudflare 云端 Email Routing 投递；上线前仍需按 [cloudflare](./providers/cloudflare.md) 用真实域名部署 Worker 实测一次（§2 中「七家完整服务商和 Cloudflare 未全部真实联调」的结论不变）。

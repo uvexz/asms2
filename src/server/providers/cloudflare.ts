@@ -254,16 +254,11 @@ export const cloudflareProvider: MailProvider = {
     )
 
     const from = mailboxAddress(parsed.from) ?? envelopeFrom
-    // 把信封收件人、To 和 Cc 一并交给业务层，保持「一封邮件命中多个本站地址
-    // 时只投第一个」的规则；Cloudflare 对同一封信按信封收件人分别调用 Worker，
-    // 同一 Message-ID 会在业务层按 providerMessageId 去重。
-    const to = Array.from(
-      new Set([
-        envelopeTo,
-        ...addressesOf(parsed.to),
-        ...addressesOf(parsed.cc),
-      ]),
-    )
+    // 信封收件人 + To 交给业务层做「一封邮件命中多个本站地址时只投第一个」的路由；
+    // Cc 单独放在 cc 字段，不能并入 to（否则 to_json 会把抄送人重复显示成收件人）。
+    // Cloudflare 对同一封信的多个信封收件人分别调用 Worker，webhook-id 取 Message-ID，
+    // 第二次及后续同 Message-ID 的投递会在 webhook_event 层按重复事件去重。
+    const to = Array.from(new Set([envelopeTo, ...addressesOf(parsed.to)]))
     const cc = addressesOf(parsed.cc)
     const bcc = addressesOf(parsed.bcc)
     const subject = asString(parsed.subject) ?? asString(headerMap['subject'])

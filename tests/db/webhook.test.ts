@@ -67,7 +67,7 @@ beforeEach(async () => {
 function inbound(
   eventId: string,
   providerMessageId: string,
-  to = 'inbox@t.local',
+  to: string | string[] = 'inbox@t.local',
 ) {
   return JSON.stringify({
     eventId,
@@ -76,7 +76,7 @@ function inbound(
     data: {
       providerMessageId,
       from: 'alice@example.com',
-      to: [to],
+      to: Array.isArray(to) ? to : [to],
       subject: 'hello',
     },
   })
@@ -134,6 +134,81 @@ describe('Webhook 处理', () => {
     await deliver(inbound('e5', 'pm5', 'nobody@t.local'))
     expect(await count('message')).toBe(0)
     expect(await count('unrouted_message')).toBe(1)
+  })
+
+  it('排在前面但已过期的别名邮箱不阻挡后面的有效收件人', async () => {
+    await client.execute({
+      sql: `INSERT INTO mailbox (id, user_id, domain_id, local_part, address, kind, status, expires_at)
+            VALUES ('mb_exp_first', ?, ?, 'expfirst1', 'expfirst1@t.local', 'temp', 'active', unixepoch() - 60)`,
+      args: [TEST_USER, TEST_DOMAIN],
+    })
+
+    const res = await deliver(
+      inbound('e5_exp', 'pm5_exp', ['expfirst1@t.local', 'inbox@t.local']),
+    )
+    expect(res.results[0]).toMatchObject({ outcome: { status: 'stored' } })
+    const row = (
+      await client.execute(
+        `SELECT mailbox_id, to_json FROM message WHERE provider_message_id = 'pm5_exp'`,
+      )
+    ).rows[0]
+    expect(row.mailbox_id).toBe(MAILBOX)
+    expect(JSON.parse(String(row.to_json))).toEqual([
+      'expfirst1@t.local',
+      'inbox@t.local',
+    ])
+    // 未投给过期别名，它不能被保留
+    const expiredRow = (
+      await client.execute(
+        `SELECT retained_at FROM mailbox WHERE id = 'mb_exp_first'`,
+      )
+    ).rows[0]
+    expect(expiredRow.retained_at).toBeNull()
+  })
+
+  it('排在前面但被停用的邮箱不阻挡后面的有效收件人', async () => {
+    await client.execute({
+      sql: `INSERT INTO mailbox (id, user_id, domain_id, local_part, address, kind, status)
+            VALUES ('mb_disabled_first', ?, ?, 'disabledfirst', 'disabledfirst@t.local', 'permanent', 'disabled')`,
+      args: [TEST_USER, TEST_DOMAIN],
+    })
+
+    await deliver(
+      inbound('e5_dis', 'pm5_dis', ['disabledfirst@t.local', 'inbox@t.local']),
+    )
+    const row = (
+      await client.execute(
+        `SELECT mailbox_id FROM message WHERE provider_message_id = 'pm5_dis'`,
+      )
+    ).rows[0]
+    expect(row.mailbox_id).toBe(MAILBOX)
+  })
+
+  it('所有命中的候选都不可投递时返回第一个候选的 unrouted 原因', async () => {
+    await client.execute({
+      sql: `INSERT INTO mailbox (id, user_id, domain_id, local_part, address, kind, status, expires_at)
+            VALUES ('mb_exp_only', ?, ?, 'exponly1', 'exponly1@t.local', 'temp', 'active', unixepoch() - 60)`,
+      args: [TEST_USER, TEST_DOMAIN],
+    })
+    await client.execute({
+      sql: `INSERT INTO mailbox (id, user_id, domain_id, local_part, address, kind, status)
+            VALUES ('mb_dis_only', ?, ?, 'disconly1', 'disconly1@t.local', 'permanent', 'disabled')`,
+      args: [TEST_USER, TEST_DOMAIN],
+    })
+
+    const res = await deliver(
+      inbound('e5_none', 'pm5_none', ['exponly1@t.local', 'disconly1@t.local']),
+    )
+    expect(res.results[0]).toMatchObject({
+      outcome: { status: 'unrouted', reason: 'expired' },
+    })
+    expect(await count('message')).toBe(0)
+    const unrouted = (
+      await client.execute(
+        `SELECT reason FROM unrouted_message WHERE provider_message_id = 'pm5_none'`,
+      )
+    ).rows[0]
+    expect(unrouted.reason).toBe('expired')
   })
 
   it('URL 中的服务商类型与端点不一致 → 400', async () => {

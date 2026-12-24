@@ -94,7 +94,7 @@ Worker 和本站之间走 Standard Webhooks 头：
 去重分两层：
 
 - Webhook 事件按 `(endpointId, providerEventId)` 去重，`providerEventId` 就是 `webhook-id`。
-- 邮件按 `(providerConfigId, providerMessageId)` 幂等。`providerMessageId` 取解析后的 `Message-ID`，没有就用「信封 from/to + 主题 + 日期 + 正文/附件摘要」的 SHA-256 稳定哈希。Cloudflare 对同一封多收件人邮件会按信封收件人分别调 Worker，这一步按同一个 `Message-ID` 合并，跟本站「一封邮件命中多个本站地址时只投第一个」的规则一致。
+- 邮件按 `(providerConfigId, providerMessageId)` 幂等。`providerMessageId` 取解析后的 `Message-ID`，没有就用「信封 from/to + 主题 + 日期 + 正文/附件摘要」的 SHA-256 稳定哈希。Cloudflare 对同一封多收件人邮件会按信封收件人分别调 Worker，而 Worker 的 `webhook-id` 优先取 `Message-ID`：第二个及后续同 `Message-ID` 的投递会在 webhook_event 层作为重复事件跳过（第一层就合并），只投第一个可投递的本站地址，跟本站「一封邮件命中多个本站地址时只投第一个」的规则一致。注意由此带来的细节：如果第二个信封收件人是 BCC（不在 MIME `To`/`Cc` 头里），它的地址不会出现在已投递邮件的 `to_json` 中。
 
 > 已知限制：发件方如果复用同一个 `Message-ID` 发不同内容，本站会当成重复邮件把后一封丢掉。这是 Cloudflare 没有独立服务商邮件 ID 的代价。
 
@@ -116,7 +116,7 @@ Worker 请求体：
 - `html` / `text`：来自 MIME 正文；入库前照样过 `sanitizeEmailHtml()`。
 - `headers`：统一成小写键的对象，重复头用 `, ` 合并。
 - `attachments`：每个附件带 `inlineBase64`（原始大小、文件名、MIME、`contentId`）。入库时先存元数据，开了附件存储后转存到 S3；附件元数据最多取前 100 个。
-- 路由收件人：信封 `From` / `To`（`message.from` / `message.to`）加上 MIME `To` / `Cc` 里的地址，按顺序去重；`Cc` / `Bcc` 单独写进邮件字段。
+- 路由收件人（`to`）：信封收件人（`message.to`）加上 MIME `To` 里的地址，按顺序去重；发件人 `from` 取 MIME `From`（没有时回退信封 `message.from`）。MIME `Cc` 单独写进 `cc`，`Bcc` 写进 `bcc`——CC 地址不会混入 `to` / `to_json` 里重复展示成直接收件人。
 
 请求体大小上限沿用本站 Webhook 的 `MAX_BODY_CHARS = 5_000_000`。Worker 已经用 3.5MB 的原始大小上限保证 base64 之后还装得下。Cloudflare 自己 25MiB 的入站邮件上限在本站碰不到。
 

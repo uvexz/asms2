@@ -180,7 +180,9 @@ export async function sweep(): Promise<SweepStats> {
         id: box.id,
         address: box.address,
         kind: 'temp',
-        deletedAt: graceCutoff,
+        // 冷却期从墓碑实际写入时刻起算：若回推成 graceCutoff（now - tempGraceMinutes），
+        // 一旦 grace >= 冷却时长，地址会在墓碑化瞬间跳过冷却直接可注册。
+        deletedAt: new Date(now),
       })
     }
   }
