@@ -75,14 +75,6 @@ function Mark() {
   )
 }
 
-function Mono({ children }: { children: ReactNode }) {
-  return (
-    <span dir="ltr" className="font-mono text-body-2-medium text-text-primary">
-      {children}
-    </span>
-  )
-}
-
 const CTA_CLASS = cx(
   buttonStyles.base,
   buttonStyles.size.medium,
@@ -288,10 +280,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
             copy={
               <>
                 <p>{t('landing.telegramP1')}</p>
-                <p>
-                  {t('landing.telegramP2')} <Mono>/new</Mono>{' '}
-                  <Mono>/list</Mono>
-                </p>
+                <p>{t('landing.telegramP2')}</p>
               </>
             }
           >
