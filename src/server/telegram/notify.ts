@@ -11,6 +11,7 @@ import {
   telegramPush,
   user,
 } from '#/db/schema'
+import { resolveUserCapabilities } from '#/server/levels'
 import {
   getSiteSettings,
   isEmailVerificationSatisfied,
@@ -48,6 +49,9 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
         kind: mailbox.kind,
         banned: user.banned,
         emailVerified: user.emailVerified,
+        levelId: user.levelId,
+        mailboxLimit: user.mailboxLimit,
+        sendLimit: user.sendLimit,
       })
       .from(message)
       .innerJoin(mailbox, eq(mailbox.id, message.mailboxId))
@@ -102,6 +106,15 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
   ).at(0)?.text
 
   const settings = await getSiteSettings()
+  const caps = await resolveUserCapabilities({
+    levelId: row.levelId,
+    mailboxLimit: row.mailboxLimit,
+    sendLimit: row.sendLimit,
+  })
+  // 只有真的能发件时才提示「回复即可回信」：等级必须允许发信，
+  // 别名邮箱还受管理员站点开关 allowTempSend 限制
+  const canReply =
+    caps.allowSend && (row.kind === 'permanent' || settings.allowTempSend)
   const siteUrl = (
     settings.siteUrl ??
     process.env.BETTER_AUTH_URL ??
@@ -126,7 +139,7 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
         timezone: settings.timezone,
         code: extractVerificationCode(row.subject, row.snippet, bodyText),
         locale,
-      }) + `\n\n<i>↩️ ${t('telegram:status.replyHint')}</i>`
+      }) + (canReply ? `\n\n<i>↩️ ${t('telegram:status.replyHint')}</i>` : '')
 
     const keyboard: InlineKeyboard = [
       [

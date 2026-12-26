@@ -138,7 +138,7 @@ curl -s "https://api.telegram.org/bot<TOKEN>/getWebhookInfo" | jq
 
 只支持**回复已收到的邮件**，不支持在 Telegram 里新写邮件。
 
-- 每条新邮件推送末尾带提示「直接回复这条消息即可回信」。推送成功后写入 `telegram_push`（`chat_id` + Telegram `message_id` → 站内邮件 id）。
+- 推送末尾只在**该邮箱当前允许发件**时附带「直接回复这条消息即可回信」提示：用户等级需允许发信，别名邮箱还需站点开启 `allowTempSend`。推送成功后写入 `telegram_push`（`chat_id` + Telegram `message_id` → 站内邮件 id）。
 - 在私聊里对推送消息点「回复」并输入文字，机器人会：
   1. 检查会话已绑定、账号未封禁、邮箱验证满足要求（与其它命令一致）；
   2. 校验原邮件属于该账号、是入站邮件、所在邮箱为 active；别名邮箱只有在站点开启 `allowTempSend` 时才能回信；
