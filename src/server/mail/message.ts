@@ -1,4 +1,15 @@
-import { and, desc, eq, gt, inArray, lt, ne, or, sql } from 'drizzle-orm'
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { attachment, mailbox, message, messageBody } from '#/db/schema'
@@ -27,6 +38,8 @@ export interface MessageFilters {
   q?: string
   cursor?: string
   limit?: number
+  /** 调用方已在外层校验过 mailboxId 归属时置 true，跳过空结果后的二次归属查询 */
+  mailboxChecked?: boolean
 }
 
 export interface MessageListItem {
@@ -282,8 +295,9 @@ export async function listMessages(
   })
 
   const last = items.at(-1)
-  // 空结果时补一次归属校验，区分「邮箱不存在」和「这个邮箱没有邮件」
-  if (filters.mailboxId && items.length === 0) {
+  // 空结果时补一次归属校验，区分「邮箱不存在」和「这个邮箱没有邮件」；
+  // 外层已校验过邮箱归属时（如 /api/v1/messages）跳过这次重复往返。
+  if (filters.mailboxId && !filters.mailboxChecked && items.length === 0) {
     await getMailboxOrThrow(userId, filters.mailboxId, {
       allowExpired: true,
       allowDisabled: true,
@@ -316,17 +330,17 @@ export async function getMessage(
   messageId: string,
   options: { includeHeaders?: boolean } = {},
 ) {
-  const row = (
-    await db
+  // 扁平 select：Drizzle 对 leftJoin 嵌套对象的 nullifyMap 启发式会在首列 html_sanitized 为 null
+  // 时把纯文本邮件的整个 body（含 textBody）一并置 null，这里顺带避开。
+  const [rows, attachments] = await db.batch([
+    db
       .select({
         message: message,
-        // 列表/详情不需要已废弃的 htmlRaw；headersJson 只在显式要求时返回，
-        // 避免每封邮件把大段原始头从库里拖出来。
-        body: {
-          htmlSanitized: messageBody.htmlSanitized,
-          textBody: messageBody.textBody,
-          headersJson: messageBody.headersJson,
-        },
+        htmlSanitized: messageBody.htmlSanitized,
+        textBody: messageBody.textBody,
+        headersJson: options.includeHeaders
+          ? messageBody.headersJson
+          : sql<string | null>`null`,
         mailboxAddress: mailbox.address,
         mailboxKind: mailbox.kind,
       })
@@ -341,18 +355,21 @@ export async function getMessage(
           visibleMailboxFilter(),
         ),
       )
-      .limit(1)
-  ).at(0)
+      .limit(1),
+    db
+      .select({
+        id: attachment.id,
+        filename: attachment.filename,
+        contentType: attachment.contentType,
+        size: attachment.size,
+        isInline: attachment.isInline,
+      })
+      .from(attachment)
+      .where(eq(attachment.messageId, messageId)),
+  ])
 
+  const row = rows.at(0)
   if (!row) throw new AppError('not_found', '邮件不存在', 404)
-
-  const attachments =
-    row.message.attachmentCount > 0
-      ? await db
-          .select()
-          .from(attachment)
-          .where(eq(attachment.messageId, messageId))
-      : []
 
   const attachmentDownload =
     attachments.length > 0 && (await isAttachmentDownloadEnabled())
@@ -362,8 +379,8 @@ export async function getMessage(
     attachmentDownload,
     mailboxAddress: row.mailboxAddress,
     mailboxKind: row.mailboxKind,
-    html: row.body?.htmlSanitized ?? null,
-    text: row.body?.textBody ?? null,
+    html: row.htmlSanitized ?? null,
+    text: row.textBody ?? null,
     to: JSON.parse(m.toJson) as string[],
     cc: m.ccJson ? (JSON.parse(m.ccJson) as string[]) : [],
     bcc: m.bccJson ? (JSON.parse(m.bccJson) as string[]) : [],
@@ -379,7 +396,7 @@ export async function getMessage(
     })),
     ...(options.includeHeaders
       ? {
-          headers: parseStoredHeaders(row.body?.headersJson),
+          headers: parseStoredHeaders(row.headersJson),
         }
       : {}),
   }
@@ -423,10 +440,17 @@ export interface UpdateMessageResult {
 /**
  * 一次写操作覆盖已读/星标/移动三种变更，避免 RPC 里串行跑多条 UPDATE。
  */
+export interface UpdateMessageScope {
+  /** API Key 作用域：限定单个邮箱或限定邮箱类型；直接在 UPDATE 的 WHERE 中生效 */
+  mailboxId?: string
+  mailboxKind?: MailboxKind
+}
+
 export async function updateMessage(
   userId: string,
   messageId: string,
   patch: MessagePatch,
+  scope: UpdateMessageScope = {},
 ): Promise<UpdateMessageResult> {
   const values: MessagePatch = {}
   if (typeof patch.isRead === 'boolean') values.isRead = patch.isRead
@@ -442,7 +466,16 @@ export async function updateMessage(
       ? {}
       : { trashedAt: values.folder === 'trash' ? new Date() : null }
 
-  const result = await db
+  const scopeConditions = [
+    eq(mailbox.id, message.mailboxId),
+    eq(mailbox.userId, userId),
+  ]
+  if (scope.mailboxId) scopeConditions.push(eq(mailbox.id, scope.mailboxId))
+  if (scope.mailboxKind) {
+    scopeConditions.push(eq(mailbox.kind, scope.mailboxKind))
+  }
+
+  const updateStmt = db
     .update(message)
     .set({ ...values, ...trashPatch })
     .where(
@@ -450,37 +483,82 @@ export async function updateMessage(
         eq(message.id, messageId),
         eq(message.userId, userId),
         visibleMailboxCondition(),
+        scope.mailboxId || scope.mailboxKind
+          ? exists(
+              db
+                .select({ id: mailbox.id })
+                .from(mailbox)
+                .where(and(...scopeConditions)),
+            )
+          : undefined,
       ),
     )
     .returning({ id: message.id, mailboxId: message.mailboxId })
-  if (result.length === 0) throw new AppError('not_found', '邮件不存在', 404)
+
+  const changesUnread =
+    values.isRead !== undefined || values.folder !== undefined
+
+  // 远程库下 UPDATE 与未读统计合并到一次 pipeline 往返；子查询用别名 t 避免遮蔽外层 message。
+  // 外层未拿到 affected 前也能统计：按 messageId 反查所属 mailbox_id。
+  let result: { id: string; mailboxId: string }[]
+  let unreadRows: { count: number }[] = []
+  if (changesUnread) {
+    const [updated, counted] = await db.batch([
+      updateStmt,
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(message)
+        .where(
+          and(
+            sql`${message.mailboxId} = (select t.mailbox_id from "message" t where t.id = ${messageId} limit 1)`,
+            eq(message.folder, 'inbox'),
+            eq(message.isRead, false),
+          ),
+        ),
+    ])
+    result = updated
+    unreadRows = counted
+  } else {
+    result = await updateStmt
+  }
+
+  if (result.length === 0) {
+    // 带作用域限制时区分「越出 Key 作用域」与「邮件不存在/已隐藏」，保持原有 403 / 404 语义；
+    // 只在失败的少数路径执行一次轻量列查询，不读取正文。
+    if (scope.mailboxId || scope.mailboxKind) {
+      const ownerRow = (
+        await db
+          .select({ id: message.id })
+          .from(message)
+          .where(
+            and(
+              eq(message.id, messageId),
+              eq(message.userId, userId),
+              visibleMailboxCondition(),
+            ),
+          )
+          .limit(1)
+      ).at(0)
+      if (ownerRow) {
+        throw new AppError('forbidden', '该 API Key 无权访问此邮件', 403)
+      }
+    }
+    throw new AppError('not_found', '邮件不存在', 404)
+  }
 
   const affected = result[0]
   publishUserEvent(userId, {
     type: 'mail.changed',
     messageId,
   })
-  const changesUnread =
-    values.isRead !== undefined || values.folder !== undefined
+
   if (!changesUnread) {
     return { mailboxId: affected.mailboxId, unreadCount: null }
   }
 
-  // 与 listMailboxes 的未读口径保持一致：只算收件箱里的未读
-  const rows = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(message)
-    .where(
-      and(
-        eq(message.mailboxId, affected.mailboxId),
-        eq(message.folder, 'inbox'),
-        eq(message.isRead, false),
-      ),
-    )
-
   return {
     mailboxId: affected.mailboxId,
-    unreadCount: Number(rows[0]?.count ?? 0),
+    unreadCount: Number(unreadRows[0]?.count ?? 0),
   }
 }
 
@@ -519,30 +597,31 @@ export async function listThread(
     visibleMailboxCondition(),
   )
 
-  const totalRow = (
-    await db
+  // 总数与最近 50 条同条件、互不依赖，用一次 batch pipeline 取回
+  const [totalRows, rows] = await db.batch([
+    db
       .select({ count: sql<number>`count(*)` })
       .from(message)
+      .where(conditions),
+    db
+      .select({
+        id: message.id,
+        direction: message.direction,
+        folder: message.folder,
+        fromName: message.fromName,
+        fromAddress: message.fromAddress,
+        snippet: message.snippet,
+        isRead: message.isRead,
+        receivedAt: message.receivedAt,
+        createdAt: message.createdAt,
+      })
+      .from(message)
       .where(conditions)
-  ).at(0)
-
-  const rows = await db
-    .select({
-      id: message.id,
-      direction: message.direction,
-      folder: message.folder,
-      fromName: message.fromName,
-      fromAddress: message.fromAddress,
-      snippet: message.snippet,
-      isRead: message.isRead,
-      receivedAt: message.receivedAt,
-      createdAt: message.createdAt,
-    })
-    .from(message)
-    .where(conditions)
-    // 长会话只保留最近 50 封；先倒序截断，再反转成正序展示
-    .orderBy(desc(message.receivedAt), desc(message.id))
-    .limit(50)
+      // 长会话只保留最近 50 封；先倒序截断，再反转成正序展示
+      .orderBy(desc(message.receivedAt), desc(message.id))
+      .limit(50),
+  ])
+  const totalRow = totalRows.at(0)
 
   const items = rows.reverse().map((row) => ({
     id: row.id,

@@ -136,7 +136,7 @@ function sliceRecord(value: string | null | undefined, max: number) {
  * 写入一条决策记录。记录只是观测信息，任何失败都不能影响收件主链路，
  * 因此内部吞掉异常只记日志。
  */
-async function recordSpamDecision(input: {
+interface SpamDecisionRecordInput {
   userId: string
   fromAddress: string
   subject: string | null
@@ -144,19 +144,31 @@ async function recordSpamDecision(input: {
   probability: number | null
   outcome: SpamDecisionOutcome
   error?: string | null
-}): Promise<void> {
+}
+
+function buildSpamDecisionInsert(input: SpamDecisionRecordInput) {
+  return db.insert(spamDecision).values({
+    id: idPart(),
+    userId: input.userId,
+    fromAddress: input.fromAddress.slice(0, MAX_RECORD_ADDRESS_CHARS),
+    subject: sliceRecord(input.subject, MAX_RECORD_SUBJECT_CHARS),
+    model: sliceRecord(input.model, MAX_RECORD_MODEL_CHARS),
+    probability: input.probability,
+    outcome: input.outcome,
+    error: sliceRecord(input.error, MAX_RECORD_ERROR_CHARS),
+    createdAt: new Date(),
+  })
+}
+
+export type SpamDecisionInsertStatement = ReturnType<
+  typeof buildSpamDecisionInsert
+>
+
+async function recordSpamDecision(
+  input: SpamDecisionRecordInput,
+): Promise<void> {
   try {
-    await db.insert(spamDecision).values({
-      id: idPart(),
-      userId: input.userId,
-      fromAddress: input.fromAddress.slice(0, MAX_RECORD_ADDRESS_CHARS),
-      subject: sliceRecord(input.subject, MAX_RECORD_SUBJECT_CHARS),
-      model: sliceRecord(input.model, MAX_RECORD_MODEL_CHARS),
-      probability: input.probability,
-      outcome: input.outcome,
-      error: sliceRecord(input.error, MAX_RECORD_ERROR_CHARS),
-      createdAt: new Date(),
-    })
+    await buildSpamDecisionInsert(input)
   } catch (error) {
     logError('[spam] 写入决策处理记录失败:', error)
   }
@@ -420,6 +432,14 @@ async function callSystemOne(
  * 未启用 / 未配置 / 请求失败 / 超时 / 解析失败都返回 null（fail-open），
  * 保证反垃圾能力异常时不影响正常收件。
  */
+export interface DecideSpamOptions {
+  /**
+   * 收集待写入的 INSERT 语句而不立即执行，供 ingest 在主邮件落库后统一批量写。
+   * 不传时保持原行为：内部直接写入并吞掉异常。
+   */
+  collectStatement?: (stmt: SpamDecisionInsertStatement) => void
+}
+
 export async function decideSpamForUser(
   userId: string,
   input: {
@@ -428,6 +448,7 @@ export async function decideSpamForUser(
     subject: string
     text: string
   },
+  options: DecideSpamOptions = {},
 ): Promise<SpamAction | null> {
   const row = (
     await db
@@ -447,12 +468,20 @@ export async function decideSpamForUser(
     model: row.model,
   }
 
+  const emitRecord = (record: SpamDecisionRecordInput): Promise<void> => {
+    if (options.collectStatement) {
+      options.collectStatement(buildSpamDecisionInsert(record))
+      return Promise.resolve()
+    }
+    return recordSpamDecision(record)
+  }
+
   let apiKey: string
   try {
     apiKey = decryptSecret(row.apiKeyEnc)
   } catch (error) {
     logError('[spam] 解密 API Key 失败:', error)
-    await recordSpamDecision({
+    await emitRecord({
       ...recordBase,
       probability: null,
       outcome: 'error',
@@ -475,7 +504,7 @@ export async function decideSpamForUser(
       state,
     )
     const spam = probability >= SPAM_PROBABILITY_THRESHOLD
-    await recordSpamDecision({
+    await emitRecord({
       ...recordBase,
       model,
       probability,
@@ -484,7 +513,7 @@ export async function decideSpamForUser(
     return spam ? row.action : null
   } catch (error) {
     logError('[spam] 决策模型请求失败:', error)
-    await recordSpamDecision({
+    await emitRecord({
       ...recordBase,
       probability: null,
       outcome: 'error',

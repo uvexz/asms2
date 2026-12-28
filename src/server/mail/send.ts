@@ -31,10 +31,8 @@ import type { ParsedAddress } from '#/lib/email-address'
 
 import { makeSnippet, sanitizeEmailHtml, textToHtml } from './content'
 import { getMailboxOrThrow } from './mailbox'
-import {
-  getProviderById,
-  resolveSendProviderForDomain,
-} from './provider-config'
+import { resolveSendProviderForDomain } from './provider-config'
+import type { ResolvedProvider } from './provider-config'
 import { refundSendQuota, reserveSendQuota, usageDateFor } from './quota'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
@@ -87,6 +85,28 @@ interface StoredAttachment {
 
 type StoredOutboundMessage = Omit<OutboundMessage, 'attachments'> & {
   attachments?: StoredAttachment[]
+}
+
+export interface SendMailOptions {
+  /** 调用方已按 user.id 读取过的发件邮箱，避免路由与 service 各查一次 */
+  box?: typeof mailbox.$inferSelect
+  /** Serverless waitUntil：提供后 best-effort 活动日志交给后台托管，不阻塞响应 */
+  background?: (task: Promise<unknown>) => void
+}
+
+async function logSendActivity(
+  task: Promise<void>,
+  options: SendMailOptions,
+): Promise<void> {
+  if (options.background) {
+    try {
+      options.background(task.catch(() => undefined))
+      return
+    } catch {
+      // 托管失败时退回同步等待，不能丢日志
+    }
+  }
+  await task.catch(() => undefined)
 }
 
 export interface SendMailResult {
@@ -331,125 +351,128 @@ async function finalizeAcceptedRequest(
   const messageId = request.id
   const now = new Date()
 
-  if (!(await messageExists(messageId))) {
-    const storedAttachments = payload.attachments ?? []
-    const statements = [
-      db.insert(message).values({
-        id: messageId,
-        userId: request.userId,
-        mailboxId: request.mailboxId,
-        direction: 'outbound',
-        folder: 'sent',
-        providerConfigId: request.providerConfigId,
+  const buildSuccessUpdate = () =>
+    db
+      .update(outboundRequest)
+      .set({
+        status: 'succeeded',
+        messageId,
         providerMessageId,
-        internetMessageId: payload.headers?.['Message-ID'] ?? null,
-        threadKey: payload.headers
-          ? threadKeyFor(
-              payload.subject,
-              payload.from.address,
-              lowerKeys(payload.headers),
-            )
-          : null,
-        fromName: payload.from.name ?? null,
-        fromAddress: payload.from.address,
-        toJson: JSON.stringify(payload.to.map((item) => item.address)),
-        ccJson:
-          (payload.cc?.length ?? 0) > 0
-            ? JSON.stringify(payload.cc?.map((item) => item.address))
-            : null,
-        bccJson:
-          (payload.bcc?.length ?? 0) > 0
-            ? JSON.stringify(payload.bcc?.map((item) => item.address))
-            : null,
-        replyToJson: JSON.stringify(
-          payload.replyTo?.map((item) => item.address) ?? [],
+        error: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(outboundRequest.id, request.id),
+          sql`${outboundRequest.status} in ('submitted','uncertain')`,
         ),
-        subject: payload.subject,
-        snippet: makeSnippet(payload.text ?? ''),
-        status: 'sent',
-        isRead: true,
-        isStarred: false,
-        hasAttachments: storedAttachments.length > 0,
-        attachmentCount: storedAttachments.length,
-        size:
-          new TextEncoder().encode(payload.html ?? payload.text ?? '').length +
-          storedAttachments.reduce(
-            (sum, item) =>
-              sum +
-              (item.size ??
-                (item.content ? Math.ceil((item.content.length * 3) / 4) : 0)),
-            0,
-          ),
-        sentAt: now,
-        receivedAt: now,
-        createdAt: now,
-      }),
-      db.insert(messageBody).values({
-        messageId,
-        htmlSanitized: sanitizeEmailHtml(payload.html ?? payload.text ?? ''),
-        textBody: payload.text ?? null,
-        headersJson: null,
-      }),
-      ftsInsert({
-        messageId,
-        userId: request.userId,
-        subject: payload.subject,
-        fromName: payload.from.name ?? null,
-        fromAddress: payload.from.address,
-        text: payload.text ?? null,
-      }),
-      ...storedAttachments.map((item) =>
-        db.insert(attachment).values({
-          id: idPart(),
-          messageId,
-          providerAttachmentId: null,
-          filename: item.filename,
-          contentType: item.contentType ?? 'application/octet-stream',
-          size:
-            item.size ??
-            (item.content ? Math.ceil((item.content.length * 3) / 4) : 0),
-          isInline: false,
-          contentId: null,
-        }),
-      ),
-      db
-        .update(mailbox)
-        .set({ lastSentAt: now, updatedAt: now })
-        .where(eq(mailbox.id, request.mailboxId)),
-    ]
+      )
 
-    try {
-      await db.batch(statements as never)
-    } catch (error) {
-      // 并发 finalize 时另一个请求已经写入同一 message：继续完成状态即可。
-      if (!(await messageExists(messageId))) {
-        await db
-          .update(outboundRequest)
-          .set({ error: safeError(error), updatedAt: new Date() })
-          .where(eq(outboundRequest.id, request.id))
-        throw uncertainError(
-          request.id,
-          '邮件已由服务商受理，但本地记录尚未完成；请用相同幂等键重试',
-        )
-      }
-    }
-  }
-
-  await db
-    .update(outboundRequest)
-    .set({
-      status: 'succeeded',
-      messageId,
+  const storedAttachments = payload.attachments ?? []
+  // 本地邮件、binding 附件、邮箱时间戳与 succeeded 状态同一 batch 提交：
+  // 既原子落库，又把原来的「预查 messageExists + 单独 UPDATE succeeded」两次往返省掉。
+  const statements = [
+    db.insert(message).values({
+      id: messageId,
+      userId: request.userId,
+      mailboxId: request.mailboxId,
+      direction: 'outbound',
+      folder: 'sent',
+      providerConfigId: request.providerConfigId,
       providerMessageId,
-      error: null,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(outboundRequest.id, request.id),
-        sql`${outboundRequest.status} in ('submitted','uncertain')`,
+      internetMessageId: payload.headers?.['Message-ID'] ?? null,
+      threadKey: payload.headers
+        ? threadKeyFor(
+            payload.subject,
+            payload.from.address,
+            lowerKeys(payload.headers),
+          )
+        : null,
+      fromName: payload.from.name ?? null,
+      fromAddress: payload.from.address,
+      toJson: JSON.stringify(payload.to.map((item) => item.address)),
+      ccJson:
+        (payload.cc?.length ?? 0) > 0
+          ? JSON.stringify(payload.cc?.map((item) => item.address))
+          : null,
+      bccJson:
+        (payload.bcc?.length ?? 0) > 0
+          ? JSON.stringify(payload.bcc?.map((item) => item.address))
+          : null,
+      replyToJson: JSON.stringify(
+        payload.replyTo?.map((item) => item.address) ?? [],
       ),
-    )
+      subject: payload.subject,
+      snippet: makeSnippet(payload.text ?? ''),
+      status: 'sent',
+      isRead: true,
+      isStarred: false,
+      hasAttachments: storedAttachments.length > 0,
+      attachmentCount: storedAttachments.length,
+      size:
+        new TextEncoder().encode(payload.html ?? payload.text ?? '').length +
+        storedAttachments.reduce(
+          (sum, item) =>
+            sum +
+            (item.size ??
+              (item.content ? Math.ceil((item.content.length * 3) / 4) : 0)),
+          0,
+        ),
+      sentAt: now,
+      receivedAt: now,
+      createdAt: now,
+    }),
+    db.insert(messageBody).values({
+      messageId,
+      htmlSanitized: sanitizeEmailHtml(payload.html ?? payload.text ?? ''),
+      textBody: payload.text ?? null,
+      headersJson: null,
+    }),
+    ftsInsert({
+      messageId,
+      userId: request.userId,
+      subject: payload.subject,
+      fromName: payload.from.name ?? null,
+      fromAddress: payload.from.address,
+      text: payload.text ?? null,
+    }),
+    ...storedAttachments.map((item) =>
+      db.insert(attachment).values({
+        id: idPart(),
+        messageId,
+        providerAttachmentId: null,
+        filename: item.filename,
+        contentType: item.contentType ?? 'application/octet-stream',
+        size:
+          item.size ??
+          (item.content ? Math.ceil((item.content.length * 3) / 4) : 0),
+        isInline: false,
+        contentId: null,
+      }),
+    ),
+    db
+      .update(mailbox)
+      .set({ lastSentAt: now, updatedAt: now })
+      .where(eq(mailbox.id, request.mailboxId)),
+    buildSuccessUpdate(),
+  ]
+
+  try {
+    await db.batch(statements as never)
+  } catch (error) {
+    // 并发 finalize 时另一个请求已经原子写入同一 message（batch 冲突会整体回滚）：确认后继续完成状态即可。
+    if (!(await messageExists(messageId))) {
+      await db
+        .update(outboundRequest)
+        .set({ error: safeError(error), updatedAt: new Date() })
+        .where(eq(outboundRequest.id, request.id))
+      throw uncertainError(
+        request.id,
+        '邮件已由服务商受理，但本地记录尚未完成；请用相同幂等键重试',
+      )
+    }
+    await buildSuccessUpdate()
+  }
 
   publishUserEvent(request.userId, {
     type: 'send.changed',
@@ -504,10 +527,19 @@ export function assertAgentSendChannel(
 async function dispatchSendMail(
   user: SessionUser,
   input: SendMailInput,
+  options: SendMailOptions = {},
 ): Promise<SendMailResult> {
+  const preloadedBox =
+    options.box &&
+    options.box.id === input.fromMailboxId &&
+    options.box.userId === user.id
+      ? options.box
+      : undefined
   const [settings, box, caps] = await Promise.all([
     getSiteSettings(),
-    getMailboxOrThrow(user.id, input.fromMailboxId),
+    preloadedBox
+      ? Promise.resolve(preloadedBox)
+      : getMailboxOrThrow(user.id, input.fromMailboxId),
     // 额度、发件与附件权限一律按 user.id 从数据库解析：不依赖调用方
     // 是否把 levelId / 个人覆盖值带全
     resolveUserCapabilitiesById(user.id),
@@ -600,12 +632,15 @@ async function dispatchSendMail(
   const limit = caps.dailySendLimit
   const usageDate = usageDateFor(settings.timezone)
 
+  let resolvedForNewInsert: ResolvedProvider | null = null
+
   for (let pass = 0; pass < 2; pass += 1) {
     let request: StoredOutboundRequest | null =
       (await findRequestByKey(idempotencyKey)) ?? null
 
     if (!request) {
-      // 只有真正要新建请求时才解析服务商；恢复已受理请求不需要它。
+      // 只有真正要新建请求时才解析服务商；恢复已受理请求不需要它，
+      // 因此重放即使遇到域名后来停发也能直接返回原结果。
       const resolved = await resolveSendProviderForDomain(box.domainId)
       const inserted = await db
         .insert(outboundRequest)
@@ -627,6 +662,7 @@ async function dispatchSendMail(
         .returning()
       // 唯一键冲突后立刻同库读取，必然能读到另一请求写入的行。
       request = inserted[0] ?? (await findRequestByKey(idempotencyKey))!
+      resolvedForNewInsert = inserted[0] ? resolved : null
     }
 
     if (request.userId !== user.id) {
@@ -741,13 +777,16 @@ async function dispatchSendMail(
         }
 
         // 先解析服务商再扣配额：配置错误不应消耗当天额度。
-        let resolved: Awaited<ReturnType<typeof getProviderById>>
+        let resolved: ResolvedProvider
         try {
-          // 同幂等键的请求可能在域名停发/换服务商之后才重试，不能沿用
-          // 存下来的 providerConfigId 直接发信；每次派发都重新校验域名策略。
-          const currentProvider = await resolveSendProviderForDomain(
-            box.domainId,
-          )
+          // 刚为本请求新建的占位直接复用本次解析结果（不重复查 provider_config）；
+          // 历史占位或重试仍重新解析域名策略，不能沿用过期的 providerConfigId。
+          const currentProvider =
+            resolvedForNewInsert &&
+            resolvedForNewInsert.config.id === claimed.providerConfigId
+              ? resolvedForNewInsert
+              : await resolveSendProviderForDomain(box.domainId)
+          resolvedForNewInsert = null
           if (currentProvider.config.id !== claimed.providerConfigId) {
             throw new AppError(
               'conflict',
@@ -755,7 +794,7 @@ async function dispatchSendMail(
               409,
             )
           }
-          resolved = await getProviderById(claimed.providerConfigId)
+          resolved = currentProvider
         } catch (error) {
           await db
             .update(outboundRequest)
@@ -905,24 +944,31 @@ async function dispatchSendMail(
 export async function sendMail(
   user: SessionUser,
   input: SendMailInput,
+  options: SendMailOptions = {},
 ): Promise<SendMailResult> {
   try {
-    const result = await dispatchSendMail(user, input)
+    const result = await dispatchSendMail(user, input, options)
     if (!result.replayed) {
-      await recordUserActivity(user.id, 'mail.send', {
-        messageId: result.id,
-        subject: result.subject.slice(0, 200),
-        to: result.to.slice(0, 20),
-      })
+      await logSendActivity(
+        recordUserActivity(user.id, 'mail.send', {
+          messageId: result.id,
+          subject: result.subject.slice(0, 200),
+          to: result.to.slice(0, 20),
+        }),
+        options,
+      )
     }
     return result
   } catch (error) {
     const safe = safeErrorLog(error)
-    await recordUserActivity(user.id, 'mail.send_failed', {
-      subject: (input.subject ?? '').trim().slice(0, 200) || null,
-      error: safe.message,
-      code: safe.code ?? null,
-    })
+    await logSendActivity(
+      recordUserActivity(user.id, 'mail.send_failed', {
+        subject: (input.subject ?? '').trim().slice(0, 200) || null,
+        error: safe.message,
+        code: safe.code ?? null,
+      }),
+      options,
+    )
     throw error
   }
 }

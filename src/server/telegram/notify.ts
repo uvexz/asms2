@@ -21,6 +21,7 @@ import type { InlineKeyboard, TgMessage } from './api'
 import { getTelegramRuntime, recordTelegramError } from './config'
 import { extractVerificationCode, renderInboundNotification } from './format'
 import { touchNotifiedAt } from './link'
+import type { InboundNotificationContext } from '#/server/mail/notification-context'
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -30,93 +31,123 @@ function sleep(ms: number) {
  * 入站邮件推送。best-effort：任何失败都只记日志/配置里的 lastError，
  * 绝不影响收件主流程（邮件已经入库，通知只是附加能力）。
  */
-export async function notifyInboundMessage(messageId: string): Promise<number> {
+export async function notifyInboundMessage(
+  messageId: string,
+  context?: InboundNotificationContext,
+): Promise<number> {
   const runtime = await getTelegramRuntime()
   if (!runtime) return 0
 
-  const row = (
-    await db
-      .select({
-        userId: message.userId,
-        folder: message.folder,
-        fromName: message.fromName,
-        fromAddress: message.fromAddress,
-        subject: message.subject,
-        snippet: message.snippet,
-        receivedAt: message.receivedAt,
-        createdAt: message.createdAt,
-        address: mailbox.address,
-        kind: mailbox.kind,
-        banned: user.banned,
-        emailVerified: user.emailVerified,
-        levelId: user.levelId,
-        mailboxLimit: user.mailboxLimit,
-        sendLimit: user.sendLimit,
-      })
-      .from(message)
-      .innerJoin(mailbox, eq(mailbox.id, message.mailboxId))
-      .innerJoin(user, eq(user.id, message.userId))
-      .where(eq(message.id, messageId))
-      .limit(1)
-  ).at(0)
+  // 有 ingest 快照时直接用内存数据；独立调用时才回查数据库
+  const view = context
+    ? {
+        userId: context.userId,
+        folder: context.folder,
+        fromName: context.fromName,
+        fromAddress: context.fromAddress,
+        subject: context.subject,
+        snippet: context.snippet,
+        receivedAtMs: context.receivedAtMs,
+        address: context.address,
+        kind: context.kind,
+        banned: context.banned,
+        emailVerified: context.emailVerified,
+        levelId: context.levelId,
+        mailboxLimit: context.mailboxLimit,
+        sendLimit: context.sendLimit,
+        bodyText: context.bodyPrefix,
+      }
+    : await (async () => {
+        const [row, bodyRow] = await Promise.all([
+          db
+            .select({
+              userId: message.userId,
+              folder: message.folder,
+              fromName: message.fromName,
+              fromAddress: message.fromAddress,
+              subject: message.subject,
+              snippet: message.snippet,
+              receivedAt: message.receivedAt,
+              createdAt: message.createdAt,
+              address: mailbox.address,
+              kind: mailbox.kind,
+              banned: user.banned,
+              emailVerified: user.emailVerified,
+              levelId: user.levelId,
+              mailboxLimit: user.mailboxLimit,
+              sendLimit: user.sendLimit,
+            })
+            .from(message)
+            .innerJoin(mailbox, eq(mailbox.id, message.mailboxId))
+            .innerJoin(user, eq(user.id, message.userId))
+            .where(eq(message.id, messageId))
+            .limit(1)
+            .then((rows) => rows.at(0)),
+          db
+            .select({
+              text: sql<string>`substr(coalesce(${messageBody.textBody}, ''), 1, 2000)`,
+            })
+            .from(messageBody)
+            .where(eq(messageBody.messageId, messageId))
+            .limit(1)
+            .then((rows) => rows.at(0)),
+        ])
+        if (!row) return null
+        return {
+          ...row,
+          receivedAtMs: (row.receivedAt ?? row.createdAt).getTime(),
+          bodyText: bodyRow?.text ?? null,
+        }
+      })()
+
   // 封禁账号的 Telegram 绑定不会被删除，这里停止推送
-  if (!row || row.banned) return 0
+  if (!view || view.banned) return 0
   // 被反垃圾命中（或用户规则）投进垃圾箱/回收站的邮件不推送，
   // 否则「已判定为垃圾」的邮件仍会打扰用户。
-  if (row.folder === 'spam' || row.folder === 'trash') {
+  if (view.folder === 'spam' || view.folder === 'trash') {
     console.warn(
-      `[telegram] notify skipped for ${messageId}: message in ${row.folder}`,
+      `[telegram] notify skipped for ${messageId}: message in ${view.folder}`,
     )
     return 0
   }
-  if (!(await isEmailVerificationSatisfied(row.emailVerified))) return 0
+  if (!(await isEmailVerificationSatisfied(view.emailVerified))) return 0
 
   const links = await db
     .select()
     .from(telegramLink)
     .where(
       and(
-        eq(telegramLink.userId, row.userId),
+        eq(telegramLink.userId, view.userId),
         eq(telegramLink.notifyEnabled, true),
       ),
     )
 
   const matched = links.filter(
-    (link) => link.notifyScope === 'all' || link.notifyScope === row.kind,
+    (link) => link.notifyScope === 'all' || link.notifyScope === view.kind,
   )
   if (matched.length === 0) {
     // 绑定了会话但关掉通知 / 推送范围不匹配时，最容易误判成「推送坏了」。
     // 只在该用户确实有绑定时留一条日志，避免没绑定的账号刷屏。
     if (links.length > 0) {
       console.warn(
-        `[telegram] notify skipped for ${messageId}: ${links.length} link(s), none enabled for ${row.kind}`,
+        `[telegram] notify skipped for ${messageId}: ${links.length} link(s), none enabled for ${view.kind}`,
       )
     }
     return 0
   }
 
-  const bodyText = (
-    await db
-      .select({
-        text: sql<string>`substr(coalesce(${messageBody.textBody}, ''), 1, 2000)`,
-      })
-      .from(messageBody)
-      .where(eq(messageBody.messageId, messageId))
-      .limit(1)
-  ).at(0)?.text
-
   const settings = await getSiteSettings()
   const caps = await resolveUserCapabilities({
-    levelId: row.levelId,
-    mailboxLimit: row.mailboxLimit,
-    sendLimit: row.sendLimit,
+    levelId: view.levelId,
+    mailboxLimit: view.mailboxLimit,
+    sendLimit: view.sendLimit,
   })
   // 只有真的能发件时才提示「回复即可回信」：等级必须允许发信，
-  // 别名邮箱还受管理员站点开关 allowTempSend 限制
+  // 别名邮箱还受管理员站点开关 allowTempSend 限制；Agent 邮箱仅允许 API 发信。
   const canReply =
     caps.allowSend &&
-    (row.kind === 'permanent' ||
-      (row.kind === 'temp' && settings.allowTempSend))
+    (view.kind === 'permanent' ||
+      (view.kind === 'temp' && settings.allowTempSend))
   const siteUrl = (
     settings.siteUrl ??
     process.env.BETTER_AUTH_URL ??
@@ -131,15 +162,19 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
     const t = getServerT(locale)
     const text =
       renderInboundNotification({
-        kind: row.kind,
-        mailboxAddress: row.address,
-        fromName: row.fromName,
-        fromAddress: row.fromAddress,
-        subject: row.subject,
-        snippet: row.snippet,
-        receivedAt: (row.receivedAt ?? row.createdAt).getTime(),
+        kind: view.kind,
+        mailboxAddress: view.address,
+        fromName: view.fromName,
+        fromAddress: view.fromAddress,
+        subject: view.subject,
+        snippet: view.snippet,
+        receivedAt: view.receivedAtMs,
         timezone: settings.timezone,
-        code: extractVerificationCode(row.subject, row.snippet, bodyText),
+        code: extractVerificationCode(
+          view.subject,
+          view.snippet,
+          view.bodyText,
+        ),
         locale,
       }) + (canReply ? `\n\n<i>↩️ ${t('telegram:status.replyHint')}</i>` : '')
 
@@ -166,7 +201,7 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
 
     const result = await deliver(runtime.token, link.chatId, text, keyboard)
     if ('sent' in result) {
-      await recordPush(link.chatId, result.sent, messageId, row.userId)
+      await recordPush(link.chatId, result.sent, messageId, view.userId)
       await touchNotifiedAt(link.id)
       sent += 1
       continue

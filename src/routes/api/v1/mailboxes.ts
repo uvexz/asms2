@@ -113,7 +113,7 @@ export const Route = createFileRoute('/api/v1/mailboxes')({
             allowDisabled: true,
           })
           assertApiKeyMailboxScope(auth, { id: box.id, kind: box.kind })
-          const result = await removeMailbox(auth.user.id, id)
+          const result = await removeMailbox(auth.user.id, id, box)
           return Response.json({ ok: true, data: result })
         } catch (error) {
           return apiErrorResponse(error)

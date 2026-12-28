@@ -14,13 +14,14 @@ import {
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
-import { domain, mailbox, message } from '#/db/schema'
+import { domain, mailbox } from '#/db/schema'
 import { recordUserActivity } from '#/server/activity'
 import { AppError, logError } from '#/server/errors'
 import { publishUserEvent } from '#/server/events/bus'
 import { resolveUserCapabilitiesById } from '#/server/levels'
 import type { UserCapabilities } from '#/server/levels'
 import { getSiteSettings } from '#/server/settings'
+import type { SiteSettings } from '#/server/settings'
 import {
   MAILBOX_LIST_LIMIT,
   MAILBOX_SENDER_NAME_MAX_LENGTH,
@@ -159,6 +160,8 @@ export async function listMailboxes(
       retainedAt: mailbox.retainedAt,
       lastReceivedAt: mailbox.lastReceivedAt,
       createdAt: mailbox.createdAt,
+      // 走 message_unread_idx 覆盖索引的子查询：与邮箱列表同一请求返回，省掉一次远程往返
+      unread: sql<number>`(select count(*) from "message" where "message"."mailbox_id" = "mailbox"."id" and "message"."folder" = 'inbox' and "message"."is_read" = 0)`,
     })
     .from(mailbox)
     .leftJoin(domain, eq(domain.id, mailbox.domainId))
@@ -173,34 +176,7 @@ export async function listMailboxes(
     .limit(MAILBOX_LIST_LIMIT)
     .offset(offset)
 
-  if (rows.length === 0) return []
-
-  // 未读数用一条 GROUP BY 聚合，避免每个邮箱各跑一次相关子查询
-  const unreadRows = await db
-    .select({
-      mailboxId: message.mailboxId,
-      count: sql<number>`count(*)`,
-    })
-    .from(message)
-    .where(
-      and(
-        inArray(
-          message.mailboxId,
-          rows.map((row) => row.id),
-        ),
-        eq(message.folder, 'inbox'),
-        eq(message.isRead, false),
-      ),
-    )
-    .groupBy(message.mailboxId)
-
-  const unreadByMailbox = new Map(
-    unreadRows.map((row) => [row.mailboxId, Number(row.count)]),
-  )
-
-  return rows.map((row) =>
-    toView({ ...row, unread: unreadByMailbox.get(row.id) ?? 0 }),
-  )
+  return rows.map((row) => toView(row))
 }
 
 /** 单个邮箱视图（API Key 绑定单邮箱时用，不能先分页再过滤）。 */
@@ -223,6 +199,7 @@ export async function getMailboxView(
         retainedAt: mailbox.retainedAt,
         lastReceivedAt: mailbox.lastReceivedAt,
         createdAt: mailbox.createdAt,
+        unread: sql<number>`(select count(*) from "message" where "message"."mailbox_id" = "mailbox"."id" and "message"."folder" = 'inbox' and "message"."is_read" = 0)`,
       })
       .from(mailbox)
       .leftJoin(domain, eq(domain.id, mailbox.domainId))
@@ -237,19 +214,7 @@ export async function getMailboxView(
   ).at(0)
   if (!row) throw new AppError('not_found', '邮箱不存在', 404)
 
-  const unread = (
-    await db
-      .select({ count: sql<number>`count(*)` })
-      .from(message)
-      .where(
-        and(
-          eq(message.mailboxId, mailboxId),
-          eq(message.folder, 'inbox'),
-          eq(message.isRead, false),
-        ),
-      )
-  ).at(0)
-  return toView({ ...row, unread: Number(unread?.count ?? 0) })
+  return toView(row)
 }
 
 export async function getMailboxOrThrow(
@@ -352,13 +317,25 @@ async function capabilitiesForUser(userId: string): Promise<UserCapabilities> {
   return resolveUserCapabilitiesById(userId)
 }
 
+/** 外层已解析好的建箱上下文，传入后避免在内部 helper 与 createMailbox 之间重复查库 */
+export interface CreateMailboxPrecomputed {
+  settings?: SiteSettings
+  caps?: UserCapabilities
+  targetDomain?: typeof domain.$inferSelect
+}
+
 export async function createMailbox(
   userId: string,
   input: CreateMailboxInput,
+  precomputed: CreateMailboxPrecomputed = {},
 ): Promise<MailboxView> {
   const [settings, caps] = await Promise.all([
-    getSiteSettings(),
-    capabilitiesForUser(userId),
+    precomputed.settings
+      ? Promise.resolve(precomputed.settings)
+      : getSiteSettings(),
+    precomputed.caps
+      ? Promise.resolve(precomputed.caps)
+      : capabilitiesForUser(userId),
   ])
   const localPart = validateLocalPart(input.localPart, input.kind, settings, {
     minLength:
@@ -370,12 +347,14 @@ export async function createMailbox(
     allowReserved: input.allowReserved,
   })
   const allowedDomainIds = allowedDomainsForKind(caps, input.kind)
-  // 关闭域名选择时强制使用站点默认域,API 也不能绕过
-  const targetDomain = await resolveDomain(
-    input.kind,
-    settings.allowUserDomainChoice ? input.domainId : undefined,
-    allowedDomainIds,
-  )
+  // 关闭域名选择时强制使用站点默认域,API 也不能绕过；外层已解析目标域时直接复用
+  const targetDomain =
+    precomputed.targetDomain ??
+    (await resolveDomain(
+      input.kind,
+      settings.allowUserDomainChoice ? input.domainId : undefined,
+      allowedDomainIds,
+    ))
 
   const now = Date.now()
   const mailboxId = idPart()
@@ -547,6 +526,7 @@ export async function createTempAlias(
     throw new AppError('validation_failed', '域名格式不正确')
   }
   let targetDomainId: string
+  let resolvedDomain: typeof domain.$inferSelect | undefined
   if (requested) {
     const found = await resolveDomainByHostname(
       'temp',
@@ -560,6 +540,7 @@ export async function createTempAlias(
         400,
       )
     }
+    resolvedDomain = found
     if (!settings.allowUserDomainChoice) {
       // 站点关闭域名选择时只接受默认别名域,和面板/Telegram 的规则保持一致。
       const fallback = await resolveDomain('temp', undefined, tempDomainIds)
@@ -570,10 +551,12 @@ export async function createTempAlias(
           400,
         )
       }
+      resolvedDomain = fallback
     }
-    targetDomainId = found.id
+    targetDomainId = resolvedDomain.id
   } else {
-    targetDomainId = (await resolveDomain('temp', undefined, tempDomainIds)).id
+    resolvedDomain = await resolveDomain('temp', undefined, tempDomainIds)
+    targetDomainId = resolvedDomain.id
   }
 
   const displayName = input.description?.trim().slice(0, 60) || undefined
@@ -582,15 +565,19 @@ export async function createTempAlias(
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      return await createMailbox(userId, {
-        kind: 'temp',
-        localPart: randomNameLocalPart({
-          minLength: tempPrefixMin,
-          maxLength: PREFIX_MAX_LENGTH,
-        }),
-        domainId: targetDomainId,
-        displayName,
-      })
+      return await createMailbox(
+        userId,
+        {
+          kind: 'temp',
+          localPart: randomNameLocalPart({
+            minLength: tempPrefixMin,
+            maxLength: PREFIX_MAX_LENGTH,
+          }),
+          domainId: targetDomainId,
+          displayName,
+        },
+        { settings, caps, targetDomain: resolvedDomain },
+      )
     } catch (error) {
       if (
         error instanceof AppError &&
@@ -636,6 +623,7 @@ export async function createAgentMailbox(
   }
 
   let targetDomainId: string | undefined = input.domainId
+  let resolvedDomain: typeof domain.$inferSelect | undefined
   if (requested) {
     const found = await resolveDomainByHostname(
       'agent',
@@ -656,6 +644,7 @@ export async function createAgentMailbox(
       )
     }
     targetDomainId = found.id
+    resolvedDomain = found
   }
 
   if (!settings.allowUserDomainChoice) {
@@ -668,6 +657,7 @@ export async function createAgentMailbox(
       )
     }
     targetDomainId = fallback.id
+    resolvedDomain = fallback
   }
 
   const explicit = Boolean(input.localPart?.trim())
@@ -678,12 +668,16 @@ export async function createAgentMailbox(
       ? input.localPart!.trim()
       : `${AGENT_LOCAL_PART_PREFIX}${agentSuffixPart()}`
     try {
-      return await createMailbox(userId, {
-        kind: 'agent',
-        localPart,
-        domainId: targetDomainId,
-        displayName,
-      })
+      return await createMailbox(
+        userId,
+        {
+          kind: 'agent',
+          localPart,
+          domainId: targetDomainId,
+          displayName,
+        },
+        { settings, caps, targetDomain: resolvedDomain },
+      )
     } catch (error) {
       if (
         !explicit &&
@@ -700,12 +694,21 @@ export async function createAgentMailbox(
   throw new AppError('address_taken', '生成地址失败,请重试', 409)
 }
 
-export async function removeMailbox(userId: string, mailboxId: string) {
-  const row = await getMailboxOrThrow(userId, mailboxId, {
-    allowExpired: true,
-    // 停用只拦收发，不能拦用户删除自己的邮箱
-    allowDisabled: true,
-  })
+export async function removeMailbox(
+  userId: string,
+  mailboxId: string,
+  preloadedRow?: typeof mailbox.$inferSelect,
+) {
+  const row =
+    preloadedRow &&
+    preloadedRow.id === mailboxId &&
+    preloadedRow.userId === userId
+      ? preloadedRow
+      : await getMailboxOrThrow(userId, mailboxId, {
+          allowExpired: true,
+          // 停用只拦收发，不能拦用户删除自己的邮箱
+          allowDisabled: true,
+        })
   await softDeleteMailbox({
     id: row.id,
     address: row.address,

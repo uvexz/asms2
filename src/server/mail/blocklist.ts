@@ -113,11 +113,11 @@ export async function isSenderBlocked(
   if (!address) return false
 
   const { domain } = splitMailboxAddress(address)
-  const matches = [
+  const exactOrDomain = [
     and(eq(blockEntry.kind, 'address'), eq(blockEntry.value, address)),
   ]
   if (domain) {
-    matches.push(
+    exactOrDomain.push(
       and(
         eq(blockEntry.kind, 'domain'),
         inArray(blockEntry.value, domainSuffixes(domain)),
@@ -125,20 +125,20 @@ export async function isSenderBlocked(
     )
   }
 
+  // 单条查询同时取精确/域名命中与通配候选，避免每个收件邮件串行跑两次 SELECT
   const rows = await db
-    .select({ id: blockEntry.id })
+    .select({ kind: blockEntry.kind, value: blockEntry.value })
     .from(blockEntry)
-    .where(and(eq(blockEntry.userId, userId), or(...matches)))
-    .limit(1)
-  if (rows.length > 0) return true
-
-  const patterns = await db
-    .select({ value: blockEntry.value })
-    .from(blockEntry)
-    .where(and(eq(blockEntry.userId, userId), eq(blockEntry.kind, 'pattern')))
+    .where(
+      and(
+        eq(blockEntry.userId, userId),
+        or(...exactOrDomain, eq(blockEntry.kind, 'pattern')),
+      ),
+    )
     .limit(MAX_BLOCK_ENTRIES)
-  return patterns.some((row) =>
-    matchesSender({ kind: 'pattern', value: row.value }, address),
+
+  return rows.some((row) =>
+    matchesSender({ kind: row.kind, value: row.value }, address),
   )
 }
 

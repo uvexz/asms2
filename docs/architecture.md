@@ -230,7 +230,8 @@ erDiagram
 
 - 同一套 schema 支持 `file:./data/asms2.db` 与 `libsql://…turso.io`，驱动为 `@libsql/client`。
 - 只使用两端都支持的 SQL：普通索引、UPSERT、`batch`；不用触发器、`ATTACH`、长事务。
-- 多表写入用 `db.batch([...])`；远程库上避免事务内多次往返。
+- 多表写入用 `db.batch([...])`；远程 `libsql://` 会展开成 HTTPS（Hrana over HTTP），每次独立 `db.select/update` 都是一次独立 HTTP 往返，而 `db.batch` 把多条语句合并到一次 pipeline 请求里。互不依赖的只读查询（如邮件主行与附件元数据、会话总数与列表、条件 UPDATE 与未读数统计）也可放进同一个 `db.batch` 取回；`Promise.all` 多个查询只是并发多个 HTTP 请求，不减少请求与子请求数。
+- `leftJoin` 下的嵌套对象（如 `body: { ... }`）避免混用常量 SQL 列：Drizzle 的 `nullifyMap` 在组内首个 `Column` 为 NULL 时会把整组置 null（纯文本邮件 `html_sanitized` 为空时会连带丢 `textBody`），因此详情查询使用扁平字段；`headers_json` 仅在 `includeHeaders` 时选择，默认用 `null` 占位。
 - 迁移与备份流程见 [database.md](./database.md)。
 
 ## 4. 权限模型
@@ -294,9 +295,10 @@ erDiagram
 2. 从命中的候选里选**第一个可投递**的邮箱（域名已验证且开启收件、归属当前服务商、邮箱 `active`、用户未封禁且满足邮箱验证、别名未过期）投递；前面已过期（grace 期内未墓碑化）或停用的候选不会挡住后面的有效收件人。所有候选都不可投递时，按第一个候选的原因写 `unrouted_message`（单收件人原因码与旧口径一致：`expired` / `mailbox_disabled` / `domain_disabled` / `account_disabled` / `provider_mismatch` 等）；完全未命中写 `unknown`。
 3. 调服务商的 `getInbound()` 拉正文，超时 15s；AhaSend 的 `message.routing` 已在事件里带正文，跳过这一步。失败抛 5xx 让服务商重试。
 4. `sanitize-html` 白名单净化，生成 snippet 与纯文本。
-5. 开启用户级反垃圾时调用 TypeSafe System One 判定（超时/失败放行），每次调用写一条 `spam_decision`（30 天保留）；命中后按配置移入垃圾箱 / 回收站 / 归档，或拒收并写 `unrouted_message(reason='spam')`。
+5. 收件规则（`decideInboundForUser`）与用户级反垃圾（`decideSpamForUser`）并行执行（反垃圾超时/失败放行）；命中后按配置移入垃圾箱 / 回收站 / 归档，或拒收并写 `unrouted_message(reason='spam')`（未路由写入直接用 `ON CONFLICT DO NOTHING` 单次落库）。反垃圾 `spam_decision`（30 天保留）作为待写语句收集，不阻塞主邮件事务。
 6. `db.batch` 写 `message` + `message_body` + `attachment` + 更新 `mailbox`（别名邮箱同时置 `retainedAt`、清空 `expiresAt`）+ 收件计数。
-7. 唯一键冲突视为重复投递，返回 200。
+7. 主邮件落库后：附件并发上传（上限 4 路）并用一次 `db.batch` 回写 `storageKey`，`spam_decision` 记录用一次独立 `db.batch` 批量写（日志写失败只记日志、不回滚已入库邮件；`reject` 分支提前批量写日志）。Telegram / pushoo 通知直接消费 ingest 传入的快照上下文（含归属、文件夹、snippet 与正文前 2000 字符），不再各自回查 `message` 和 `message_body`；push 通道的 `lastNotifiedAt/lastError` 也用一次 `db.batch` 回写。
+8. 主邮件批次发生唯一键冲突视为重复投递，返回 200。
 
 ### 5.2 发件
 
@@ -354,7 +356,7 @@ erDiagram
 
 - 路由：`/mail?mailbox=&folder=&q=`，`folder` 限定 `inbox|sent|spam|trash|archive`。
 - 默认全部邮箱聚合；指定 `mailbox` 时走 `(mailbox_id, folder, received_at)` 索引。
-- 游标为 `receivedAt_id`，一次取 31 条判断 `hasMore`；未读数用一条 `GROUP BY` 聚合。
+- 游标为 `receivedAt_id`，一次取 31 条判断 `hasMore`；邮箱列表/单箱视图的未读数用走 `message_unread_idx` 覆盖索引的标量子查询随邮箱行一次返回（省一次远程往返）。
 - 搜索：主题 + 发件人 `LIKE`（短词也能搜），≥3 字符时并入 FTS5 trigram（`ftsMatchIds`），范围限定当前用户。
 
 ### 5.6 域名接入

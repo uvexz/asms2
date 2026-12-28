@@ -13,6 +13,19 @@ import {
   parseJsonBody,
 } from '#/server/mail/validation'
 
+/** Serverless 平台提供 request.waitUntil 时把活动日志托管到后台，否则由 sendMail 同步兜底 */
+function backgroundRunner(
+  request: Request,
+): ((task: Promise<unknown>) => void) | undefined {
+  const waitUntil = (
+    request as Request & { waitUntil?: (task: Promise<unknown>) => void }
+  ).waitUntil
+  if (typeof waitUntil !== 'function') return undefined
+  return (task) => {
+    waitUntil.call(request, task)
+  }
+}
+
 export const Route = createFileRoute('/api/v1/send')({
   server: {
     handlers: {
@@ -63,19 +76,24 @@ export const Route = createFileRoute('/api/v1/send')({
           const box = await getMailboxOrThrow(user.id, fromMailboxId)
           assertApiKeyMailboxScope(auth, { id: box.id, kind: box.kind })
 
-          const result = await sendMail(user, {
-            channel: 'api',
-            fromMailboxId,
-            to: body.to,
-            cc: body.cc,
-            bcc: body.bcc,
-            subject: body.subject,
-            text: body.text,
-            html: body.html,
-            attachments: body.attachments,
-            idempotencyKey: body.idempotencyKey,
-            inReplyTo: body.inReplyTo,
-          })
+          const background = backgroundRunner(request)
+          const result = await sendMail(
+            user,
+            {
+              channel: 'api',
+              fromMailboxId,
+              to: body.to,
+              cc: body.cc,
+              bcc: body.bcc,
+              subject: body.subject,
+              text: body.text,
+              html: body.html,
+              attachments: body.attachments,
+              idempotencyKey: body.idempotencyKey,
+              inReplyTo: body.inReplyTo,
+            },
+            { box, ...(background ? { background } : {}) },
+          )
 
           return Response.json({ ok: true, data: result })
         } catch (error) {

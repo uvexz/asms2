@@ -41,6 +41,8 @@ import {
 import { inboundDiagnostic } from './diagnostic-payload'
 import { storeInlineAttachments } from './attachment-store'
 import { decideSpamForUser } from './spam'
+import type { SpamDecisionInsertStatement } from './spam'
+import type { InboundNotificationContext } from './notification-context'
 import { ftsInsert } from './fts'
 import { threadKeyFor } from './thread'
 import { usageDateFor } from './quota'
@@ -100,20 +102,10 @@ async function recordUnrouted(params: {
   payload: InboundEventData
   retentionDays?: number
 }) {
-  const existing = await db
-    .select({ id: unroutedMessage.id })
-    .from(unroutedMessage)
-    .where(
-      and(
-        eq(unroutedMessage.providerConfigId, params.providerConfigId),
-        eq(unroutedMessage.providerMessageId, params.providerMessageId),
-      ),
-    )
-    .limit(1)
-  if (existing.length > 0) return
-
-  try {
-    await db.insert(unroutedMessage).values({
+  // 已有 (provider_config_id, provider_message_id) 唯一索引：直接冲突忽略，省掉前置 SELECT 往返
+  await db
+    .insert(unroutedMessage)
+    .values({
       id: idPart(),
       providerConfigId: params.providerConfigId,
       providerMessageId: params.providerMessageId,
@@ -131,9 +123,7 @@ async function recordUnrouted(params: {
         Date.now() + (params.retentionDays ?? 7) * 24 * 3600 * 1000,
       ),
     })
-  } catch (error) {
-    if (!isUniqueConstraintError(error)) throw error
-  }
+    .onConflictDoNothing()
 }
 
 /**
@@ -349,21 +339,35 @@ export async function ingestInbound(params: {
       ).slice(0, MAX_INBOUND_ATTACHMENTS)
     : []
 
-  // 收件规则：入库时直接决定落点（归档 / 回收站）与星标、已读
-  const placement = await decideInboundForUser(
-    target.userId,
-    from.address,
-    subject,
-  )
+  // 收件规则与反垃圾配置互不依赖，并行查询；反垃圾记录延迟到邮件落库后批量写
+  const spamStatements: SpamDecisionInsertStatement[] = []
+  const flushSpamStatements = async () => {
+    if (spamStatements.length === 0) return
+    try {
+      await db.batch(spamStatements as never)
+    } catch (error) {
+      // 观测记录失败绝不影响已经落库的邮件
+      logError('[ingest] 批量写入反垃圾决策记录失败:', error)
+    }
+  }
 
-  // 用户级反垃圾：由用户自带的 TypeSafe 决策模型判定；失败一律放行
-  const spamAction = await decideSpamForUser(target.userId, {
-    from: from.address,
-    fromName: from.name ?? null,
-    subject,
-    text: plain,
-  })
-  if (spamAction === 'reject') return unrouted('spam', from.address)
+  const [placement, spamAction] = await Promise.all([
+    decideInboundForUser(target.userId, from.address, subject),
+    decideSpamForUser(
+      target.userId,
+      {
+        from: from.address,
+        fromName: from.name ?? null,
+        subject,
+        text: plain,
+      },
+      { collectStatement: (stmt) => void spamStatements.push(stmt) },
+    ),
+  ])
+  if (spamAction === 'reject') {
+    await flushSpamStatements()
+    return unrouted('spam', from.address)
+  }
   if (spamAction === 'trash') {
     placement.folder = 'trash'
   } else if (spamAction === 'spam') {
@@ -376,6 +380,7 @@ export async function ingestInbound(params: {
   const attachmentIds = attachmentMetas.map(() => idPart())
   const now = new Date()
   const usageDate = usageDateFor(settings.timezone, receivedAt)
+  const snippet = makeSnippet(plain)
 
   const statements = [
     db.insert(message).values({
@@ -398,7 +403,7 @@ export async function ingestInbound(params: {
         ? JSON.stringify([headers['reply-to']])
         : null,
       subject,
-      snippet: makeSnippet(plain),
+      snippet,
       status: 'received',
       isRead: placement.isRead,
       isStarred: placement.isStarred,
@@ -488,20 +493,44 @@ export async function ingestInbound(params: {
     mailboxId: target.id,
   })
 
-  try {
-    await storeInlineAttachments(messageId, attachmentMetas, attachmentIds)
-  } catch (error) {
-    logError('[ingest] 附件转存失败:', error)
+  // 附件转存（内部已并发上传并批量回写）与反垃圾记录批量写并行执行，互不阻塞
+  await Promise.all([
+    storeInlineAttachments(messageId, attachmentMetas, attachmentIds).catch(
+      (error) => {
+        logError('[ingest] 附件转存失败:', error)
+      },
+    ),
+    flushSpamStatements(),
+  ])
+
+  const notificationContext: InboundNotificationContext = {
+    messageId,
+    userId: target.userId,
+    folder: placement.folder,
+    kind: target.kind,
+    address: target.address,
+    fromName: from.name ?? null,
+    fromAddress: from.address,
+    subject,
+    snippet,
+    receivedAtMs: receivedAt.getTime(),
+    banned: matched.banned,
+    emailVerified: matched.emailVerified,
+    levelId: matched.levelId,
+    mailboxLimit: matched.mailboxLimit,
+    sendLimit: matched.sendLimit,
+    bodyPrefix: plain.slice(0, 2000),
   }
 
   // 通知推送（Telegram + pushoo）是附加能力，失败只记日志，不影响 ingestInbound 的返回值。
+  // 直接复用 ingest 已读到的快照，不再各自回查邮件正文与归属。
   // Serverless 平台在响应结束后会冻结实例，裸的 `void promise` 会被丢掉，
   // 所以优先交给调用方注入的 waitUntil 托管；没有 waitUntil 时最多等 4 秒。
   const notification = Promise.allSettled([
-    notifyInboundMessage(messageId).catch((error) => {
+    notifyInboundMessage(messageId, notificationContext).catch((error) => {
       logError('[telegram] notify failed after ingest:', error)
     }),
-    notifyInboundPush(messageId).catch((error) => {
+    notifyInboundPush(messageId, notificationContext).catch((error) => {
       logError('[push] notify failed after ingest:', error)
     }),
   ])

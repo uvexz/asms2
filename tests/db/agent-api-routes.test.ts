@@ -289,6 +289,9 @@ describe('Agent 专用 API Key 的路由隔离', () => {
         channel: 'api',
         fromMailboxId: 'mb_agent_send',
       }),
+      expect.objectContaining({
+        box: expect.objectContaining({ id: 'mb_agent_send' }),
+      }),
     )
 
     const domainsRes = await domainHandlers.GET({

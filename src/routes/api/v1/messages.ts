@@ -39,6 +39,7 @@ export const Route = createFileRoute('/api/v1/messages')({
             return Response.json({ ok: true, data: detail })
           }
 
+          let mailboxChecked = false
           if (query.mailboxId) {
             if (scoped && scoped !== query.mailboxId) {
               throw new AppError(
@@ -47,10 +48,12 @@ export const Route = createFileRoute('/api/v1/messages')({
                 403,
               )
             }
-            // 显式指定了非 Agent 邮箱的 mailboxId 时直接 403，而不是静默返回空列表
+            // 显式指定了非 Agent 邮箱的 mailboxId 时直接 403，而不是静默返回空列表；
+            // 校验过后把 mailboxChecked 传给列表，空收件箱不再二次查询邮箱归属。
             if (auth.scope === 'agent') {
               const box = await getMailboxOrThrow(user.id, query.mailboxId)
               assertApiKeyMailboxScope(auth, { id: box.id, kind: box.kind })
+              mailboxChecked = true
             }
           }
 
@@ -62,6 +65,7 @@ export const Route = createFileRoute('/api/v1/messages')({
             q: query.q,
             cursor: query.cursor,
             limit: query.limit,
+            mailboxChecked,
           })
           return Response.json({ ok: true, data: result })
         } catch (error) {
@@ -72,14 +76,18 @@ export const Route = createFileRoute('/api/v1/messages')({
         try {
           const auth = await authenticateApiKey(request)
           const body = await parseJsonBody(request, apiUpdateMessageSchema)
-          const detail = await getMessage(auth.user.id, body.id)
-          assertApiKeyMailboxScope(auth, {
-            id: detail.mailboxId,
-            kind: detail.mailboxKind,
-          })
-          const result = await updateMessage(auth.user.id, body.id, {
-            isRead: body.isRead,
-          })
+          // 作用域直接下推到 UPDATE 的 WHERE 中，不再先用 getMessage 拉整封正文做校验
+          const result = await updateMessage(
+            auth.user.id,
+            body.id,
+            { isRead: body.isRead },
+            {
+              ...(auth.mailboxId ? { mailboxId: auth.mailboxId } : {}),
+              ...(auth.scope === 'agent'
+                ? { mailboxKind: 'agent' as const }
+                : {}),
+            },
+          )
           return Response.json({
             ok: true,
             data: {
