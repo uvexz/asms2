@@ -201,7 +201,7 @@ export const admin = {
     saveFailedNetwork: 'Save failed. Check your connection and try again.',
     addTitle: 'Add provider',
     addDesc:
-      'The secret is stored encrypted; only the last four characters are shown for verification (see the project docs for detailed setup).',
+      'The secret is stored encrypted; only the last four characters are shown. Not sure what to fill? Click Setup Guide below for step-by-step docs.',
     addDescNoKey:
       'This provider needs no API key. After saving, create an inbound endpoint and generate Worker code in the dialog, then deploy it to Cloudflare to receive mail.',
     type: 'Type',
@@ -260,6 +260,16 @@ export const admin = {
       'In the provider dashboard, subscribe only to mail-received and delivery-status events to reduce noise.',
     creating2: 'Creating…',
     close: 'Close',
+    guideButton: 'Setup Guide',
+    guideModalTitle: 'Provider Setup Guide',
+    guideModalDesc:
+      'Field mapping, domain DNS, webhook setup and troubleshooting per provider, including a full deployment walkthrough for self-hosted VPS (Go Agent).',
+    guideSelectLabel: 'Switch provider to view its guide',
+    guideCopy: 'Copy',
+    guideCopied: 'Copied',
+    viewGuide: 'Setup Guide',
+    viewWebhookGuide: 'Webhook setup guide for this provider',
+    viewVpsFullGuide: 'Full VPS deployment & troubleshooting guide',
     cloudflareWorkerButton: 'Generate Worker code',
     vpsBaseUrlHint:
       'Required: public HTTPS URL of the Go Agent API (e.g. https://mail-api.example.com)',

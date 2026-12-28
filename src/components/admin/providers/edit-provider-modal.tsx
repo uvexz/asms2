@@ -12,6 +12,7 @@ import { adminUpdateProviderFn } from '#/server/fns/admin'
 import { providerKindMeta } from './constants'
 import type { ProviderRow } from './constants'
 import { localizeError } from '#/i18n/errors'
+import { ProviderGuideEntry } from './guide/provider-guide-modal'
 
 
 export function EditProviderModal({
@@ -165,6 +166,24 @@ export function EditProviderModal({
                 </span>
                 <Switch isSelected={isDefault} onChange={setIsDefault} />
               </label>
+            ) : null}
+            {provider ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-separator-border bg-background-secondary-default px-3 py-2">
+                <span className="text-caption-1-regular text-text-tertiary">
+                  {t(meta?.hintKey ?? 'providersAdmin.hintResend')}
+                </span>
+                <ProviderGuideEntry
+                  initialKind={provider.kind}
+                  label={t('providers.viewGuide')}
+                  context={{
+                    apiBaseUrl,
+                    publicHostname:
+                      provider.kind === 'vps'
+                        ? provider.externalAccountId
+                        : null,
+                  }}
+                />
+              </div>
             ) : null}
           </ModalBody>
           <ModalFooter>

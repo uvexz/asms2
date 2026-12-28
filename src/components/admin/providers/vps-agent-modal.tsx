@@ -20,6 +20,7 @@ import {
 import { localizeError } from '#/i18n/errors'
 
 import type { ProviderRow, WebhookRow } from './constants'
+import { ProviderGuideEntry } from './guide/provider-guide-modal'
 
 function randomSecret(): string {
   const bytes = new Uint8Array(32)
@@ -311,9 +312,17 @@ export function VpsAgentModal({
             ) : null}
 
             <div className="flex flex-col gap-3 rounded-2xl border border-border-button-default p-4">
-              <p className="text-body-medium text-text-primary">
-                {t('providers.vpsDeployTitle')}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-body-medium text-text-primary">
+                  {t('providers.vpsDeployTitle')}
+                </p>
+                <ProviderGuideEntry
+                  initialKind="vps"
+                  variant="secondary"
+                  size="xs"
+                  label={t('providers.viewVpsFullGuide')}
+                />
+              </div>
               <ol className="flex list-decimal flex-col gap-1.5 ps-4 text-caption-1-regular text-text-secondary">
                 <li>{t('providers.vpsDeployStep1')}</li>
                 <li>{t('providers.vpsDeployStep2')}</li>

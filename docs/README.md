@@ -27,6 +27,8 @@
 
 项目级硬性约定在根目录 [AGENTS.md](../AGENTS.md)，UI 规则也写在里面。
 
+> 后台「管理后台 → 发信服务」内置了**服务商配置文档弹窗**：页面顶部「配置文档」按钮、每张服务商卡片的「配置指南」、添加/编辑服务商弹窗、新建 Webhook 弹窗和 VPS「部署与同步」弹窗均可直接打开，无需去仓库翻 `docs/`。内容覆盖全部服务商（含 VPS Go Agent 的 amd64/arm64 安装、环境变量、Caddy/Nginx 反代、TLS 权限、同步与死信重放、排障表），支持 `zh-CN` / `zh-TW` / `en` 三语并按当前上下文预填示例地址。结构化内容位于 `src/components/admin/providers/guide/`（`content.<locale>.ts` + 共用命令 `snippets.ts`），改动服务商行为时须与 `docs/providers/*.md` 同步更新。
+
 ## 从哪看起
 
 刚接手的话，先读 [architecture.md](./architecture.md) 的「定位与边界」。不弄明白"为什么不能退信"，后面一半的设计都会觉得别扭。然后看 [development.md](./development.md)，先把项目跑起来。

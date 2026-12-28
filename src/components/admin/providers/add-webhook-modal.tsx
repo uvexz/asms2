@@ -11,6 +11,9 @@ import { Divider } from '#/components/base/divider/divider'
 import { CopyButton } from '#/components/application/ui/copy-button'
 import { adminCreateWebhookFn, adminReserveWebhookIdFn } from '#/server/fns/admin'
 import { localizeError } from '#/i18n/errors'
+import { PROVIDER_KINDS } from './constants'
+import type { ProviderKind } from './constants'
+import { ProviderGuideEntry } from './guide/provider-guide-modal'
 
 
 
@@ -204,9 +207,19 @@ export function AddWebhookModal({
               hint={secretHint}
             />
             <Divider />
-            <p className="text-caption-1-regular text-text-tertiary">
-              {t('providers.eventsHint')}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 flex-1 text-caption-1-regular text-text-tertiary">
+                {t('providers.eventsHint')}
+              </p>
+              <ProviderGuideEntry
+                initialKind={
+                  PROVIDER_KINDS.some((item) => item.id === selectedKind)
+                    ? (selectedKind as ProviderKind)
+                    : 'resend'
+                }
+                label={t('providers.viewWebhookGuide')}
+              />
+            </div>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>

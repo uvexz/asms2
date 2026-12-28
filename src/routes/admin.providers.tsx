@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   RiAddLine,
+  RiBookOpenLine,
   RiCloudLine,
   RiCodeSSlashLine,
   RiDeleteBinLine,
@@ -47,9 +48,14 @@ import {
 import type {
   DiscoveredDomain,
   DiscoveryState,
+  ProviderKind,
   ProviderRow,
   WebhookRow,
 } from '#/components/admin/providers/constants'
+import {
+  ProviderGuideEntry,
+  ProviderGuideModal,
+} from '#/components/admin/providers/guide/provider-guide-modal'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
 
@@ -85,6 +91,7 @@ function AdminProviders() {
     ProviderRow,
     'id' | 'label' | 'externalAccountId'
   > | null>(null)
+  const [guideKind, setGuideKind] = useState<ProviderKind | null>(null)
 
   const providers = useQuery({
     queryKey: queryKeys.admin.providers,
@@ -250,9 +257,21 @@ function AdminProviders() {
         title={t('providers.title')}
         description={t('providers.description')}
         actions={
-          <Button leadingIcon={RiAddLine} onClick={() => setProviderOpen(true)}>
-            {t('providers.addProvider')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              leadingIcon={RiBookOpenLine}
+              onClick={() => setGuideKind(providers.data?.[0]?.kind ?? 'vps')}
+            >
+              {t('providers.guideButton')}
+            </Button>
+            <Button
+              leadingIcon={RiAddLine}
+              onClick={() => setProviderOpen(true)}
+            >
+              {t('providers.addProvider')}
+            </Button>
+          </div>
         }
       >
         {providers.isLoading ? (
@@ -366,6 +385,17 @@ function AdminProviders() {
                     {t('providers.vpsDeployButton')}
                   </Button>
                 ) : null}
+                <ProviderGuideEntry
+                  initialKind={item.kind}
+                  size="small"
+                  variant="ghost"
+                  label={t('providers.viewGuide')}
+                  context={{
+                    apiBaseUrl: item.apiBaseUrl,
+                    publicHostname:
+                      item.kind === 'vps' ? item.externalAccountId : null,
+                  }}
+                />
                 <Button
                   size="small"
                   variant="secondary"
@@ -558,6 +588,14 @@ function AdminProviders() {
           if (!open) setVpsProvider(null)
         }}
         onChanged={refresh}
+      />
+
+      <ProviderGuideModal
+        open={guideKind !== null}
+        initialKind={guideKind ?? 'vps'}
+        onOpenChange={(open) => {
+          if (!open) setGuideKind(null)
+        }}
       />
 
       <AlertDialog

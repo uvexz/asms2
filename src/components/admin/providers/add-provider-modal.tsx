@@ -12,6 +12,7 @@ import { adminCreateProviderFn, adminDiscoverProviderDomainsFn } from '#/server/
 import { PROVIDER_KINDS } from './constants'
 import type { DiscoveredDomain, ProviderKind } from './constants'
 import { localizeError } from '#/i18n/errors'
+import { ProviderGuideEntry } from './guide/provider-guide-modal'
 
 
 export function AddProviderModal({
@@ -199,9 +200,16 @@ export function AddProviderModal({
                 }
               />
             ) : null}
-            <p className="text-caption-1-regular text-text-tertiary">
-              {t(meta.hintKey)}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 flex-1 text-caption-1-regular text-text-tertiary">
+                {t(meta.hintKey)}
+              </p>
+              <ProviderGuideEntry
+                initialKind={kind}
+                label={t('providers.viewGuide')}
+                context={{ apiBaseUrl }}
+              />
+            </div>
             {canSend ? (
               <label className="flex items-center justify-between gap-2">
                 <span className="text-body-regular text-text-secondary">

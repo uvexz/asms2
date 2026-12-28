@@ -196,7 +196,7 @@ export const admin = {
     saveFailedNetwork: '儲存失敗，請檢查網路後重試',
     addTitle: '新增服務商',
     addDesc:
-      '金鑰將加密儲存，後續介面僅顯示末四位用於核對（詳細接入步驟可參考專案文件）',
+      '金鑰將加密儲存，後續介面僅顯示末四位用於核對。不確定怎麼填？點下方「配置指南」查看該服務商的完整接入文件',
     addDescNoKey:
       '此服務商無需 API Key；儲存後在彈窗裡建立收件端點並產生 Worker 程式碼，部署到 Cloudflare 後即可收件',
     type: '類型',
@@ -248,6 +248,16 @@ export const admin = {
       '建議在服務商後台僅勾選郵件接收與投遞狀態事件，以減少無效請求干擾。',
     creating2: '建立中…',
     close: '關閉',
+    guideButton: '配置文檔',
+    guideModalTitle: '服務商配置指南',
+    guideModalDesc:
+      '按服務商查看欄位填寫、網域 DNS、Webhook 與排障步驟；VPS 自建（Go Agent）包含從安裝到同步的完整部署指引',
+    guideSelectLabel: '切換服務商查看對應指南',
+    guideCopy: '複製',
+    guideCopied: '已複製',
+    viewGuide: '配置指南',
+    viewWebhookGuide: '查看該服務商 Webhook 配置說明',
+    viewVpsFullGuide: '查看完整 VPS 部署與排障文件',
     cloudflareWorkerButton: '產生 Worker 程式碼',
     vpsBaseUrlHint:
       '必填：Go Agent API 的公網 HTTPS 地址，例如 https://mail-api.example.com',

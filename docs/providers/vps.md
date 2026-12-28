@@ -143,6 +143,15 @@ mail-api.example.com {
 
 ## 5. 在 asms2 后台接入
 
+后台已内置完整可视化配置文档（组件 `src/components/admin/providers/guide/`），管理员不需要离开后台翻仓库文档即可看到本节的完整步骤、环境变量表、Caddy/Nginx 配置、证书权限命令与第 8 节排障矩阵：
+
+- **发信服务**页顶部「配置文档」按钮：打开指南弹窗，顶部可切换任意服务商类型。
+- 服务商卡片上的「配置指南」按钮：直接定位到该卡片类型（VPS 会自动把已填的 `apiBaseUrl` 与 `publicHostname` 预填进文档命令示例）。
+- 「添加服务商」「编辑服务商」「新建 Webhook 端点」弹窗内的「配置指南」入口：弹窗叠层打开，不会丢失外层表单草稿。
+- VPS「部署与同步」弹窗里「VPS 部署指引」右侧的「查看完整 VPS 部署与排障文档」按钮。
+
+接入步骤摘要：
+
 1. **发信服务 → 添加服务商 → 选 `VPS 自建（Go Agent）`**：
    - API Base URL 填 `https://mail-api.example.com`；API Key 填 `/etc/asms2-vps/env` 里的 `ASMS_VPS_API_TOKEN`。
    - 保存后会自动弹出 **部署与同步** 弹窗（之后也能点卡片上的「部署与同步」重开）。
