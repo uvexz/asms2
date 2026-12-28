@@ -17,6 +17,7 @@
 | [providers/plunk.md](./providers/plunk.md)           | Plunk 接入：`/v1/send`、工作流 Webhook、共享密钥头、入站 catch-all               |
 | [providers/reloop.md](./providers/reloop.md)         | Reloop 接入：`/api/mail/v1/send`、`t=,v1=` 验签、inbox 回查正文、域名 API        |
 | [providers/cloudflare.md](./providers/cloudflare.md) | Cloudflare Email Routing 接入：仅收件、Worker 代码部署、Standard Webhooks 验签   |
+| [providers/vps.md](./providers/vps.md)               | VPS 自建 Go Agent：打包部署、配置同步、MX 直连收发、DKIM/DNS 验证与退信状态      |
 | [api.md](./api.md)                                   | 对外 REST API、错误码、限流、Webhook 回调契约                                    |
 | [telegram.md](./telegram.md)                         | Telegram Bot 绑定、命令交互、入站推送与排障                                      |
 | [push.md](./push.md)                                 | pushoo 多通道推送（Bark / 飞书 / 钉钉 / Server 酱等）配置、安全与排障            |

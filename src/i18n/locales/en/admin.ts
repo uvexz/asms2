@@ -261,6 +261,41 @@ export const admin = {
     creating2: 'Creating…',
     close: 'Close',
     cloudflareWorkerButton: 'Generate Worker code',
+    vpsBaseUrlHint:
+      'Required: public HTTPS URL of the Go Agent API (e.g. https://mail-api.example.com)',
+    vpsDeployButton: 'Deploy & sync',
+    vpsTitle: '{{provider}} · VPS Agent setup & sync',
+    vpsDesc:
+      'Self-hosted VPS mail gateway (send & receive). Deploy the Go Agent on your VPS first, then sync the callback URL and signing secret here.',
+    vpsSecretPushedNote:
+      'The endpoint signing secret is decrypted on the server and pushed directly to the VPS over HTTPS. It is never displayed here. The API Key field on the provider stores the Bearer token for calling the Go Agent.',
+    vpsPublicHostnameLabel: 'VPS mail hostname (HELO / MX target)',
+    vpsPublicHostnameHint:
+      'FQDN with an A record pointing to this VPS and a matching PTR (rDNS), e.g. mail.example.com',
+    vpsPublicHostnameRequired: 'Enter the VPS mail hostname (FQDN)',
+    vpsWebhookUrlLabel: 'Inbound callback URL',
+    vpsSyncButton: 'Sync config to VPS',
+    vpsSyncing: 'Syncing…',
+    vpsSyncSuccess:
+      'Configuration synced to VPS ({{count}} existing domains whitelisted)',
+    vpsStepHint:
+      'Recommended order: deploy Agent → sync config here → add a domain in Domain Management to get MX/SPF/DKIM records → publish DNS → click Verify Domain, then turn on Receiving / Sending.',
+    vpsDeployTitle: 'VPS deployment guide',
+    vpsDeployStep1:
+      'Verify the SHA256 checksum, unpack and run the included install.sh. It creates the unprivileged user, systemd unit and /etc/asms2-vps/env automatically (use the arm64 package on arm64 VPS).',
+    vpsDeployStep2:
+      'Make sure ASMS_VPS_API_TOKEN in /etc/asms2-vps/env matches the provider API Key above (use sudoedit if needed, then sudo systemctl restart asms2-vps-agent).',
+    vpsDeployStep3:
+      'Reverse proxy HTTPS to 127.0.0.1:8080 with Caddy/Nginx. Open TCP 25 inbound and make sure the VPS provider allows outbound TCP 25. After syncing and domain verification, update PTR (reverse DNS) to this hostname.',
+    vpsInstallCmdLabel: '1. Verify & install (linux/amd64)',
+    vpsCopyLabel: 'Copy',
+    vpsEnvLabel: '2. Environment variables (/etc/asms2-vps/env)',
+    vpsEnvHint:
+      'The service runs as unprivileged user asms2-vps: copy inbound STARTTLS keys to /var/lib/asms2-vps/tls/ with 0600 asms2-vps permissions first — never point directly to /etc/letsencrypt/live. Outbound delivery tries STARTTLS automatically by default. Never expose HTTP port 8080 publicly without TLS.',
+    vpsCallbackPreviewHint:
+      'Before syncing this preview uses the current browser origin. The pushed callback URL uses the server site URL (or BETTER_AUTH_URL); the actual URL is shown after a successful sync.',
+    secretHintVps:
+      'Choose a random string of at least 8 characters. It is pushed to the VPS automatically when you click "Sync config to VPS" — no manual setup on the VPS is needed.',
     cloudflareTitle: '{{provider}} · Worker code',
     cloudflareDesc:
       'Cloudflare Email Routing currently only supports receiving. Deploy the Worker code below to Cloudflare and route the domain’s mail to that Worker to push messages to this site.',
@@ -924,6 +959,8 @@ export const admin = {
     hintCloudflare:
       'Receive-only; no API key required. After adding it, use “Generate Worker code” to create an endpoint and deploy the code to Cloudflare, then route Email Routing mail to the Worker.',
     hintCustom: 'API Base URL is required, e.g. https://mail.example.com',
+    hintVps:
+      'Self-hosted VPS Go Agent (send, receive, DNS verification). Use the Agent public HTTPS URL and API token, then sync the callback URL and signing secret under Deploy & sync.',
     placeholderApiKey: 'Paste API Key',
     placeholderMailtrap: 'Paste Mailtrap API Token',
     labelResendCompatible: 'Resend-compatible',

@@ -45,3 +45,17 @@ jobs:
           cat /tmp/health.json
           kill "$server_pid"
           grep -q '"ok":true' /tmp/health.json
+
+  vps-agent-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - name: Go vet and test
+        working-directory: agent
+        run: |
+          go vet ./...
+          go test -race ./...

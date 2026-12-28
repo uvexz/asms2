@@ -7,6 +7,7 @@ import { plunkProvider } from './plunk'
 import { reloopProvider } from './reloop'
 import { resendProvider } from './resend'
 import { unitpostProvider } from './unitpost'
+import { vpsProvider } from './vps'
 import { ProviderError } from './types'
 import type { MailProvider, ProviderKind } from './types'
 
@@ -26,6 +27,7 @@ const registry: Record<ProviderKind, MailProvider> = {
   reloop: reloopProvider,
   cloudflare: cloudflareProvider,
   custom: customProvider,
+  vps: vpsProvider,
 }
 
 export function getProvider(kind: ProviderKind): MailProvider {

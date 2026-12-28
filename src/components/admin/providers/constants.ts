@@ -50,6 +50,7 @@ export type ProviderKind =
   | 'reloop'
   | 'cloudflare'
   | 'custom'
+  | 'vps'
 
 export const PROVIDER_KINDS: {
   id: ProviderKind
@@ -70,6 +71,10 @@ export const PROVIDER_KINDS: {
   canSend?: boolean
   /** 是否支持通过服务商 API 自动发现/创建域名（默认 true） */
   domainApi?: boolean
+  /** 新建后跳过自动域名发现（例如需要先同步配置的 VPS Agent） */
+  skipAutoDiscover?: boolean
+  /** 自定义 API Base URL 提示文案键 */
+  baseUrlHintKey?: TranslationKey<'admin'>
 }[] = [
   {
     id: 'resend',
@@ -143,6 +148,16 @@ export const PROVIDER_KINDS: {
     keyPlaceholder: 're_...',
     hintKey: 'providersAdmin.hintCustom',
     needsBaseUrl: true,
+  },
+  {
+    id: 'vps',
+    label: 'VPS 自建（Go Agent）',
+    name: 'VPS 自建（Go Agent）',
+    keyPlaceholder: 'Agent API Token',
+    hintKey: 'providersAdmin.hintVps',
+    needsBaseUrl: true,
+    skipAutoDiscover: true,
+    baseUrlHintKey: 'providers.vpsBaseUrlHint',
   },
 ]
 

@@ -4,9 +4,9 @@
 
 asms2 是**邮件应用层**，不是邮件传输代理（MTA）。后面的设计基本都从这一点推出来：
 
-- **发件**交给域名绑定的那家服务商，`from` 必须是它已经验证过的域名。支持 Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop，也可以接自建的 Resend 协议网关。
-- **收件**靠对方代收：域名 MX 指过去，服务商收到后发 Webhook，我们再去拉正文。有的服务商事件里直接带正文，有的只给 ID，得回查一次。Cloudflare Email Routing 仅支持收件，由管理后台生成的 Worker 代码主动把原始邮件推回本站。
-- 因此**没有 SMTP / IMAP / POP3**，也**没法在投递阶段退信**。地址不存在或别名邮箱已过期，只能写 `unrouted_message` 或者丢弃，对外仍然返回 200。
+- **发件**交给域名绑定的那家服务商，`from` 必须是它已经验证过的域名。支持 Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop，也可以接自建的 Resend 协议网关，或接入部署在 VPS 上的独立 Go Agent（`vps`）。
+- **收件**靠对方代收：域名 MX 指过去，服务商收到后发 Webhook，我们再去拉正文。有的服务商事件里直接带正文，有的只给 ID，得回查一次。Cloudflare Email Routing 仅支持收件，由管理后台生成的 Worker 代码主动把原始邮件推回本站。`vps` 由 VPS 上的 Go Agent 监听 25 端口收原始 MIME、HMAC 签名后直接放进 Webhook 请求体（随事件带正文，不需要回查）。
+- 因此**主程序内没有 SMTP / IMAP / POP3 服务端**，也**没法在投递阶段退信**。地址不存在或别名邮箱已过期，只能写 `unrouted_message` 或者丢弃，对外仍然返回 200。`vps` 的 SMTP 监听器运行在 VPS 的独立 Go 二进制里（仓库 `agent/`），不在 asms2 进程内；它只对未接入本机的域名拒绝开放中继，对已接入域名同样 catch-all 接收后交 `ingestInbound` 路由，退信 DSN 仅回写发件状态而不用于拒收来信。
 
 这条边界带来几个绕不过去的产品行为：别名邮箱过期不复活、收不下的信要有墓碑表、投递状态只能等 Webhook 回写。
 
@@ -74,7 +74,7 @@ routes / components → server/fns → server/{mail,webhooks,jobs,telegram,push}
 
 运行时配置 `{ apiKey, apiBaseUrl?, accountId?, webhookSecret? }` 由 service 解密后传进来，适配器自己不读库、不读 env，所以测试时直接塞一份配置就能跑。
 
-七家完整服务商都在：`resend`、`unitpost`、`ahasend`、`groundmail`、`mailtrap`、`plunk`、`reloop`，外加 `custom`（复用 Resend 协议）；`cloudflare`（Cloudflare Email Routing）现阶段只收件，MIME 在服务端用 `postal-mime` 解析。业务层只认 `kind` 和归一后的事件，不会冒出任何服务商私有字段名——这条是硬约束，破了就等于把适配层作废。
+七家完整服务商都在：`resend`、`unitpost`、`ahasend`、`groundmail`、`mailtrap`、`plunk`、`reloop`，外加 `custom`（复用 Resend 协议）；`cloudflare`（Cloudflare Email Routing）现阶段只收件，MIME 在服务端用 `postal-mime` 解析；`vps` 对接 VPS 独立 Go Agent，发件交 Agent 直连 MX，收件由 Agent 直接推原始 MIME，域名 API 与 DNS 验证也调 Agent（`publicHostname` 存在 `provider_config.externalAccountId`）。业务层只认 `kind` 和归一后的事件，不会冒出任何服务商私有字段名——这条是硬约束，破了就等于把适配层作废。
 
 ## 3. 数据模型
 
@@ -140,7 +140,7 @@ erDiagram
   }
   provider_config {
     text id PK
-    text kind "resend|unitpost|ahasend|groundmail|mailtrap|plunk|reloop|cloudflare|custom"
+    text kind "resend|unitpost|ahasend|groundmail|mailtrap|plunk|reloop|cloudflare|custom|vps"
     text api_key_enc
   }
   domain {
@@ -486,13 +486,13 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 ### 8.1 选型
 
-| 层   | 选型             | 理由                                                                       |
-| ---- | ---------------- | -------------------------------------------------------------------------- |
-| 框架 | TanStack Start   | 同仓库 server function + SSR，类型贯通；Nitro 可部署到 Node/VPS            |
-| UI   | BoardUI          | 源码级组件、语义 token、暗色自动；避免自研基础件                           |
-| 数据 | Drizzle + libSQL | 一套 schema 同时跑本地 SQLite 与 Turso，迁移可审                           |
-| 认证 | Better Auth      | 内置 email/password、OAuth、admin、apiKey 插件，Drizzle adapter 官方支持   |
-| 邮件 | 多服务商适配层   | 七家完整收发 + Cloudflare 收件；业务层不绑死任何一家，换服务商只换配置文件 |
+| 层   | 选型             | 理由                                                                                            |
+| ---- | ---------------- | ----------------------------------------------------------------------------------------------- |
+| 框架 | TanStack Start   | 同仓库 server function + SSR，类型贯通；Nitro 可部署到 Node/VPS                                 |
+| UI   | BoardUI          | 源码级组件、语义 token、暗色自动；避免自研基础件                                                |
+| 数据 | Drizzle + libSQL | 一套 schema 同时跑本地 SQLite 与 Turso，迁移可审                                                |
+| 认证 | Better Auth      | 内置 email/password、OAuth、admin、apiKey 插件，Drizzle adapter 官方支持                        |
+| 邮件 | 多服务商适配层   | 七家 API 收发 + Cloudflare 收件 + VPS Go Agent 自建收发；业务层不绑死任何一家，换服务商只换配置 |
 
 ### 8.2 关键取舍
 

@@ -84,7 +84,9 @@ export function AddWebhookModal({
                 ? t('providers.secretHintReloop')
                 : selectedKind === 'cloudflare'
                   ? t('providers.secretHintCloudflare')
-                  : t('providers.secretHintResend')
+                  : selectedKind === 'vps'
+                    ? t('providers.secretHintVps')
+                    : t('providers.secretHintResend')
 
   async function submit() {
     if (!providerId || !secret.trim()) {

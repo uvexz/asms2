@@ -8,6 +8,7 @@ export type ProviderKind =
   | 'reloop'
   | 'cloudflare'
   | 'custom'
+  | 'vps'
 
 export interface ProviderCapabilities {
   send: boolean
@@ -241,6 +242,19 @@ export interface MailProvider {
 
   verifyDomain?: (
     providerDomainId: string,
+    config: ProviderRuntimeConfig,
+  ) => Promise<void>
+
+  /** 在服务商侧删除域名（可选能力；实现方需保证幂等） */
+  deleteDomain?: (
+    providerDomainId: string,
+    config: ProviderRuntimeConfig,
+  ) => Promise<void>
+
+  /** 在服务商侧启用/停用域名（可选能力；停用后不应再在网关侧放行该域名收信/发信） */
+  setDomainEnabled?: (
+    providerDomainId: string,
+    enabled: boolean,
     config: ProviderRuntimeConfig,
   ) => Promise<void>
 }

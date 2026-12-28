@@ -10,6 +10,7 @@ import {
   RiEditLine,
   RiKey2Line,
   RiRefreshLine,
+  RiServerLine,
 } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
@@ -41,6 +42,7 @@ import {
   DiscoveryModal,
   EditProviderModal,
   EditWebhookModal,
+  VpsAgentModal,
 } from '#/components/admin/providers/provider-modals'
 import type {
   DiscoveredDomain,
@@ -79,6 +81,10 @@ function AdminProviders() {
     id: string
     label: string
   } | null>(null)
+  const [vpsProvider, setVpsProvider] = useState<Pick<
+    ProviderRow,
+    'id' | 'label' | 'externalAccountId'
+  > | null>(null)
 
   const providers = useQuery({
     queryKey: queryKeys.admin.providers,
@@ -350,6 +356,16 @@ function AdminProviders() {
                     {t('providers.cloudflareWorkerButton')}
                   </Button>
                 ) : null}
+                {item.kind === 'vps' ? (
+                  <Button
+                    size="small"
+                    variant="secondary"
+                    leadingIcon={RiServerLine}
+                    onClick={() => setVpsProvider(item)}
+                  >
+                    {t('providers.vpsDeployButton')}
+                  </Button>
+                ) : null}
                 <Button
                   size="small"
                   variant="secondary"
@@ -481,6 +497,13 @@ function AdminProviders() {
           if (created.kind === 'cloudflare') {
             setWorkerProvider({ id: created.id, label: created.label })
           }
+          if (created.kind === 'vps') {
+            setVpsProvider({
+              id: created.id,
+              label: created.label,
+              externalAccountId: null,
+            })
+          }
         }}
         onDiscovered={openDiscovery}
       />
@@ -523,6 +546,16 @@ function AdminProviders() {
         webhooksLoading={webhooks.isLoading}
         onOpenChange={(open) => {
           if (!open) setWorkerProvider(null)
+        }}
+        onChanged={refresh}
+      />
+
+      <VpsAgentModal
+        provider={vpsProvider}
+        webhooks={webhooks.data ?? []}
+        webhooksLoading={webhooks.isLoading}
+        onOpenChange={(open) => {
+          if (!open) setVpsProvider(null)
         }}
         onChanged={refresh}
       />

@@ -96,9 +96,9 @@ export function AddProviderModal({
       setAccountId('')
       setApiBaseUrl('')
 
-      // Cloudflare Email Routing 等无域名 API 的服务商：保存即完成配置，
-      // 直接关闭弹窗并把下一步（创建端点/生成 Worker 代码）交给外层。
-      if (!hasDomainApi) {
+      // Cloudflare Email Routing 等无域名 API 或需要先同步配置的服务商（VPS Agent）：
+      // 保存即完成基础配置，直接关闭弹窗并把下一步交给外层。
+      if (!hasDomainApi || meta.skipAutoDiscover) {
         onOpenChange(false)
         onCreated({
           id: result.data.id,
@@ -191,9 +191,11 @@ export function AddProviderModal({
                 onChange={setApiBaseUrl}
                 inputDir="ltr"
                 hint={
-                  meta.needsBaseUrl
-                    ? t('providers.resendBaseUrlHint')
-                    : t('providers.optionalBaseUrlHint')
+                  meta.baseUrlHintKey
+                    ? t(meta.baseUrlHintKey)
+                    : meta.needsBaseUrl
+                      ? t('providers.resendBaseUrlHint')
+                      : t('providers.optionalBaseUrlHint')
                 }
               />
             ) : null}

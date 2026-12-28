@@ -249,6 +249,40 @@ export const admin = {
     creating2: '建立中…',
     close: '關閉',
     cloudflareWorkerButton: '產生 Worker 程式碼',
+    vpsBaseUrlHint:
+      '必填：Go Agent API 的公網 HTTPS 地址，例如 https://mail-api.example.com',
+    vpsDeployButton: '部署與同步',
+    vpsTitle: '{{provider}} · VPS Agent 部署與同步',
+    vpsDesc:
+      '自建 VPS 郵件閘道（支援收發）。請先在 VPS 上部署 Go Agent，再在這裡同步回呼地址與簽章金鑰。',
+    vpsSecretPushedNote:
+      '端點簽章金鑰由伺服器從加密儲存解密後直接經 HTTPS 推給 VPS，不在此頁面顯示。服務商的「API Key」欄位用於主程式呼叫 Go Agent API（Bearer Token）。',
+    vpsPublicHostnameLabel: 'VPS 郵件主機名（HELO / MX 目標）',
+    vpsPublicHostnameHint:
+      '帶 A 記錄指向本 VPS 且 PTR 反解一致的 FQDN，例如 mail.example.com',
+    vpsPublicHostnameRequired: '請填寫 VPS 郵件主機名（FQDN）',
+    vpsWebhookUrlLabel: '收件回呼地址',
+    vpsSyncButton: '同步設定到 VPS',
+    vpsSyncing: '同步中…',
+    vpsSyncSuccess: '已同步設定到 VPS（目前 {{count}} 個已綁定域名加入白名單）',
+    vpsStepHint:
+      '建議順序：部署 Agent → 在這裡點「同步設定到 VPS」→ 到「域名管理」新增域名取得 MX/SPF/DKIM 記錄 → 發布 DNS → 點「驗證」確認通過 → 開啟「接收郵件 / 傳送郵件」。',
+    vpsDeployTitle: 'VPS 部署指引',
+    vpsDeployStep1:
+      '下載並校驗 SHA256 後解壓，執行套件內 install.sh：自動建立專用使用者、systemd 服務與 /etc/asms2-vps/env（arm64 換對應套件名）。',
+    vpsDeployStep2:
+      '核對 /etc/asms2-vps/env 中 ASMS_VPS_API_TOKEN 與上方服務商 API Key 一致（不一致用 sudoedit 修改並執行 sudo systemctl restart asms2-vps-agent）。',
+    vpsDeployStep3:
+      '用 Caddy/Nginx 把 HTTPS 反代到 127.0.0.1:8080。開放入站 TCP 25，並確認雲端業者允許出站 TCP 25。完成同步後把 VPS 的 PTR（反向 DNS）設為上面的郵件主機名。',
+    vpsInstallCmdLabel: '1. 校驗並安裝（linux/amd64）',
+    vpsCopyLabel: '複製',
+    vpsEnvLabel: '2. 環境變數（/etc/asms2-vps/env）',
+    vpsEnvHint:
+      '服務以非 root 的 asms2-vps 執行：入站 STARTTLS 私鑰須先複製到 /var/lib/asms2-vps/tls/ 並設為 0600 asms2-vps，不要直接指向 /etc/letsencrypt/live。出站預設自動嘗試 STARTTLS。HTTP 8080 不要無 TLS 直接暴露公網。',
+    vpsCallbackPreviewHint:
+      '未同步前此處為按目前瀏覽器存取地址拼接的預覽；實際推送以服務端站點 URL（或 BETTER_AUTH_URL）為準，同步成功後顯示實際地址。',
+    secretHintVps:
+      '填至少 8 碼的隨機字串。點「同步設定到 VPS」時會自動推送給 Agent，無需在 VPS 上手動設定該金鑰。',
     cloudflareTitle: '{{provider}} · Worker 程式碼',
     cloudflareDesc:
       'Cloudflare Email Routing 現階段僅支援收件。把下方的 Worker 程式碼部署到 Cloudflare，並讓網域來信轉給這個 Worker，即可把郵件推送到本站。',
@@ -885,6 +919,8 @@ export const admin = {
     hintCloudflare:
       '僅支援收件，無需 API Key；新增後在「產生 Worker 程式碼」裡建立端點、複製程式碼部署到 Cloudflare，並把 Email Routing 的來信轉給 Worker',
     hintCustom: '必須填寫 API Base URL，例如 https://mail.example.com',
+    hintVps:
+      '自建 VPS Go Agent，支援收發與自動域名驗證。填 Agent 的公網 HTTPS 地址與 API Token；儲存後在「部署與同步」推送回呼地址和簽章金鑰。',
     placeholderApiKey: '貼上 API Key',
     placeholderMailtrap: '貼上 Mailtrap API Token',
     labelResendCompatible: '相容 Resend 協議',

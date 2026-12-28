@@ -130,7 +130,11 @@ export function EditProviderModal({
                 value={apiBaseUrl}
                 onChange={setApiBaseUrl}
                 inputDir="ltr"
-                hint={t('providers.optionalDefaultUrl')}
+                hint={
+                  provider?.kind === 'vps'
+                    ? t('providers.vpsBaseUrlHint')
+                    : t('providers.optionalDefaultUrl')
+                }
               />
             ) : null}
             {meta?.needsAccountId ? (

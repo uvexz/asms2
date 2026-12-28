@@ -16,6 +16,7 @@ export async function requestJson<T>(params: {
   body?: unknown
   label: string
   timeoutMs?: number
+  redirect?: RequestRedirect
   parseError?: (status: number, payload: unknown) => ProviderErrorShape
 }): Promise<T> {
   const hasBody = params.body !== undefined
@@ -30,6 +31,7 @@ export async function requestJson<T>(params: {
         ...params.headers,
       },
       body: hasBody ? JSON.stringify(params.body) : undefined,
+      redirect: params.redirect,
       signal: AbortSignal.timeout(params.timeoutMs ?? 15_000),
     })
   } catch (error) {

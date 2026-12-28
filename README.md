@@ -31,8 +31,9 @@
 | `reloop`     | Reloop                   | ✅   | ✅   | ✅       | ✅      | [reloop.md](./docs/providers/reloop.md)         |
 | `cloudflare` | Cloudflare Email Routing | —    | ✅   | —        | ✅      | [cloudflare.md](./docs/providers/cloudflare.md) |
 | `custom`     | 兼容网关                 | ✅   | ✅   | ✅       | ✅      | 自填 API 基地址，协议与 Resend 一致             |
+| `vps`        | VPS 自建（Go Agent）     | ✅   | ✅   | ✅       | ✅      | [vps.md](./docs/providers/vps.md)               |
 
-表中前七家都是完整实现，不是只做了发信。`custom` 给自建或第三方的 Resend 协议网关用：对得上 `POST /emails`、Svix 验签、`/emails/receiving/{id}` 就能接。`cloudflare`（Cloudflare Email Routing）现阶段只支持收件——管理后台生成 Worker 代码，管理员自行部署到 Cloudflare Workers 并配置 Email Routing，把来信推回本站 Webhook。
+表中前七家都是完整实现，不是只做了发信。`custom` 给自建或第三方的 Resend 协议网关用：对得上 `POST /emails`、Svix 验签、`/emails/receiving/{id}` 就能接。`cloudflare`（Cloudflare Email Routing）现阶段只支持收件——管理后台生成 Worker 代码，管理员自行部署到 Cloudflare Workers 并配置 Email Routing，把来信推回本站 Webhook。`vps` 用于接入部署在 VPS 上的独立 Go Agent（`agent/` 目录单独编译打包）：Go 负责直连 MX 发件（带 DKIM/队列/退信状态回执）和监听 25 端口收信（自动域名与 DKIM/DNS 验证），再通过签名 Webhook 与主程序通信；主程序本身仍只走 HTTP，不内置 SMTP 服务端。
 
 适配层就 `src/server/providers/types.ts` 一个接口。Webhook 进来先归一成 `inbound / status / ignored`，业务层不会碰到 `email_id`、`message.routing` 这类服务商私有字段。接新服务商就是加一个文件、注册一次。
 
@@ -73,18 +74,18 @@ TanStack Start（Vite + Nitro，`node-server`）· TanStack Router / Query · Re
 
 ## 文档
 
-| 文档                                           | 内容                                                                                                        |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [docs/architecture.md](./docs/architecture.md) | 定位、模块、数据模型、权限、关键流程、前端与安全                                                            |
-| [docs/levels.md](./docs/levels.md)             | 用户等级与配额能力、自动升级、升级码                                                                        |
-| [docs/deployment.md](./docs/deployment.md)     | 环境变量、Nginx、cron、备份、排障、上线清单                                                                 |
-| [docs/providers/](./docs/providers/)           | 服务商接入：Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop / Cloudflare Email Routing |
-| [docs/telegram.md](./docs/telegram.md)         | Telegram 机器人配置、命令、安全与排障                                                                       |
-| [docs/api.md](./docs/api.md)                   | 对外 REST API、错误码、限流                                                                                 |
-| [docs/database.md](./docs/database.md)         | 迁移流程、SQLite / Turso、字段约定                                                                          |
-| [docs/development.md](./docs/development.md)   | 目录、别名、命令、改动流程、质量门                                                                          |
-| [docs/status.md](./docs/status.md)             | 已完成、已验证链路、未实现、已知风险                                                                        |
-| [AGENTS.md](./AGENTS.md)                       | 项目硬性约定与 BoardUI 规则                                                                                 |
+| 文档                                           | 内容                                                                                                                   |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [docs/architecture.md](./docs/architecture.md) | 定位、模块、数据模型、权限、关键流程、前端与安全                                                                       |
+| [docs/levels.md](./docs/levels.md)             | 用户等级与配额能力、自动升级、升级码                                                                                   |
+| [docs/deployment.md](./docs/deployment.md)     | 环境变量、Nginx、cron、备份、排障、上线清单                                                                            |
+| [docs/providers/](./docs/providers/)           | 服务商接入：Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop / Cloudflare Email Routing / VPS 自建 |
+| [docs/telegram.md](./docs/telegram.md)         | Telegram 机器人配置、命令、安全与排障                                                                                  |
+| [docs/api.md](./docs/api.md)                   | 对外 REST API、错误码、限流                                                                                            |
+| [docs/database.md](./docs/database.md)         | 迁移流程、SQLite / Turso、字段约定                                                                                     |
+| [docs/development.md](./docs/development.md)   | 目录、别名、命令、改动流程、质量门                                                                                     |
+| [docs/status.md](./docs/status.md)             | 已完成、已验证链路、未实现、已知风险                                                                                   |
+| [AGENTS.md](./AGENTS.md)                       | 项目硬性约定与 BoardUI 规则                                                                                            |
 
 ## 还差什么
 

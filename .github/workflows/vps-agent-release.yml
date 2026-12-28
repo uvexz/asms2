@@ -1,0 +1,65 @@
+name: VPS Agent Release
+
+on:
+  push:
+    tags:
+      - 'vps-agent-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create (leave empty to only build artifacts)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - name: Run Go tests
+        working-directory: agent
+        run: go test -race ./...
+      - name: Cross-compile and package
+        run: bash scripts/build-vps-agent.sh
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: asms2-vps-agent-packages
+          path: |
+            dist/vps-agent/*.tar.gz
+            dist/vps-agent/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag' || inputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: asms2-vps-agent-packages
+          path: dist/release
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+        run: |
+          cd dist/release
+          if ! gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "${{ github.repository }}" \
+              --title "VPS Agent ${RELEASE_TAG}" \
+              --notes "asms2 VPS Agent (Go) static binaries for linux/amd64 and linux/arm64. Verify downloads with SHA256SUMS."
+          fi
+          gh release upload "$RELEASE_TAG" --repo "${{ github.repository }}" --clobber \
+            asms2-vps-agent-linux-amd64.tar.gz \
+            asms2-vps-agent-linux-arm64.tar.gz \
+            SHA256SUMS

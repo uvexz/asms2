@@ -248,6 +248,40 @@ export const admin = {
     creating2: '创建中…',
     close: '关闭',
     cloudflareWorkerButton: '生成 Worker 代码',
+    vpsBaseUrlHint:
+      '必填：Go Agent API 的公网 HTTPS 地址，例如 https://mail-api.example.com',
+    vpsDeployButton: '部署与同步',
+    vpsTitle: '{{provider}} · VPS Agent 部署与同步',
+    vpsDesc:
+      '自建 VPS 邮件网关（支持收发）。请先在 VPS 上部署 Go Agent，再在这里同步回调地址与签名密钥。',
+    vpsSecretPushedNote:
+      '端点签名密钥由服务端从加密存储解密后直接经 HTTPS 推给 VPS，不在此页面回显。服务商的「API Key」字段用于主程序调用 Go Agent API（Bearer Token）。',
+    vpsPublicHostnameLabel: 'VPS 邮件主机名（HELO / MX 目标）',
+    vpsPublicHostnameHint:
+      '带 A 记录指向本 VPS 且 PTR 反解一致的 FQDN，例如 mail.example.com',
+    vpsPublicHostnameRequired: '请填写 VPS 邮件主机名（FQDN）',
+    vpsWebhookUrlLabel: '收件回调地址',
+    vpsSyncButton: '同步配置到 VPS',
+    vpsSyncing: '同步中…',
+    vpsSyncSuccess: '已同步配置到 VPS（当前 {{count}} 个已绑定域名加入白名单）',
+    vpsStepHint:
+      '推荐顺序：部署 Agent → 在这里点「同步配置到 VPS」→ 到「域名管理」添加域名获取 MX/SPF/DKIM 记录 → 发布 DNS → 点「验证」确认通过 → 开启「接收邮件 / 发送邮件」。',
+    vpsDeployTitle: 'VPS 部署指引',
+    vpsDeployStep1:
+      '下载并校验 SHA256 后解压，执行包内 install.sh：自动创建专用用户、systemd 服务与 /etc/asms2-vps/env（arm64 换对应包名）。',
+    vpsDeployStep2:
+      '核对 /etc/asms2-vps/env 中 ASMS_VPS_API_TOKEN 与上方服务商 API Key 一致（不一致用 sudoedit 修改并执行 sudo systemctl restart asms2-vps-agent）。',
+    vpsDeployStep3:
+      '用 Caddy/Nginx 把 HTTPS 反代到 127.0.0.1:8080。开放入站 TCP 25，并确认云厂商放行了出站 TCP 25。完成同步后把 VPS 的 PTR（反向 DNS）设为上面的邮件主机名。',
+    vpsInstallCmdLabel: '1. 校验并安装（linux/amd64）',
+    vpsCopyLabel: '复制',
+    vpsEnvLabel: '2. 环境变量（/etc/asms2-vps/env）',
+    vpsEnvHint:
+      '服务以非 root 的 asms2-vps 运行：入站 STARTTLS 私钥须先复制到 /var/lib/asms2-vps/tls/ 并设为 0600 asms2-vps，不要直接指向 /etc/letsencrypt/live。出站默认自动尝试 STARTTLS。HTTP 8080 不要无 TLS 直接暴露公网。',
+    vpsCallbackPreviewHint:
+      '未同步前此处为按当前浏览器访问地址拼接的预览；实际推送以服务端站点 URL（或 BETTER_AUTH_URL）为准，同步成功后显示实际地址。',
+    secretHintVps:
+      '填至少 8 位的随机字符串。点「同步配置到 VPS」时会自动推送给 Agent，无需在 VPS 上手动配置该密钥。',
     cloudflareTitle: '{{provider}} · Worker 代码',
     cloudflareDesc:
       'Cloudflare Email Routing 现阶段仅支持收件。把下面的 Worker 代码部署到 Cloudflare，并让域名来信转到这个 Worker，即可把邮件推送到本站。',
@@ -884,6 +918,8 @@ export const admin = {
     hintCloudflare:
       '仅支持收件，无需 API Key；添加后在「生成 Worker 代码」里创建端点、复制代码部署到 Cloudflare，并把 Email Routing 的来信转给 Worker',
     hintCustom: '必须填写 API Base URL，例如 https://mail.example.com',
+    hintVps:
+      '自建 VPS Go Agent，支持收发与自动域名验证。填 Agent 的公网 HTTPS 地址与 API Token；保存后在「部署与同步」里推送回调地址和签名密钥。',
     placeholderApiKey: '粘贴 API Key',
     placeholderMailtrap: '粘贴 Mailtrap API Token',
     labelResendCompatible: '兼容 Resend 协议',

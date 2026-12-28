@@ -1,0 +1,32 @@
+[Unit]
+Description=asms2 VPS Mail Agent (Go)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=asms2-vps
+Group=asms2-vps
+EnvironmentFile=-/etc/asms2-vps/env
+ExecStart=/opt/asms2-vps/asms2-vps-agent -config /etc/asms2-vps/config.json
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/asms2-vps
+LimitNOFILE=65536
+Restart=always
+RestartSec=5
+TimeoutStopSec=60
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

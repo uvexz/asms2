@@ -6,12 +6,14 @@ import { domain, mailbox, providerConfig, userLevel } from '#/db/schema'
 import { requireAdmin } from '#/server/auth/guards'
 import { invalidatePublicLoginConfig } from '#/server/auth/public-providers'
 import { AppError, attempt } from '#/server/errors'
+import { decryptSecret } from '#/server/crypto/secret-box'
+import { isValidMailHostname } from '#/server/mail/address'
 import { getProviderById } from '#/server/mail/provider-config'
 import { bumpLevelsVersion } from '#/server/levels-cache'
-import type { DnsRecord } from '#/server/providers'
+import { getProvider, ProviderError } from '#/server/providers'
+import type { DnsRecord, ProviderRuntimeConfig } from '#/server/providers'
 
 import { idPart, audit } from './shared'
-import { getProvider } from '#/server/providers'
 
 /** 新域名追加到列表末尾，不打断管理员已经排好的顺序 */
 async function nextDomainSortOrder(): Promise<number> {
@@ -54,8 +56,9 @@ const createDomainSchema = z.object({
   hostname: z
     .string()
     .min(3)
-    .max(200)
-    .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/i, '域名格式不正确'),
+    .max(253)
+    .transform((value) => value.trim().toLowerCase().replace(/\.$/, ''))
+    .refine(isValidMailHostname, '域名格式不正确'),
   providerConfigId: z.string(),
   allowPermanentCreate: z.boolean().default(true),
   allowTempCreate: z.boolean().default(true),
@@ -150,6 +153,40 @@ export const adminVerifyDomainFn = createServerFn({ method: 'POST' })
     }),
   )
 
+/**
+ * 域名生命周期（删除/停用）调用服务商侧可选能力。
+ * 不强制 providerConfig.status === 'active'：即使服务商本身已停用，也应允许清理网关上的域名。
+ */
+async function resolveDomainLifecycleProvider(providerConfigId: string) {
+  const cfg = (
+    await db
+      .select()
+      .from(providerConfig)
+      .where(eq(providerConfig.id, providerConfigId))
+      .limit(1)
+  ).at(0)
+  if (!cfg) {
+    throw new AppError('provider_error', '服务商配置不存在', 404)
+  }
+  const runtime: ProviderRuntimeConfig = {
+    apiKey: decryptSecret(cfg.apiKeyEnc),
+    apiBaseUrl: cfg.apiBaseUrl ?? undefined,
+    accountId: cfg.externalAccountId ?? undefined,
+  }
+  return { provider: getProvider(cfg.kind), runtime }
+}
+
+async function runLifecycleCall(fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn()
+  } catch (error) {
+    if (error instanceof ProviderError) {
+      throw new AppError('provider_error', error.message, 502)
+    }
+    throw error
+  }
+}
+
 export const adminUpdateDomainFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) =>
     z
@@ -171,6 +208,35 @@ export const adminUpdateDomainFn = createServerFn({ method: 'POST' })
     attempt(async () => {
       const actor = await requireAdmin()
       const { id, ...patch } = data
+      const currentRow = (
+        await db
+          .select({
+            id: domain.id,
+            hostname: domain.hostname,
+            providerConfigId: domain.providerConfigId,
+            providerDomainId: domain.providerDomainId,
+          })
+          .from(domain)
+          .where(eq(domain.id, id))
+          .limit(1)
+      ).at(0)
+      if (!currentRow) {
+        throw new AppError('not_found', '域名不存在', 404)
+      }
+      if (patch.status !== undefined) {
+        const resolved = await resolveDomainLifecycleProvider(
+          currentRow.providerConfigId,
+        )
+        const setDomainEnabled = resolved.provider.setDomainEnabled
+        if (setDomainEnabled) {
+          const providerDomainId =
+            currentRow.providerDomainId ?? currentRow.hostname
+          const enabled = patch.status !== 'disabled'
+          await runLifecycleCall(() =>
+            setDomainEnabled(providerDomainId, enabled, resolved.runtime),
+          )
+        }
+      }
       if (patch.sendingEnabled) {
         const provider = (
           await db
@@ -278,6 +344,32 @@ export const adminDeleteDomainFn = createServerFn({ method: 'POST' })
         .where(eq(mailbox.domainId, data.id))
       if (Number(used[0]?.count ?? 0) > 0) {
         throw new AppError('conflict', '该域名下仍有邮箱，不能删除', 409)
+      }
+      const domainRow = (
+        await db
+          .select({
+            hostname: domain.hostname,
+            providerConfigId: domain.providerConfigId,
+            providerDomainId: domain.providerDomainId,
+          })
+          .from(domain)
+          .where(eq(domain.id, data.id))
+          .limit(1)
+      ).at(0)
+      if (!domainRow) {
+        throw new AppError('not_found', '域名不存在', 404)
+      }
+      // 先在服务商侧清理域名/DKIM/白名单（支持该能力的适配器），成功后再删本地库，避免网关残留孤儿域名
+      const resolved = await resolveDomainLifecycleProvider(
+        domainRow.providerConfigId,
+      )
+      const providerDeleteDomain = resolved.provider.deleteDomain
+      if (providerDeleteDomain) {
+        const providerDomainId =
+          domainRow.providerDomainId ?? domainRow.hostname
+        await runLifecycleCall(() =>
+          providerDeleteDomain(providerDomainId, resolved.runtime),
+        )
       }
       // 清理等级域名白名单里的引用，避免删除后该等级一个可用域名都没有
       const levelRows = await db

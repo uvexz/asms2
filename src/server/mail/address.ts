@@ -116,3 +116,21 @@ export function validateLocalPart(
   }
   return localPart
 }
+
+/**
+ * RFC 1123 域名逐 label 校验（与 Go Agent `ValidHostname` 规则一致）：
+ * 拒绝连续点、标签首尾连字符，TLD 支持纯字母或 xn-- punycode。
+ */
+export function isValidMailHostname(raw: string): boolean {
+  const h = raw.trim().toLowerCase().replace(/\.$/, '')
+  if (h.length < 3 || h.length > 253) return false
+  const labels = h.split('.')
+  if (labels.length < 2) return false
+  for (const label of labels) {
+    if (label.length < 1 || label.length > 63) return false
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label)) return false
+  }
+  const tld = labels[labels.length - 1]
+  if (tld.startsWith('xn--')) return tld.length >= 5
+  return tld.length >= 2 && /^[a-z]+$/.test(tld)
+}

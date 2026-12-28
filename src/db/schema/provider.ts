@@ -22,6 +22,7 @@ export const providerConfig = sqliteTable(
         'reloop',
         'cloudflare',
         'custom',
+        'vps',
       ],
     })
       .notNull()
