@@ -48,7 +48,7 @@ export const queryKeys = {
   blocklist: ['blocklist'] as const,
   inboundRules: ['inbound-rules'] as const,
   spamFilter: ['spam-filter'] as const,
-  spamDecisions: (offset: number) => ['spam-decisions', offset] as const,
+  spamDecisions: (cursor: string | null) => ['spam-decisions', cursor] as const,
   telegramStatus: ['telegram', 'status'] as const,
   pushStatus: ['push', 'status'] as const,
   ssoAccounts: ['sso-accounts'] as const,

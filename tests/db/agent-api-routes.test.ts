@@ -363,4 +363,91 @@ describe('Agent 专用 API Key 的路由隔离', () => {
     } as never)
     expect(boundDenied.status).toBe(404)
   })
+
+  it('GET /api/v1/messages 对 Agent Key 默认扁平返回（不折叠会话），可显式 view=thread', async () => {
+    await addMailbox('mb_flat_a', 'agent')
+    await client.execute({
+      sql: `INSERT INTO message (id, user_id, mailbox_id, direction, folder, provider_config_id, from_address, to_json, thread_key, received_at, created_at)
+            VALUES ('mf1', ?, 'mb_flat_a', 'inbound', 'inbox', 'p_test', 'a@example.com', '[]', 'th_same', 1700000001000, 1700000001000),
+                   ('mf2', ?, 'mb_flat_a', 'inbound', 'inbox', 'p_test', 'a@example.com', '[]', 'th_same', 1700000002000, 1700000002000)`,
+      args: [TEST_USER, TEST_USER],
+    })
+
+    const defaultRes = await msgHandlers.GET({
+      request: new Request(
+        'http://localhost/api/v1/messages?mailboxId=mb_flat_a',
+      ),
+    } as never)
+    expect(defaultRes.status).toBe(200)
+    const defaultBody = await defaultRes.json()
+    expect(defaultBody.data.items.map((m: { id: string }) => m.id)).toEqual([
+      'mf2',
+      'mf1',
+    ])
+    expect(
+      defaultBody.data.items.every(
+        (m: { threadCount: number }) => m.threadCount === 1,
+      ),
+    ).toBe(true)
+
+    const threadRes = await msgHandlers.GET({
+      request: new Request(
+        'http://localhost/api/v1/messages?mailboxId=mb_flat_a&view=thread',
+      ),
+    } as never)
+    const threadBody = await threadRes.json()
+    expect(threadBody.data.items).toHaveLength(1)
+    expect(threadBody.data.items[0].id).toBe('mf2')
+
+    // 扁平模式 keyset 游标分页：limit=1 翻页不重不漏
+    const p1 = await (
+      await msgHandlers.GET({
+        request: new Request(
+          'http://localhost/api/v1/messages?mailboxId=mb_flat_a&limit=1',
+        ),
+      } as never)
+    ).json()
+    expect(p1.data.items.map((m: { id: string }) => m.id)).toEqual(['mf2'])
+    const p2 = await (
+      await msgHandlers.GET({
+        request: new Request(
+          `http://localhost/api/v1/messages?mailboxId=mb_flat_a&limit=1&cursor=${encodeURIComponent(p1.data.nextCursor)}`,
+        ),
+      } as never)
+    ).json()
+    expect(p2.data.items.map((m: { id: string }) => m.id)).toEqual(['mf1'])
+    expect(p2.data.nextCursor).toBeNull()
+  })
+
+  it('GET /api/v1/mailboxes 支持 cursor keyset 并返回顶层 nextCursor（data 仍为数组）', async () => {
+    await addMailbox('mb_k1', 'agent')
+    await addMailbox('mb_k2', 'agent')
+    await addMailbox('mb_k3', 'agent')
+    // 同一秒 created_at，验证 id 尾键游标不丢同秒行
+    await client.execute({
+      sql: "UPDATE mailbox SET created_at = 1700000000 WHERE id IN ('mb_k1','mb_k2','mb_k3')",
+    })
+
+    const r1 = await (
+      await mbHandlers.GET({
+        request: new Request('http://localhost/api/v1/mailboxes?limit=2'),
+      } as never)
+    ).json()
+    expect(Array.isArray(r1.data)).toBe(true)
+    expect(r1.data).toHaveLength(2)
+    expect(r1.nextCursor).toBeTruthy()
+
+    const r2 = await (
+      await mbHandlers.GET({
+        request: new Request(
+          `http://localhost/api/v1/mailboxes?limit=2&cursor=${encodeURIComponent(r1.nextCursor)}`,
+        ),
+      } as never)
+    ).json()
+    expect(r2.data).toHaveLength(1)
+    expect(r2.nextCursor).toBeNull()
+
+    const ids = [...r1.data, ...r2.data].map((m: { id: string }) => m.id)
+    expect(new Set(ids).size).toBe(3)
+  })
 })

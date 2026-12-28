@@ -239,6 +239,8 @@ export const apiMessagesQuerySchema = z.object({
   limit: optionalQueryString(z.coerce.number().int().min(1).max(50)).default(
     30,
   ),
+  // thread 按会话折叠；flat 扁平逐封返回。Agent Key 缺省 flat，其他调用方缺省 thread。
+  view: optionalQueryString(z.enum(['thread', 'flat'])),
 })
 
 export const updateMessageSchema = z.object({
@@ -310,4 +312,5 @@ export const testSpamFilterSchema = z.object({
 export const listSpamDecisionsSchema = z.object({
   limit: z.number().int().min(1).max(100).optional(),
   offset: z.number().int().min(0).max(100_000).optional(),
+  cursor: z.string().max(200).optional(),
 })

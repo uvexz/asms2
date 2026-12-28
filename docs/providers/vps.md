@@ -5,7 +5,7 @@
 `vps` 服务商用于接入部署在自有 VPS 上的 Go Agent（源码在仓库 [`agent/`](../../agent/) 目录，主程序适配器在 `src/server/providers/vps.ts`）。能力为 `{ send: true, receive: true, domainApi: true, webhook: true }`。
 
 - **SMTP 只在 VPS 独立进程里**：主程序（asms2）本身依然不监听任何 SMTP/IMAP 端口，也没有 `sendmail` / `net/smtp` 调用。主程序只做两件事：通过 HTTPS 调用 Go 的 API 发件/管域名，以及通过现有 `/api/webhooks/vps/<endpointId>` 接收 Go 的签名 Webhook。
-- **发件直连对方 MX 并默认机会型 STARTTLS**：Go 查收件人域名 MX 后直接 SMTP 投递并做 DKIM 签名；对方支持 STARTTLS 时优先建立 TLS 1.2+ 加密会话（校验证书与主机名），失败时在全新干净的 TCP 连接上回退明文投递。要求 VPS 有干净的 IP 信誉、正确的 PTR（反向 DNS）以及未被云厂商封锁的出站 TCP 25。
+- **发件直连对方 MX 并默认机会型 STARTTLS**：Go 查收件人域名 MX 后直接 SMTP 投递并做 DKIM 签名；对端声明 STARTTLS 时优先建立 TLS 1.2+ 加密会话（校验证书与主机名），仅当对端**不支持** STARTTLS 扩展时才在新连接上回退明文投递（证书或握手失败绝不降级明文）。要求 VPS 有干净的 IP 信誉、正确的 PTR（反向 DNS）以及未被云厂商封锁的出站 TCP 25。
 - **收件监听公网 TCP 25**：Go 只放行**当前生效白名单 `dyn.Domains`** 中的域名（不在白名单在 RCPT 阶段回 `554 Relay access denied` 并写 journald 日志，防止开放中继）。白名单内域名按 catch-all 接收，邮箱是否存在、别名是否过期仍由主程序 `ingestInbound` 判定，未知地址照常写 `unrouted_message`，不拒收。
 - **退信只认真实 DSN，状态分类区分退信与策略失败**：出站 `MAIL FROM` 使用 `bounces+<providerMessageId>@<fromDomain>`（VERP）。只有发往该地址且确认为真实退信报告的邮件才转成 `status = bounced`；OOO 休假自动回复、人工回复 `Return-Path` 或垃圾邮件不会被误标退信也不会被吞正文（按普通入站处理）。会话内 `RCPT` 5xx 记 `bounced`，`MAIL FROM` / `DATA` 5xx（发件域或内容策略拒绝）记 `failed`。
 
@@ -198,12 +198,13 @@ mail-api.example.com {
 
 ### 6.3 发件投递、DNS 判定与状态事件
 
-- Webhook worker 与 Outbound worker **独立循环**（各自 3s ticker + 入队立即唤醒 channel），互不阻塞。队列选择依赖内存索引，不再每 3 秒全目录读盘反序列化。出站单批取 16 个到期任务、并发上限 4；Webhook 单批 32 个、并发上限 8。
+- Webhook worker 与 Outbound worker **独立循环**（各自 3s ticker + 入队立即唤醒 channel），互不阻塞。队列选择依赖内存索引，不再每 3 秒全目录读盘反序列化。出站每次触发非阻塞派发最多 16 个到期任务（在途含等信号量任务上限 64，超出下轮再领），常驻并发信号量上限 4，不按批 `wg.Wait()`，单个慢 MX 不会卡住后续新入队邮件；进程退出时会等待在途出站任务收尾。Webhook 单批 32 个、并发上限 8。
 - 出站超时与取消：单任务整体超时 10 分钟、单次 MX 尝试 3 分钟、TCP 拨号 20s、SMTP 命令 60s、`DATA` 提交 120s；通过 `context.AfterFunc` 监听 `ctx` 取消立即关闭底层 socket（规避 go-smtp 每条命令后清零 deadline 导致关机卡住）。
 - DNS 与 MX 规则：
   - 先查 `MX` 按优先级排序尝试；显式 **`MX = .`（Null MX，RFC 7505）** → 该域全部 pending 收件人立即标记 `bounced`（原因记 Null MX），不回退 A、不空等 24 小时。
   - 仅 `IsNotFound`（NXDOMAIN/无 MX 记录）或明确空 MX 结果才按 RFC 5321 §5.1 回退域名本身 A/AAAA 投递；DNS 超时/SERVFAIL 等临时错误**不回退 A**，保留 `pending` 按退避重试（避免误投到非邮件服务器 IP）。
-- 出站 STARTTLS：默认探测对端 `STARTTLS` 扩展，用 TLS 1.2+ 且校验证书链与 `mxHost` 主机名发起加密会话；`STARTTLS` 命令拒绝或证书/握手失败时关闭当前连接，在**全新 TCP 连接**上明文重连投递并记录日志（避免半加密 socket 状态错乱）。
+- 出站 MX 目标校验：解析 MX 主机 IP 后只保留公网地址（拒绝回环、RFC1918/ULA、链路本地、组播、`0.0.0.0/8`、CGNAT `100.64.0.0/10`、基准测试段 `198.18.0.0/15` 及 IPv6 `fec0::/10`，含 IPv4-mapped 地址归一），并直接用校验过的 `IP:port` 拨号避免 DNS rebinding TOCTOU；最多尝试 3 个公网 IP 且仅在建立会话（`MAIL` 前）失败时切换。非公网目标按临时失败退避重试，修正 DNS 后可在 24h 窗口内恢复。
+- 出站 STARTTLS：在已拨号的同一条 TCP 上直接完成 banner/EHLO/STARTTLS/TLS 握手与加密后 EHLO（`NewClientStartTLS`，省掉旧实现先探测再重连的多余连接与往返）。仅当服务端**未声明** `STARTTLS` 扩展时才关闭原连接并在全新 TCP 上明文投递；证书校验失败、TLS 握手失败、`STARTTLS` 命令被拒或加密后 EHLO 失败一律返回临时错误退避重试，**绝不降级明文**（防 MITM 伪造证书或阻断加密触发降级）。
 - 出站状态映射：
   - `RCPT` 阶段 5xx → 对应收件人 `bounced`；若所有收件人均被 5xx 拒收则终态 `bounced`。
   - `MAIL FROM` 或 `DATA` 阶段 5xx（发件域被拒、内容/策略拦截）→ 剩余 pending 收件人标记 **`failed`** 并记录原因（不再误标收件人 `bounced`）。

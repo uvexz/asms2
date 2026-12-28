@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/netip"
 	"net/textproto"
 	"os"
 	"path/filepath"
@@ -277,7 +278,17 @@ func (m *Manager) pendingOutboundCount() int {
 	return count
 }
 
-func (m *Manager) syncOutboundOnce(ctx context.Context, limit int) {
+func (m *Manager) outboundSemaphore() chan struct{} {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.outboundSem == nil {
+		m.outboundSem = make(chan struct{}, 4)
+	}
+	return m.outboundSem
+}
+
+// collectOutboundBatch 领取一批到期任务并标记 inflightOut；调用方负责执行并在结束后清理标记。
+func (m *Manager) collectOutboundBatch(limit int) (jobs []OutboundJob, notifyJobs []OutboundJob) {
 	now := time.Now().Unix()
 	dueIDs := make([]string, 0, limit)
 	notifyIDs := make([]string, 0, 32)
@@ -314,7 +325,7 @@ func (m *Manager) syncOutboundOnce(ctx context.Context, limit int) {
 	}
 	m.mu.Unlock()
 
-	jobs := make([]OutboundJob, 0, len(dueIDs))
+	jobs = make([]OutboundJob, 0, len(dueIDs))
 	for _, id := range dueIDs {
 		job, err := m.readOutboundJob(id)
 		if err != nil {
@@ -334,7 +345,7 @@ func (m *Manager) syncOutboundOnce(ctx context.Context, limit int) {
 		jobs = append(jobs, job)
 	}
 
-	notifyJobs := make([]OutboundJob, 0, len(notifyIDs))
+	notifyJobs = make([]OutboundJob, 0, len(notifyIDs))
 	for _, id := range notifyIDs {
 		job, err := m.readOutboundJob(id)
 		if err != nil {
@@ -348,9 +359,15 @@ func (m *Manager) syncOutboundOnce(ctx context.Context, limit int) {
 		}
 		notifyJobs = append(notifyJobs, job)
 	}
+	return jobs, notifyJobs
+}
+
+// syncOutboundOnce 同步执行一批到期任务并等待完成（供单测与确定性调用使用）。
+func (m *Manager) syncOutboundOnce(ctx context.Context, limit int) {
+	jobs, notifyJobs := m.collectOutboundBatch(limit)
+	sem := m.outboundSemaphore()
 
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 4)
 	for _, job := range jobs {
 		j := job
 		wg.Add(1)
@@ -384,6 +401,58 @@ func (m *Manager) syncOutboundOnce(ctx context.Context, limit int) {
 		}()
 	}
 	wg.Wait()
+}
+
+const maxScheduledOutboundTasks = 64
+
+// scheduleOutbound 非阻塞派发：只把到期任务标记 inflight 并交给常驻并发信号量执行，立即返回。
+// 旧实现按批 wg.Wait()，一个慢 MX（单任务最长 10 分钟）会阻塞后续所有新入队邮件；
+// 这里限制同时在途（含等待信号量）任务总数不超过 64，既不无限起 goroutine，也不按批互相阻塞。
+func (m *Manager) scheduleOutbound(ctx context.Context, limit int) {
+	m.mu.Lock()
+	outstanding := len(m.inflightOut)
+	m.mu.Unlock()
+	if outstanding >= maxScheduledOutboundTasks {
+		return
+	}
+	budget := limit
+	if max := maxScheduledOutboundTasks - outstanding; budget > max {
+		budget = max
+	}
+	jobs, notifyJobs := m.collectOutboundBatch(budget)
+	sem := m.outboundSemaphore()
+
+	runAsync := func(id string, fn func()) {
+		m.outboundTaskWg.Add(1)
+		go func() {
+			defer m.outboundTaskWg.Done()
+			defer func() {
+				m.mu.Lock()
+				delete(m.inflightOut, id)
+				m.mu.Unlock()
+			}()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+			fn()
+		}()
+	}
+
+	for _, job := range jobs {
+		j := job
+		runAsync(j.ID, func() {
+			jobCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+			defer cancel()
+			m.processOutboundJob(jobCtx, j)
+		})
+	}
+	for _, job := range notifyJobs {
+		j := job
+		runAsync(j.ID, func() { m.retryStatusNotification(j) })
+	}
 }
 
 func (m *Manager) retryStatusNotification(job OutboundJob) {
@@ -608,8 +677,11 @@ func (m *Manager) saveOutboundResult(job OutboundJob, lastErr string) {
 	}
 }
 
-// connectOutboundSession 建立 SMTP 会话：优先机会型 STARTTLS（TLS 1.2+，校验证书与主机名），
-// STARTTLS 握手/命令失败时重新建立干净的明文连接回退，避免半加密连接协议错乱。
+// connectOutboundSession 建立 SMTP 会话：优先机会型 STARTTLS（TLS 1.2+，校验证书与主机名）。
+//   - STARTTLS 直接在首条已拨号 TCP 上由 NewClientStartTLS 完成（内部含 banner/EHLO/STARTTLS），
+//     省掉旧实现「先探测再关闭重连」多开的 1 条 TCP 与多余往返。
+//   - 只有服务端未声明 STARTTLS 扩展时才回退明文；证书校验失败、TLS 握手失败、STARTTLS 命令被拒
+//     一律返回错误等待重试，绝不向明文降级（防 MITM 伪造证书触发降级）。
 func connectOutboundSession(ctx context.Context, addr, helo, mxHost string, allowStartTLS bool, roots *x509.CertPool) (*esmtp.Client, net.Conn, error) {
 	dialer := net.Dialer{Timeout: 20 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", addr)
@@ -621,65 +693,144 @@ func connectOutboundSession(ctx context.Context, addr, helo, mxHost string, allo
 		c.CommandTimeout = 60 * time.Second
 		c.SubmissionTimeout = 120 * time.Second
 	}
-	helloAndCheck := func(c *esmtp.Client) error {
-		return c.Hello(helo)
+
+	if allowStartTLS {
+		tlsClient, tlsErr := esmtp.NewClientStartTLS(conn, &tls.Config{
+			ServerName: mxHost,
+			MinVersion: tls.VersionTLS12,
+			RootCAs:    roots,
+		})
+		if tlsErr == nil {
+			setupClient(tlsClient)
+			// NewClientStartTLS 之后 didHello=false，Hello 触发 TLS 握手并以正确 HELO 名完成加密后 EHLO
+			if hErr := tlsClient.Hello(helo); hErr == nil {
+				return tlsClient, conn, nil
+			} else {
+				tlsErr = hErr
+			}
+			_ = tlsClient.Close()
+		}
+
+		// go-smtp v0.26 initStartTLS 在未声明 STARTTLS 扩展时返回固定错误文案
+		if !strings.Contains(tlsErr.Error(), "doesn't support STARTTLS") {
+			log.Printf("[outbound] STARTTLS 建立失败（拒绝降级明文）mx=%s err=%v", cleanLogField(mxHost, 80), tlsErr)
+			return nil, nil, tlsErr
+		}
+
+		// 服务端不支持 STARTTLS：原连接已被 NewClientStartTLS 关闭，新建干净明文连接投递
+		plainConn, dialErr := dialer.DialContext(ctx, "tcp", addr)
+		if dialErr != nil {
+			return nil, nil, dialErr
+		}
+		plain := esmtp.NewClient(plainConn)
+		setupClient(plain)
+		if hErr := plain.Hello(helo); hErr != nil {
+			_ = plainConn.Close()
+			return nil, nil, hErr
+		}
+		return plain, plainConn, nil
 	}
 
-	// 新连接上探测 STARTTLS（同时完成首次 EHLO 获取扩展列表）
-	probe := esmtp.NewClient(conn)
-	setupClient(probe)
-	if err := probe.Hello(helo); err != nil {
+	plain := esmtp.NewClient(conn)
+	setupClient(plain)
+	if err := plain.Hello(helo); err != nil {
 		_ = conn.Close()
 		return nil, nil, err
 	}
-	if allowStartTLS {
-		if ok, _ := probe.Extension("STARTTLS"); ok {
-			// probe 已消费 220 banner 与 EHLO 响应；NewClientStartTLS 会新建 Client 并重新读取 220 banner，
-			// 因此必须换一条全新的 TCP 连接执行 STARTTLS，不能复用 probe 的连接。
-			_ = conn.Close()
-			tlsConn, dialErr := dialer.DialContext(ctx, "tcp", addr)
-			if dialErr != nil {
-				return nil, nil, dialErr
-			}
-			tlsClient, tlsErr := esmtp.NewClientStartTLS(tlsConn, &tls.Config{
-				ServerName: mxHost,
-				MinVersion: tls.VersionTLS12,
-				RootCAs:    roots,
-			})
-			if tlsErr == nil {
-				setupClient(tlsClient)
-				// NewClientStartTLS 之后 didHello=false，Hello 会立即触发 TLS 握手并重新 EHLO 验证会话可用
-				tlsErr = helloAndCheck(tlsClient)
-			}
-			if tlsErr == nil {
-				return tlsClient, tlsConn, nil
-			}
-			// STARTTLS 命令或 TLS 握手/EHLO 失败：关闭半加密连接，再新建干净明文连接（机会型加密回退）
-			_ = tlsConn.Close()
-			log.Printf("[outbound] STARTTLS 失败，回退明文投递 mx=%s err=%v", cleanLogField(mxHost, 80), tlsErr)
-			plainConn, dialErr := dialer.DialContext(ctx, "tcp", addr)
-			if dialErr != nil {
-				return nil, nil, dialErr
-			}
-			plain := esmtp.NewClient(plainConn)
-			setupClient(plain)
-			if hErr := plain.Hello(helo); hErr != nil {
-				_ = plainConn.Close()
-				return nil, nil, hErr
-			}
-			return plain, plainConn, nil
+	return plain, conn, nil
+}
+
+var mxBlockedPrefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),     // 本机网络
+	netip.MustParsePrefix("100.64.0.0/10"), // CGNAT 共享地址段
+	netip.MustParsePrefix("198.18.0.0/15"), // 基准测试保留段
+	netip.MustParsePrefix("fec0::/10"),     // IPv6 已废弃站点本地段
+}
+
+// isPublicMXAddr 判断 IP 是否为可投递的公网地址（拒绝回环、RFC1918/ULA、链路本地、组播、CGNAT 等）。
+func isPublicMXAddr(ip net.IP) bool {
+	a, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return false
+	}
+	a = a.Unmap()
+	if a.IsLoopback() || a.IsPrivate() || a.IsUnspecified() ||
+		a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsMulticast() {
+		return false
+	}
+	for _, p := range mxBlockedPrefixes {
+		if p.Contains(a) {
+			return false
 		}
 	}
-	return probe, conn, nil
+	return true
+}
+
+// resolveMXDialAddrs 解析 MX 主机名并只返回公网 IP 拨号地址（IP:port）。
+// 直接拿校验过的 IP 拨号可避免「检查通过后再 DNS 解析」之间的 DNS rebinding TOCTOU。
+func (m *Manager) resolveMXDialAddrs(ctx context.Context, mxHost, port string) ([]string, error) {
+	if m.allowPrivateMX {
+		return []string{net.JoinHostPort(mxHost, port)}, nil
+	}
+	if ip := net.ParseIP(strings.Trim(mxHost, "[]")); ip != nil {
+		if !isPublicMXAddr(ip) {
+			return nil, fmt.Errorf("MX 目标 %s 属于内网/回环/链路本地等非公网地址，拒绝连接", cleanLogField(mxHost, 100))
+		}
+		return []string{net.JoinHostPort(ip.String(), port)}, nil
+	}
+
+	lookupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	ips, err := net.DefaultResolver.LookupIPAddr(lookupCtx, mxHost)
+	if err != nil {
+		return nil, fmt.Errorf("解析 MX 主机 IP 失败：%w", err)
+	}
+	addrs := make([]string, 0, len(ips))
+	seen := make(map[string]bool)
+	for _, item := range ips {
+		if !isPublicMXAddr(item.IP) {
+			continue
+		}
+		addr := net.JoinHostPort(item.IP.String(), port)
+		if !seen[addr] {
+			seen[addr] = true
+			addrs = append(addrs, addr)
+		}
+	}
+	if len(addrs) == 0 {
+		return nil, errors.New("MX 目标未解析出任何公网 IP（内网/回环/链路本地地址已拦截）")
+	}
+	return addrs, nil
 }
 
 func (m *Manager) deliverToOneMX(ctx context.Context, mxHost, port, helo, bounceFrom string, rcpts []string, rawMIME []byte) mxResult {
 	allowStartTLS := !m.static.OutboundNoTLS
-	addr := net.JoinHostPort(mxHost, port)
-	client, rawConn, err := connectOutboundSession(ctx, addr, helo, mxHost, allowStartTLS, m.outboundRootCAs)
+	dialAddrs, err := m.resolveMXDialAddrs(ctx, mxHost, port)
 	if err != nil {
+		// 解析到内网 IP 等按临时失败处理：管理员修正 DNS/MX 后可在 24h 退避窗口内自动恢复投递
 		return mxResult{Err: err}
 	}
+
+	var lastErr error
+	for i, addr := range dialAddrs {
+		// 最多尝试 3 个公网 IP；仅连接建立阶段（MAIL 命令发出前）失败才换下一个 IP，避免重复投递
+		if i >= 3 {
+			break
+		}
+		client, rawConn, err := connectOutboundSession(ctx, addr, helo, mxHost, allowStartTLS, m.outboundRootCAs)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		return runOutboundSession(ctx, client, rawConn, bounceFrom, rcpts, rawMIME)
+	}
+	if lastErr == nil {
+		lastErr = errors.New("没有可连接的公网 MX 地址")
+	}
+	return mxResult{Err: lastErr}
+}
+
+func runOutboundSession(ctx context.Context, client *esmtp.Client, rawConn net.Conn, bounceFrom string, rcpts []string, rawMIME []byte) mxResult {
 	defer client.Close()
 	defer rawConn.Close()
 	// 让 ctx 超时/取消立即中断 SMTP 命令阶段的读写（go-smtp 每条命令后会把 socket deadline 清零）
@@ -821,15 +972,17 @@ func (m *Manager) runWebhookLoop(ctx context.Context) {
 func (m *Manager) runOutboundLoop(ctx context.Context) {
 	t := time.NewTicker(3 * time.Second)
 	defer t.Stop()
-	m.syncOutboundOnce(ctx, 16)
+	m.scheduleOutbound(ctx, 16)
 	for {
 		select {
 		case <-ctx.Done():
+			// 停机：不再领取新任务，等待在途任务收尾（外部超时后再 cancelWorkers 强制中断网络 I/O）
+			m.outboundTaskWg.Wait()
 			return
 		case <-t.C:
-			m.syncOutboundOnce(ctx, 16)
+			m.scheduleOutbound(ctx, 16)
 		case <-m.outboundWake:
-			m.syncOutboundOnce(ctx, 16)
+			m.scheduleOutbound(ctx, 16)
 		}
 	}
 }

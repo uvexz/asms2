@@ -79,8 +79,8 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
 
 - `mailbox(address)`、`(domain_id, local_part)`：地址唯一与反查。
 - `mailbox(kind, status, expires_at)`：清理任务扫描。
-- `mailbox(user_id, kind, created_at)`：别名邮箱创建限流。
-- `message(mailbox_id, folder, received_at, id)`、`(user_id, folder, received_at, id)`：列表分页与游标排序。
+- `mailbox(user_id, kind, created_at, id)`：别名邮箱创建限流，同时覆盖 `listMailboxesPage` 的 `(created_at DESC, id DESC)` keyset 游标分页（0038 起补齐 `id` 尾列，消除同秒并列排序的临时 B 树）。
+- `message(mailbox_id, folder, received_at, id)`、`(user_id, folder, received_at, id)`：列表分页与游标排序；`view=flat` 列表直接沿这两个索引做 O(limit) 范围扫描，不触发会话折叠窗口函数。
 - `message(folder, received_at)`：回收站等按文件夹清理。
 - `message(provider_config_id, provider_message_id)` UNIQUE：收发幂等。
 - `apikey(key)`：API Key 校验，避免全表扫描。
@@ -91,7 +91,9 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
 - `user_level(name)` UNIQUE、`(auto_upgrade_level_id)`：等级名唯一；删等级前清理指向它的自动升级配置。
 - `level_upgrade_code(code)` UNIQUE：兑换按码定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。
 - `push_channel(user_id)`：按用户读取 pushoo 推送通道（附加通知，token 密文存库）。
-- `spam_decision(user_id, created_at)`：反垃圾决策记录按用户倒序分页；`(created_at)` 供 sweep 按 30 天保留期清理。
+- `spam_decision(user_id, created_at, id)`：反垃圾决策记录按用户倒序 keyset 分页（0038 起补齐 `id` 尾列）；`(created_at)` 供 sweep 按 30 天保留期清理。
+
+> 0038 只通过 `DROP INDEX` + `CREATE INDEX` 重建上述两个普通索引（不重建表、不动外键）。新 keyset 游标采用 base64url 编码的 `${ms}:${id}`（邮箱时间精度为秒），避免 `id` 含 `_` 或 `:` 时切分错位；消息游标沿用 `${receivedAtMs}_${id}` 并按第一个 `_` 切分。
 
 加查询之前先翻一眼现有索引，八成已经有能用的。另外列表查询别随手 `SELECT *`——`message_body` 会被一起拖出来，列表立刻慢一个量级。
 

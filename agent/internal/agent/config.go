@@ -107,6 +107,11 @@ type Manager struct {
 	smtpPort        string
 	outboundRootCAs *x509.CertPool // 测试可注入自签根证书；nil 时使用系统根证书
 	deliverMX       mxDeliverFunc  // 默认 deliverToOneMX，测试可替换以确定性模拟 MX 响应
+	// allowPrivateMX 仅供本地集成测试放行回环 MX 目标；生产默认 false，禁止向内网/回环拨号
+	allowPrivateMX bool
+	// outboundSem 限制出站投递并发（默认 4）；outboundTaskWg 供停机时等待非阻塞调度出的在途任务
+	outboundSem    chan struct{}
+	outboundTaskWg sync.WaitGroup
 }
 
 type mxDeliverFunc func(ctx context.Context, mxHost, port, helo, bounceFrom string, rcpts []string, rawMIME []byte) mxResult

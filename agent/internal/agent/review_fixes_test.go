@@ -688,7 +688,7 @@ func startTLSMXServer(t *testing.T, certFile, keyFile string, b *tlsTrackingBack
 	return p, func() { _ = srv.Close() }
 }
 
-func TestOutboundSTARTTLSRealTLSAndFallback(t *testing.T) {
+func TestOutboundSTARTTLSRealTLSAndNoPlaintextDowngrade(t *testing.T) {
 	// A: 信任自签证书 -> 通过加密 TLS 会话送达
 	certFile, keyFile, pool := genTestTLSFiles(t, net.IPv4(127, 0, 0, 1))
 	b := &tlsTrackingBackend{}
@@ -723,7 +723,7 @@ func TestOutboundSTARTTLSRealTLSAndFallback(t *testing.T) {
 		t.Fatalf("expected delivered, got %+v", dj)
 	}
 
-	// B: 不信任自签证书 -> STARTTLS 尝试失败后回退干净明文连接成功送达
+	// B: 不信任自签证书 -> 拒绝向明文降级（防 MITM 伪造证书触发降级），任务保留重试且不发出 DATA
 	b2 := &tlsTrackingBackend{}
 	port2, cleanup2 := startTLSMXServer(t, certFile, keyFile, b2)
 	defer cleanup2()
@@ -732,8 +732,8 @@ func TestOutboundSTARTTLSRealTLSAndFallback(t *testing.T) {
 	job2, err := m.enqueueOutbound(OutboundMessage{
 		From:           EmailAddress{Address: "a@from.test"},
 		To:             []EmailAddress{{Address: "bob2@target.test"}},
-		Text:           "fallback hello",
-		IdempotencyKey: "tls-fallback-key",
+		Text:           "must not go plaintext",
+		IdempotencyKey: "tls-no-downgrade-key",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -743,12 +743,15 @@ func TestOutboundSTARTTLSRealTLSAndFallback(t *testing.T) {
 	plainMsgs2 := b2.plainMessages
 	tlsMsgs2 := b2.tlsMessages
 	b2.mu.Unlock()
-	if plainMsgs2 != 1 || tlsMsgs2 != 0 {
-		t.Fatalf("expected clean plaintext fallback after untrusted cert, got plain=%d tls=%d", plainMsgs2, tlsMsgs2)
+	if plainMsgs2 != 0 || tlsMsgs2 != 0 {
+		t.Fatalf("expected no delivery on untrusted cert, got plain=%d tls=%d", plainMsgs2, tlsMsgs2)
 	}
-	dj2, _ := m.readOutboundJob(job2.ID)
-	if dj2.Status != "delivered" {
-		t.Fatalf("expected delivered after fallback, got %+v", dj2)
+	dj2, err := m.readOutboundJob(job2.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dj2.Status != "queued" || dj2.LastError == "" || dj2.Recipients["bob2@target.test"] != "pending" {
+		t.Fatalf("expected queued with pending recipient and lastError after TLS failure, got %+v", dj2)
 	}
 }
 

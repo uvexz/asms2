@@ -12,7 +12,7 @@ import {
   createMailbox,
   getMailboxOrThrow,
   getMailboxView,
-  listMailboxes,
+  listMailboxesPage,
   removeMailbox,
 } from '#/server/mail/mailbox'
 import {
@@ -40,26 +40,46 @@ export const Route = createFileRoute('/api/v1/mailboxes')({
           // Agent 专用 Key 强制只列 Agent 邮箱；普通 Key 可按 kind 过滤
           const kindFilter = auth.scope === 'agent' ? 'agent' : queryKind
 
+          const cursor = url.searchParams.get('cursor')?.trim() || undefined
+          const rawLimit = url.searchParams.get('limit')
+          const limit = rawLimit
+            ? parseSchema(z.coerce.number().int().min(1).max(200), rawLimit)
+            : undefined
+
           // Key 绑定单邮箱时直接按 id 查，不能先分页再过滤：
           // 绑定邮箱不在当前页时会返回空列表。
-          const data = scoped
-            ? [
-                await getMailboxView(user.id, scoped).then((view) => {
-                  assertApiKeyMailboxScope(auth, {
-                    id: view.id,
-                    kind: view.kind,
-                  })
-                  return view
-                }),
-              ]
-            : await listMailboxes(
-                user.id,
-                Number.isSafeInteger(offset) && offset > 0
-                  ? Math.min(offset, 100_000)
-                  : 0,
-                { kind: kindFilter },
-              )
-          return Response.json({ ok: true, data })
+          // 分页时优先使用 cursor（keyset）；offset 仅为向后兼容保留，nextCursor 为附加顶层字段。
+          if (scoped) {
+            const single = await getMailboxView(user.id, scoped).then(
+              (item) => {
+                assertApiKeyMailboxScope(auth, {
+                  id: item.id,
+                  kind: item.kind,
+                })
+                return item
+              },
+            )
+            return Response.json({
+              ok: true,
+              data: [single],
+              nextCursor: null,
+            })
+          }
+
+          const page = await listMailboxesPage(user.id, {
+            ...(cursor ? { cursor } : {}),
+            ...(limit !== undefined ? { limit } : {}),
+            offset:
+              Number.isSafeInteger(offset) && offset > 0
+                ? Math.min(offset, 100_000)
+                : 0,
+            kind: kindFilter,
+          })
+          return Response.json({
+            ok: true,
+            data: page.items,
+            nextCursor: page.nextCursor,
+          })
         } catch (error) {
           return apiErrorResponse(error)
         }

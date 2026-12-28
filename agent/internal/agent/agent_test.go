@@ -44,6 +44,8 @@ func newTestManager(t *testing.T, cfg StaticConfig) *Manager {
 		t.Fatalf("LoadManager: %v", err)
 	}
 	m.resolver = &fakeResolver{mx: map[string][]*net.MX{}, txt: map[string][]string{}}
+	// 本地测试 MX 常指向 127.0.0.1 临时监听端口；生产 LoadManager 默认 false。
+	m.allowPrivateMX = true
 	return m
 }
 

@@ -41,14 +41,32 @@ const OUTCOME_COLORS: Record<SpamDecisionOutcome, ChipColor> = {
 
 export function DecisionLogSection() {
   const { t, i18n } = useTranslation('settings')
-  const [offset, setOffset] = useState(0)
+  // 用游标历史栈支持上一页/下一页：翻页不再触发深 OFFSET 扫描
+  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined])
+  const cursor = cursors[cursors.length - 1]
+  const offset = (cursors.length - 1) * PAGE_SIZE
 
   const query = useQuery({
-    queryKey: queryKeys.spamDecisions(offset),
+    queryKey: queryKeys.spamDecisions(cursor ?? null),
     queryFn: async () =>
-      unwrap(await listSpamDecisionsFn({ data: { limit: PAGE_SIZE, offset } })),
+      unwrap(
+        await listSpamDecisionsFn({
+          data: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+        }),
+      ),
     staleTime: 10_000,
   })
+
+  function handlePageChange(nextOffset: number) {
+    if (nextOffset > offset) {
+      const nextCursor = query.data?.nextCursor
+      if (nextCursor) setCursors((prev) => [...prev, nextCursor])
+      return
+    }
+    if (nextOffset < offset) {
+      setCursors((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))
+    }
+  }
 
   const rows = query.data?.rows ?? []
 
@@ -142,7 +160,7 @@ export function DecisionLogSection() {
             pageSize={PAGE_SIZE}
             count={rows.length}
             hasMore={query.data?.hasMore}
-            onChange={setOffset}
+            onChange={handlePageChange}
           />
         </>
       ) : null}

@@ -88,6 +88,7 @@ Authorization: Bearer $ASMS_API_KEY
 | `q`         | 主题或发件人模糊匹配                                                                                              |
 | `cursor`    | 上一页返回的 `nextCursor`                                                                                         |
 | `limit`     | 1–50，默认 30                                                                                                     |
+| `view`      | `thread`（按会话折叠，默认）/ `flat`（扁平列表，Agent Key 不传时默认 `flat`）                                     |
 
 列表响应：
 
@@ -113,7 +114,7 @@ Authorization: Bearer $ASMS_API_KEY
 }
 ```
 
-`nextCursor` 为 `null` 表示没有更多。时间为 Unix 毫秒。列表按会话折叠，每线程返回最新一封；详情接口返回单封完整正文。Agent Key 读取非 Agent 邮箱的邮件详情返回 403。
+`nextCursor` 为 `null` 表示没有更多。时间为 Unix 毫秒。`view=thread`（非 Agent Key 默认）按会话折叠、每线程返回最新一封；`view=flat`（Agent Key 默认，适合轮询）按 `receivedAt DESC, id DESC` 直接沿索引范围扫描，不做窗口函数折叠，单封独立返回并固定 `threadCount=1`、`threadUnread` 等于本封的 `!isRead`。详情接口返回单封完整正文。Agent Key 读取非 Agent 邮箱的邮件详情返回 403。
 
 ### 标记已读 / 未读
 
@@ -127,7 +128,7 @@ Authorization: Bearer $ASMS_API_KEY
 
 ## 4. 邮箱
 
-`GET /api/v1/mailboxes?offset=0&kind=agent` → 自己的邮箱列表（含 `id`、`address`、`kind`（`permanent` / `temp` / `agent`）、`expiresAt`、`retained`、`unreadCount` 等）；单页最多 200 条，用 `offset` 翻页。可选 `kind` 参数（`permanent` / `temp` / `agent`）按类型过滤；专用 Agent Key 强制只返回 `kind='agent'` 的邮箱（即使指定其他 `kind`）。
+`GET /api/v1/mailboxes?limit=50&kind=agent` → 自己的邮箱列表（含 `id`、`address`、`kind`（`permanent` / `temp` / `agent`）、`expiresAt`、`retained`、`unreadCount` 等）；`limit` 1–200（默认 200），支持 `cursor` keyset 翻页（按 `createdAt DESC, id DESC` 排序，同秒并列不漏不重），响应顶层 `nextCursor` 为 `null` 表示没有下一页，`data` 仍为数组以保持兼容。旧 `offset` 参数仅为向后兼容保留，新调用建议传 `nextCursor`。可选 `kind` 参数（`permanent` / `temp` / `agent`）按类型过滤；专用 Agent Key 强制只返回 `kind='agent'` 的邮箱（即使指定其他 `kind`）。
 
 `GET /api/v1/domains?kind=agent` → 查询可用于新建某类邮箱的域名（`kind` 默认 `agent`，可选 `permanent` / `temp`；Agent 专用 Key 只能查 `agent`）：
 

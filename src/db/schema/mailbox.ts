@@ -65,6 +65,7 @@ export const mailbox = sqliteTable(
       table.userId,
       table.kind,
       table.createdAt,
+      table.id,
     ),
   ],
 )

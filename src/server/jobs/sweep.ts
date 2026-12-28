@@ -111,8 +111,18 @@ export interface SweepStats {
 }
 
 async function optimizePlanner() {
-  if (!isLocalDatabase) return
+  if (isLocalDatabase) {
+    await db.run(sql`pragma optimize`).catch(() => undefined)
+    return
+  }
+  // 远程 Turso 同样会有表统计过期问题，但不适合每分钟跑：用 app_meta 控制每 24h 最多一次。
+  // PRAGMA optimize 若不被当前托管版本支持，catch 忽略，不影响 sweep 主流程。
+  const lastKey = 'sweep:last_remote_optimize_at'
+  const last = Number((await getMeta(lastKey).catch(() => null)) ?? 0)
+  const now = Date.now()
+  if (now - last < 24 * 3600 * 1000) return
   await db.run(sql`pragma optimize`).catch(() => undefined)
+  await setMeta(lastKey, String(now)).catch(() => undefined)
 }
 
 /**

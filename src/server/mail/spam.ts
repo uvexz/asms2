@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq, lt, or } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 
 import { db } from '#/db/client'
@@ -58,6 +58,25 @@ export interface SpamDecisionView {
 export interface SpamDecisionPage {
   rows: SpamDecisionView[]
   hasMore: boolean
+  /** keyset 游标（createdAtMs_id）；传入 cursor 后不再依赖深 OFFSET */
+  nextCursor: string | null
+}
+
+function encodeDecisionCursor(row: { createdAt: number; id: string }): string {
+  return Buffer.from(`${row.createdAt}:${row.id}`, 'utf8').toString('base64url')
+}
+
+function parseDecisionCursor(raw: string): { at: Date; id: string } {
+  const decoded = /^[A-Za-z0-9_-]+$/.test(raw)
+    ? Buffer.from(raw, 'base64url').toString('utf8')
+    : ''
+  const index = decoded.indexOf(':')
+  const ms = index > 0 ? Number(decoded.slice(0, index)) : NaN
+  const id = index > 0 ? decoded.slice(index + 1) : ''
+  if (!Number.isSafeInteger(ms) || ms <= 0 || !id) {
+    throw new AppError('validation_failed', 'cursor 格式不正确', 400)
+  }
+  return { at: new Date(ms), id }
 }
 
 export interface SaveSpamFilterInput {
@@ -177,14 +196,26 @@ async function recordSpamDecision(
 /** 当前用户的反垃圾处理记录，按时间倒序分页；只返回该用户自己的记录 */
 export async function listSpamDecisions(
   userId: string,
-  input: { limit?: number; offset?: number } = {},
+  input: { limit?: number; offset?: number; cursor?: string } = {},
 ): Promise<SpamDecisionPage> {
   const limit = Math.min(
     Math.max(input.limit ?? DEFAULT_DECISION_PAGE_SIZE, 1),
     MAX_DECISION_PAGE_SIZE,
   )
   const offset = Math.max(input.offset ?? 0, 0)
-  const rows = await db
+  const cursor = input.cursor ? parseDecisionCursor(input.cursor) : null
+
+  const cursorFilter = cursor
+    ? or(
+        lt(spamDecision.createdAt, cursor.at),
+        and(
+          eq(spamDecision.createdAt, cursor.at),
+          lt(spamDecision.id, cursor.id),
+        ),
+      )
+    : undefined
+
+  const query = db
     .select({
       id: spamDecision.id,
       fromAddress: spamDecision.fromAddress,
@@ -196,18 +227,28 @@ export async function listSpamDecisions(
       createdAt: spamDecision.createdAt,
     })
     .from(spamDecision)
-    .where(eq(spamDecision.userId, userId))
+    .where(and(eq(spamDecision.userId, userId), cursorFilter))
     .orderBy(desc(spamDecision.createdAt), desc(spamDecision.id))
     .limit(limit + 1)
-    .offset(offset)
+
+  const rows = await (cursor ? query : query.offset(offset))
 
   const hasMore = rows.length > limit
+  const sliced = hasMore ? rows.slice(0, limit) : rows
+  const last = sliced.at(-1)
   return {
-    rows: (hasMore ? rows.slice(0, limit) : rows).map((row) => ({
+    rows: sliced.map((row) => ({
       ...row,
       createdAt: row.createdAt.getTime(),
     })),
     hasMore,
+    nextCursor:
+      hasMore && last
+        ? encodeDecisionCursor({
+            createdAt: last.createdAt.getTime(),
+            id: last.id,
+          })
+        : null,
   }
 }
 

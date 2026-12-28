@@ -7,6 +7,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   ne,
   or,
   sql,
@@ -134,19 +135,60 @@ export function visibleMailboxFilter() {
   )!
 }
 
+export function encodeMailboxCursor(item: {
+  createdAt: number
+  id: string
+}): string {
+  // base64url 不透明编码，避免 id 内含 '_' / ':' 时分隔符切分错误
+  return Buffer.from(`${item.createdAt}:${item.id}`, 'utf8').toString(
+    'base64url',
+  )
+}
+
+function parseMailboxCursor(cursor: string): { at: Date; id: string } {
+  const decoded = /^[A-Za-z0-9_-]+$/.test(cursor)
+    ? Buffer.from(cursor, 'base64url').toString('utf8')
+    : ''
+  const index = decoded.indexOf(':')
+  const ms = index > 0 ? Number(decoded.slice(0, index)) : NaN
+  const id = index > 0 ? decoded.slice(index + 1) : ''
+  if (!Number.isSafeInteger(ms) || ms <= 0 || !id) {
+    throw new AppError('validation_failed', 'cursor 格式不正确', 400)
+  }
+  return { at: new Date(ms), id }
+}
+
+export interface ListMailboxesPageOptions {
+  offset?: number
+  kind?: MailboxKind
+  cursor?: string
+  limit?: number
+}
+
 /**
- * 侧栏邮箱列表：上限见 MAILBOX_LIST_LIMIT，未读数用一条 GROUP BY 聚合。
+ * 邮箱分页列表：上限见 MAILBOX_LIST_LIMIT。
+ * 优先使用 `(createdAt, id)` keyset 游标（O(limit) 索引范围扫描，不受深翻页影响）；
+ * 兼容旧 offset 参数，返回额外的 nextCursor 供客户端切换到游标分页。
  *
- * 「未保留且已过期的别名邮箱不显示」必须下推到 SQL：过滤若发生在 LIMIT 之后，
- * 一页里只要有 1 行被剔除，返回长度就小于 MAILBOX_LIST_LIMIT，客户端的
- * `getNextPageParam` 会判定没有下一页，侧栏后面的邮箱永远不显示（审计 H3）。
+ * 「未保留且已过期的别名邮箱不显示」下推到 SQL，不会在 LIMIT 之后把一页裁短。
  */
-export async function listMailboxes(
+export async function listMailboxesPage(
   userId: string,
-  offset = 0,
-  options: { kind?: MailboxKind } = {},
-): Promise<MailboxView[]> {
-  const rows = await db
+  options: ListMailboxesPageOptions = {},
+): Promise<{ items: MailboxView[]; nextCursor: string | null }> {
+  const limit = Math.min(
+    Math.max(options.limit ?? MAILBOX_LIST_LIMIT, 1),
+    MAILBOX_LIST_LIMIT,
+  )
+  const cursor = options.cursor ? parseMailboxCursor(options.cursor) : null
+  const cursorFilter = cursor
+    ? or(
+        lt(mailbox.createdAt, cursor.at),
+        and(eq(mailbox.createdAt, cursor.at), lt(mailbox.id, cursor.id)),
+      )
+    : undefined
+
+  const query = db
     .select({
       id: mailbox.id,
       address: mailbox.address,
@@ -170,13 +212,40 @@ export async function listMailboxes(
         eq(mailbox.userId, userId),
         visibleMailboxFilter(),
         options.kind ? eq(mailbox.kind, options.kind) : undefined,
+        cursorFilter,
       ),
     )
     .orderBy(desc(mailbox.createdAt), desc(mailbox.id))
-    .limit(MAILBOX_LIST_LIMIT)
-    .offset(offset)
+    .limit(limit + 1)
 
-  return rows.map((row) => toView(row))
+  const rows = await (cursor
+    ? query
+    : query.offset(Math.max(options.offset ?? 0, 0)))
+  const hasMore = rows.length > limit
+  const sliced = hasMore ? rows.slice(0, limit) : rows
+  const items = sliced.map((row) => toView(row))
+  const lastRaw = sliced.at(-1)
+  const nextCursor =
+    hasMore && lastRaw
+      ? encodeMailboxCursor({
+          createdAt: lastRaw.createdAt.getTime(),
+          id: lastRaw.id,
+        })
+      : null
+
+  return { items, nextCursor }
+}
+
+export async function listMailboxes(
+  userId: string,
+  offset = 0,
+  options: { kind?: MailboxKind } = {},
+): Promise<MailboxView[]> {
+  const page = await listMailboxesPage(userId, {
+    offset,
+    kind: options.kind,
+  })
+  return page.items
 }
 
 /** 单个邮箱视图（API Key 绑定单邮箱时用，不能先分页再过滤）。 */

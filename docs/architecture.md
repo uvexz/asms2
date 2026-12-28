@@ -221,7 +221,8 @@ erDiagram
 - `message(thread_key)`、`(internet_message_id)`：为后续线程聚合预留。
 - `daily_usage(user_id, usage_date)` UNIQUE：配额 UPSERT 的冲突目标。
 - `user_activity(user_id, created_at)`：用户详情按用户分页倒序读；`created_at` 给保留期清理扫描。
-- `spam_decision(user_id, created_at)`：个人设置按用户倒序分页读；`(created_at)` 给 30 天保留期清理扫描。
+- `mailbox(user_id, kind, created_at, id)`（0038 起）：别名限流与邮箱列表 keyset 分页共用，游标为 base64url 编码的 `createdAt秒:id`。
+- `spam_decision(user_id, created_at, id)`（0038 起）：个人设置按用户倒序 keyset 分页（base64url 游标，前端用游标栈支持前进/后退，兼容旧 `offset`）；`(created_at)` 给 30 天保留期清理扫描。
 - `webhook_event(endpoint_id, provider_event_id)` UNIQUE：重复投递直接忽略；唯一例外是上次处理失败（`status='failed'`），此时允许服务商重投重跑并递增 `attempts`，其余状态一律按重复丢弃。
 - `user_level(name)` UNIQUE；`user_level(auto_upgrade_level_id)`：删除等级前清理指向它的自动升级配置。
 - `level_upgrade_code(code)` UNIQUE：兑换按码 O(1) 定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。
@@ -233,6 +234,7 @@ erDiagram
 - 多表写入用 `db.batch([...])`；远程 `libsql://` 会展开成 HTTPS（Hrana over HTTP），每次独立 `db.select/update` 都是一次独立 HTTP 往返，而 `db.batch` 把多条语句合并到一次 pipeline 请求里。互不依赖的只读查询（如邮件主行与附件元数据、会话总数与列表、条件 UPDATE 与未读数统计）也可放进同一个 `db.batch` 取回；`Promise.all` 多个查询只是并发多个 HTTP 请求，不减少请求与子请求数。
 - `leftJoin` 下的嵌套对象（如 `body: { ... }`）避免混用常量 SQL 列：Drizzle 的 `nullifyMap` 在组内首个 `Column` 为 NULL 时会把整组置 null（纯文本邮件 `html_sanitized` 为空时会连带丢 `textBody`），因此详情查询使用扁平字段；`headers_json` 仅在 `includeHeaders` 时选择，默认用 `null` 占位。
 - 迁移与备份流程见 [database.md](./database.md)。
+- `PRAGMA optimize`：本地 `file:` 库由 sweep 每分钟照常执行；远程 Turso 按 `app_meta` 的 `sweep:last_remote_optimize_at` 节流为每 24 小时最多一次（通过 `db.run` 执行，避免每次 sweep 额外打一次 HTTPS 往返）。
 
 ## 4. 权限模型
 
@@ -356,7 +358,9 @@ erDiagram
 
 - 路由：`/mail?mailbox=&folder=&q=`，`folder` 限定 `inbox|sent|spam|trash|archive`。
 - 默认全部邮箱聚合；指定 `mailbox` 时走 `(mailbox_id, folder, received_at)` 索引。
-- 游标为 `receivedAt_id`，一次取 31 条判断 `hasMore`；邮箱列表/单箱视图的未读数用走 `message_unread_idx` 覆盖索引的标量子查询随邮箱行一次返回（省一次远程往返）。
+- 游标为 `receivedAt_id`（按首个 `_` 切分，兼容 id 含下划线），一次取 `limit+1` 条判断 `hasMore`；邮箱列表/单箱视图的未读数用走 `message_unread_idx` 覆盖索引的标量子查询随邮箱行一次返回（省一次远程往返）。
+- API `/api/v1/messages` 支持 `view=flat`（Agent Key 默认，`listMessagesFlat`）：普通 `innerJoin(mailbox)` 按 `(received_at DESC, id DESC)` 范围扫描，不用窗口函数折叠线程、不额外查 `threadCount` 聚合，单页远程读取为一次 SQL 往返；`view=thread` 保留会话折叠。
+- `/api/v1/mailboxes` 与反垃圾决策记录（`listSpamDecisions`）支持 keyset `cursor`（base64url 编码的 `${时间}:${id}`，走带 `id` 尾列的复合索引 `(user_id, ..., created_at, id)`），深翻页不再随 `OFFSET` 增大线性变慢；面板反垃圾记录用游标栈实现上一页/下一页。
 - 搜索：主题 + 发件人 `LIKE`（短词也能搜），≥3 字符时并入 FTS5 trigram（`ftsMatchIds`），范围限定当前用户。
 
 ### 5.6 域名接入

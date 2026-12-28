@@ -75,7 +75,11 @@ export const spamDecision = sqliteTable(
       .notNull(),
   },
   (table) => [
-    index('spam_decision_user_created_idx').on(table.userId, table.createdAt),
+    index('spam_decision_user_created_idx').on(
+      table.userId,
+      table.createdAt,
+      table.id,
+    ),
     // sweep 按时间清理过期记录
     index('spam_decision_created_idx').on(table.createdAt),
   ],

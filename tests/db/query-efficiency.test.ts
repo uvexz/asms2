@@ -54,13 +54,13 @@ function instrumentClient() {
   let executeCalls = 0
   let batchCalls = 0
 
-  client.execute = (async (stmt: unknown) => {
+  client.execute = async (stmt: unknown) => {
     executeCalls += 1
     sqls.push(
       typeof stmt === 'string' ? stmt : String((stmt as { sql: string }).sql),
     )
     return origExecute(stmt as Parameters<typeof origExecute>[0])
-  })
+  }
 
   client.batch = (async (stmts: unknown, ...rest: unknown[]) => {
     batchCalls += 1

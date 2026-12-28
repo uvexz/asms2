@@ -66,6 +66,8 @@ export const Route = createFileRoute('/api/v1/messages')({
             cursor: query.cursor,
             limit: query.limit,
             mailboxChecked,
+            // Agent 轮询默认走扁平索引分页（O(limit)），调用方可用 view=thread 显式按会话折叠
+            view: query.view ?? (auth.scope === 'agent' ? 'flat' : 'thread'),
           })
           return Response.json({ ok: true, data: result })
         } catch (error) {

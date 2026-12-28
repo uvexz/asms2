@@ -10,6 +10,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { attachment, mailbox, message, messageBody } from '#/db/schema'
@@ -40,6 +41,8 @@ export interface MessageFilters {
   limit?: number
   /** 调用方已在外层校验过 mailboxId 归属时置 true，跳过空结果后的二次归属查询 */
   mailboxChecked?: boolean
+  /** thread（默认，按会话窗口折叠）| flat（扁平逐封返回，走索引范围扫描 O(limit)） */
+  view?: 'thread' | 'flat'
 }
 
 export interface MessageListItem {
@@ -84,7 +87,8 @@ function visibleMailboxCondition() {
 
 function parseCursor(cursor?: string): { at: Date; id: string } | null {
   if (!cursor) return null
-  const index = cursor.lastIndexOf('_')
+  // 毫秒时间戳本身不含 '_'，取第一个 '_' 分隔可避免 id 内含下划线时切错
+  const index = cursor.indexOf('_')
   if (index <= 0) return null
   const ms = Number(cursor.slice(0, index))
   const id = cursor.slice(index + 1)
@@ -94,6 +98,100 @@ function parseCursor(cursor?: string): { at: Date; id: string } | null {
 
 export function encodeCursor(item: { receivedAt: number; id: string }) {
   return `${item.receivedAt}_${item.id}`
+}
+
+/**
+ * 扁平逐封列表：不做窗口排名和会话聚合，直接走 (mailbox_id|user_id, folder, received_at, id)
+ * 索引做 keyset 范围扫描，成本 O(limit) 而非随用户邮件总量增长。
+ * 用于 Agent / 增量轮询（调用方按 id 去重）；threadCount 固定 1、threadUnread 取本封未读态。
+ */
+async function listMessagesFlat(
+  userId: string,
+  filters: MessageFilters,
+  conditions: SQL<unknown>[],
+  limit: number,
+): Promise<{ items: MessageListItem[]; nextCursor: string | null }> {
+  const cursor = parseCursor(filters.cursor)
+  const cursorFilter = cursor
+    ? or(
+        lt(message.receivedAt, cursor.at),
+        and(eq(message.receivedAt, cursor.at), lt(message.id, cursor.id)),
+      )
+    : undefined
+
+  const rows = await db
+    .select({
+      id: message.id,
+      mailboxId: message.mailboxId,
+      mailboxAddress: mailbox.address,
+      direction: message.direction,
+      folder: message.folder,
+      fromName: message.fromName,
+      fromAddress: message.fromAddress,
+      toJson: message.toJson,
+      subject: message.subject,
+      snippet: message.snippet,
+      status: message.status,
+      isRead: message.isRead,
+      isStarred: message.isStarred,
+      hasAttachments: message.hasAttachments,
+      threadKey: message.threadKey,
+      receivedAt: message.receivedAt,
+      createdAt: message.createdAt,
+    })
+    .from(message)
+    .innerJoin(
+      mailbox,
+      and(eq(mailbox.id, message.mailboxId), eq(mailbox.userId, userId)),
+    )
+    .where(and(...conditions, cursorFilter))
+    .orderBy(desc(message.receivedAt), desc(message.id))
+    .limit(limit + 1)
+
+  const hasMore = rows.length > limit
+  const sliced = hasMore ? rows.slice(0, limit) : rows
+  const items: MessageListItem[] = sliced.map((row) => {
+    let to: string[] = []
+    try {
+      to = JSON.parse(row.toJson) as string[]
+    } catch {
+      to = []
+    }
+    return {
+      id: row.id,
+      mailboxId: row.mailboxId,
+      mailboxAddress: row.mailboxAddress,
+      direction: row.direction,
+      folder: row.folder,
+      fromName: row.fromName,
+      fromAddress: row.fromAddress,
+      to,
+      subject: row.subject,
+      snippet: row.snippet,
+      status: row.status,
+      isRead: row.isRead,
+      isStarred: row.isStarred,
+      hasAttachments: row.hasAttachments,
+      threadKey: row.threadKey,
+      threadCount: 1,
+      threadUnread: !row.isRead,
+      receivedAt: row.receivedAt?.getTime() ?? row.createdAt.getTime(),
+      createdAt: row.createdAt.getTime(),
+    }
+  })
+
+  if (filters.mailboxId && !filters.mailboxChecked && items.length === 0) {
+    await getMailboxOrThrow(userId, filters.mailboxId, {
+      allowExpired: true,
+      allowDisabled: true,
+    })
+  }
+
+  const last = items.at(-1)
+  return {
+    items,
+    nextCursor: hasMore && last ? encodeCursor(last) : null,
+  }
 }
 
 export async function listMessages(
@@ -142,6 +240,10 @@ export async function listMessages(
         ...(ftsIds ? [inArray(message.id, ftsIds)] : []),
       )!,
     )
+  }
+
+  if (filters.view === 'flat') {
+    return listMessagesFlat(userId, filters, conditions, limit)
   }
 
   // 按会话分页：先在筛选范围内给每个会话的邮件排名，取最新一封作代表行；
