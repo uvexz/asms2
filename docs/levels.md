@@ -6,18 +6,19 @@
 
 所有配额、附件权限、可用域名都从 `resolveUserCapabilities*()` 出，别在业务层自己拼。
 
-| 能力             | 优先级                                                                  | 个人覆盖 |
-| ---------------- | ----------------------------------------------------------------------- | -------- |
-| 主邮箱数         | `user.mailbox_limit` > `level.permanent_mailbox_limit` > 代码内默认值 5 | ✅       |
-| 每日发件         | `user.send_limit` > `level.daily_send_limit` > 代码内默认值 5           | ✅       |
-| 别名邮箱每小时   | `level.temp_create_per_hour` > 代码内默认值 20                          | ❌       |
-| 主邮箱前缀最短   | `level.permanent_prefix_min`（管理员自由设置，默认 3）                  | ❌       |
-| 别名邮箱前缀最短 | `level.temp_prefix_min`（管理员自由设置，默认 8）                       | ❌       |
-| 前缀最长         | 全站固定 32 位（`PREFIX_MAX_LENGTH`），不提供配置入口                   | ❌       |
-| 发件权限         | `level.allow_send`（默认允许）                                          | ❌       |
-| 发送附件         | `level.allow_send_attachments`（默认允许）                              | ❌       |
-| 接收附件         | `level.allow_attachments`（默认允许）                                   | ❌       |
-| 可用域名         | `level.permanent_domain_ids_json` / `temp_domain_ids_json`              | ❌       |
+| 能力             | 优先级                                                                               | 个人覆盖 |
+| ---------------- | ------------------------------------------------------------------------------------ | -------- |
+| 主邮箱数         | `user.mailbox_limit` > `level.permanent_mailbox_limit` > 代码内默认值 5              | ✅       |
+| 每日发件         | `user.send_limit` > `level.daily_send_limit` > 代码内默认值 5                        | ✅       |
+| 别名邮箱每小时   | `level.temp_create_per_hour` > 代码内默认值 20                                       | ❌       |
+| Agent 邮箱每小时 | `level.agent_create_per_hour` > 代码内默认值 10                                      | ❌       |
+| 主邮箱前缀最短   | `level.permanent_prefix_min`（管理员自由设置，默认 3）                               | ❌       |
+| 别名邮箱前缀最短 | `level.temp_prefix_min`（管理员自由设置，默认 8）                                    | ❌       |
+| 前缀最长         | 全站固定 32 位（`PREFIX_MAX_LENGTH`），不提供配置入口                                | ❌       |
+| 发件权限         | `level.allow_send`（默认允许）                                                       | ❌       |
+| 发送附件         | `level.allow_send_attachments`（默认允许）                                           | ❌       |
+| 接收附件         | `level.allow_attachments`（默认允许）                                                | ❌       |
+| 可用域名         | `level.permanent_domain_ids_json` / `temp_domain_ids_json` / `agent_domain_ids_json` | ❌       |
 
 两个入口，语义不同，别混用：
 
@@ -40,7 +41,7 @@
 | 合法字符串数组                        | 正常     | 仅限列表内域名        |
 | JSON 非法 / 非数组 / 含非字符串或空串 | **损坏** | **空名单 = 拒绝全部** |
 
-损坏不能回落成「不限制」，否则一条脏数据就能把整个域名面放开。管理端列表会带 `permanentDomainIdsCorrupted` / `tempDomainIdsCorrupted`；管理员在编辑弹窗里重新选好域名之前禁止保存，否则一次保存就把「拒绝全部」写成了「不限制」。
+损坏不能回落成「不限制」，否则一条脏数据就能把整个域名面放开。管理端列表会带 `permanentDomainIdsCorrupted` / `tempDomainIdsCorrupted` / `agentDomainIdsCorrupted`；管理员在编辑弹窗里重新选好域名之前禁止保存，否则一次保存就把「拒绝全部」写成了「不限制」。
 
 ### 1.2 缓存与失效
 
@@ -48,25 +49,29 @@
 
 ## 2. 等级字段（`user_level`）
 
-| 字段                        | 说明                                                                 |
-| --------------------------- | -------------------------------------------------------------------- |
-| `name`                      | 唯一，≤40 字                                                         |
-| `description`               | 展示文案，≤200 字                                                    |
-| `permanent_mailbox_limit`   | 主邮箱数上限，0–100                                                  |
-| `temp_create_per_hour`      | 别名邮箱每小时创建数，0–1000                                         |
-| `daily_send_limit`          | 每日发件上限，0–10000                                                |
-| `permanent_prefix_min`      | 主邮箱前缀最短长度，1–32，管理员自由设置                             |
-| `temp_prefix_min`           | 别名邮箱前缀最短长度，1–32，管理员自由设置                           |
-| `allow_send`                | 是否允许该等级发信；关闭后 `sendMail` 一律 403                       |
-| `allow_send_attachments`    | 是否允许发送附件；关闭后带附件的发信一律 403                         |
-| `permanent_domain_ids_json` | 主邮箱可用域名 id；`null` / `[]` = 不限，最多 200 项                 |
-| `temp_domain_ids_json`      | 别名邮箱可用域名 id；同上                                            |
-| `allow_attachments`         | 关闭后收件正文照常入库，附件元数据不落库、不转存                     |
-| `is_default`                | 注册默认等级；服务端保证全表唯一                                     |
-| `sort_order`                | 数值越大等级越高，-1000–1000；升级路径、自动升级、升级码都靠它判高低 |
-| `upgrade_hint`              | 额度用尽时展示给用户的引导文案                                       |
-| `auto_upgrade_level_id`     | 自动升级目标等级；`null` = 不自动升级                                |
-| `auto_upgrade_after_days`   | 在本等级停留多少天后自动升级；`null` / 0 = 关闭，启用时 1–3650       |
+| 字段                        | 说明                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `name`                      | 唯一，≤40 字                                                                                                  |
+| `description`               | 展示文案，≤200 字                                                                                             |
+| `permanent_mailbox_limit`   | 主邮箱数上限，0–100                                                                                           |
+| `temp_create_per_hour`      | 别名邮箱每小时创建数，0–1000                                                                                  |
+| `agent_create_per_hour`     | Agent 邮箱每小时创建数，0–1000，默认 10；0 = 关闭创建。软删 Agent 邮箱不归还当小时次数，跨小时桶由 sweep 清理 |
+| `daily_send_limit`          | 每日发件上限，0–10000                                                                                         |
+| `permanent_prefix_min`      | 主邮箱前缀最短长度，1–32，管理员自由设置                                                                      |
+| `temp_prefix_min`           | 别名邮箱前缀最短长度，1–32，管理员自由设置                                                                    |
+| `allow_send`                | 是否允许该等级发信；关闭后 `sendMail` 一律 403                                                                |
+| `allow_send_attachments`    | 是否允许发送附件；关闭后带附件的发信一律 403                                                                  |
+| `permanent_domain_ids_json` | 主邮箱可用域名 id；`null` / `[]` = 不限，最多 200 项                                                          |
+| `temp_domain_ids_json`      | 别名邮箱可用域名 id；同上                                                                                     |
+| `agent_domain_ids_json`     | Agent 邮箱可用域名 id；同上（还要求域名开启 `allow_agent_create`、已验证且开启接收）                          |
+| `allow_attachments`         | 关闭后收件正文照常入库，附件元数据不落库、不转存                                                              |
+| `is_default`                | 注册默认等级；服务端保证全表唯一                                                                              |
+| `sort_order`                | 数值越大等级越高，-1000–1000；升级路径、自动升级、升级码都靠它判高低                                          |
+| `upgrade_hint`              | 额度用尽时展示给用户的引导文案                                                                                |
+| `auto_upgrade_level_id`     | 自动升级目标等级；`null` = 不自动升级                                                                         |
+| `auto_upgrade_after_days`   | 在本等级停留多少天后自动升级；`null` / 0 = 关闭，启用时 1–3650                                                |
+
+Agent 邮箱（`kind='agent'`）的补充规则：长期有效（不走别名邮箱考察期），固定 `agent-` 前缀 + 1–26 位小写字母或数字（总长 ≤32），只能通过 API 创建，网页端可查看、导出、改发件名和删除（不提供面板写信/回复发件）。**发信仅限 API 通道**（`/api/v1/send` → `sendMail` 的 `channel='api'`；面板 server fn 与 Telegram 回复一律 403），不受站点 `allowTempSend` 限制，只看等级 `allow_send` 与共享的每日发件上限。
 
 删等级有四道保护：默认等级不能删；还有用户挂在该等级就拒绝；还有升级码指向该等级也拒绝；删之前先把其它等级的 `auto_upgrade_level_id` 显式置空，不靠外键的 `ON DELETE SET NULL`（libSQL 连接池只有首个连接开了 `foreign_keys`）。
 
@@ -173,7 +178,7 @@
 
 ## 7. 上线注意
 
-- **必须先 `bun run db:migrate`**：0024 建等级体系并把存量用户统一挂到默认等级，0025 加自动升级、升级码与 `level_since`，0027 / 0028 把配额相关设置迁到等级，0030 增加等级的 `allow_send` / `allow_send_attachments` 开关。
+- **必须先 `bun run db:migrate`**：0024 建等级体系并把存量用户统一挂到默认等级，0025 加自动升级、升级码与 `level_since`，0027 / 0028 把配额相关设置迁到等级，0030 增加等级的 `allow_send` / `allow_send_attachments` 开关，0037 增加 `agent_create_per_hour`（默认 10）、`agent_domain_ids_json` 与域名 `allow_agent_create`（默认开启）。
 - **站点配额设置已下线**：`site_settings` 的 `default_mailbox_limit` / `default_daily_send_limit` / `default_temp_create_per_hour` / `new_account_send_cooldown_hours` / `permanent_prefix_min` / `temp_prefix_min` / `prefix_max` 全部标为废弃，只保留列避免 SQLite 破坏性迁移，能力解析不再读取。前缀最短长度只认等级；`prefix_max` 固定 32 位；发件改由等级 `allow_send` 控制，不再有注册时长冷却。
 - **前缀最长固定 32 位**：不提供配置入口；只有最短长度 `permanent_prefix_min` / `temp_prefix_min` 按等级配置，管理员可自由设置 1–32。
 - **发件权限与附件开关**：`allow_send` / `allow_send_attachments` 在等级中配置；`new_account_send_cooldown_hours` 与 `prefix_max` 列已废弃保留，不再参与执行。

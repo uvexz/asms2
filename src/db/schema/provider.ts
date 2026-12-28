@@ -80,6 +80,10 @@ export const domain = sqliteTable(
     allowTempCreate: integer('allow_temp_create', { mode: 'boolean' })
       .notNull()
       .default(true),
+    /** 是否允许用户在该域名下新建 Agent 邮箱（只管新建，不影响已有邮箱） */
+    allowAgentCreate: integer('allow_agent_create', { mode: 'boolean' })
+      .notNull()
+      .default(true),
     status: text('status', {
       enum: ['pending', 'verified', 'failed', 'disabled'],
     })

@@ -4,6 +4,7 @@ export const telegram = {
   kind: {
     permanent: '主邮箱',
     temp: '别名邮箱',
+    agent: 'Agent 邮箱',
   },
   labels: {
     separator: '：',

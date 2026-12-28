@@ -37,7 +37,7 @@ export const mailboxQuota = sqliteTable(
   {
     id: text('id').primaryKey(),
     userId: text('user_id').notNull(),
-    kind: text('kind', { enum: ['permanent', 'temp'] }).notNull(),
+    kind: text('kind', { enum: ['permanent', 'temp', 'agent'] }).notNull(),
     mailboxId: text('mailbox_id').notNull().unique(),
     hourBucket: text('hour_bucket'),
     sentAt: integer('sent_at', { mode: 'timestamp' })

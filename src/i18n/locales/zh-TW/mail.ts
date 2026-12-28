@@ -22,6 +22,7 @@ export const mail = {
   noMatchingMailbox: '沒有相符的郵箱',
   permanent: '主郵箱',
   temp: '別名郵箱',
+  agent: 'Agent 郵箱',
   copyAddress: '複製地址',
   deleteMailbox: '刪除郵箱',
   manageMailboxes: '管理郵箱',
@@ -75,6 +76,7 @@ export const mail = {
     loadFailedTitle: '郵件載入失敗',
     notFound: '此郵件不存在或已被刪除',
     tempNoReply: '別名郵箱預設僅支援收信，暫不支援回覆',
+    agentNoReply: 'Agent 郵箱僅支援透過 API 發信，請使用 API 回覆',
     movedToTrash: '已移入垃圾桶',
     movedToArchive: '已移入封存',
     markedSpam: '已標記為垃圾郵件',
@@ -220,6 +222,19 @@ export const mail = {
     type: '郵箱類型',
     permanent: '主郵箱',
     temp: '別名郵箱',
+    agent: 'Agent 郵箱',
+    agentHeaderDesc:
+      '供 AI Agent 自助註冊與收件的長期郵箱，透過 API 建立並發件',
+    agentTitle: 'Agent 郵箱',
+    agentBadge: '僅限 API',
+    agentIntro:
+      '專為 AI Agent 設計的獨立郵箱（形如 agent-x7k9p2q1m4@網域），讓 Agent 自助註冊服務、接收驗證碼或確認郵件，與個人日常郵箱隔離。',
+    agentPoint1: '長期有效：沒有別名郵箱的 1 小時考察期，正常接收並保存郵件。',
+    agentPoint2:
+      '僅透過 API 建立與發件：固定 agent- 前綴；網頁面板可檢視郵件、匯出或刪除，但不能發件。',
+    agentPoint3:
+      '配額按等級控制：每小時建立上限與可用網域由管理員在等級中設定。',
+    agentGoApi: '前往 API 頁取得 Key 與 Prompt',
     prefix: '前綴',
     prefixHint: '僅小寫字母和數字，至少 {{min}} 位',
     fullAddress: '完整地址：{{prefix}}@{{domain}}',

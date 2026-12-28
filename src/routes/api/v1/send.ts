@@ -1,7 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { authenticateApiKey } from '#/server/auth/api-key'
+import {
+  authenticateApiKey,
+  assertApiKeyMailboxScope,
+} from '#/server/auth/api-key'
 import { AppError } from '#/server/errors'
+import { getMailboxOrThrow } from '#/server/mail/mailbox'
 import { sendMail, getOutboundRequestStatus } from '#/server/mail/send'
 import {
   apiErrorResponse,
@@ -14,7 +18,8 @@ export const Route = createFileRoute('/api/v1/send')({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { user, mailboxId } = await authenticateApiKey(request)
+          const auth = await authenticateApiKey(request)
+          const { user, mailboxId } = auth
           const url = new URL(request.url)
           const idempotencyKey = url.searchParams.get('idempotencyKey')?.trim()
           const fromMailboxId =
@@ -25,6 +30,8 @@ export const Route = createFileRoute('/api/v1/send')({
               '查询发送状态需要 idempotencyKey 与 fromMailboxId',
             )
           }
+          const box = await getMailboxOrThrow(user.id, fromMailboxId)
+          assertApiKeyMailboxScope(auth, { id: box.id, kind: box.kind })
           return Response.json({
             ok: true,
             data: await getOutboundRequestStatus(
@@ -39,7 +46,8 @@ export const Route = createFileRoute('/api/v1/send')({
       },
       POST: async ({ request }) => {
         try {
-          const { user, mailboxId } = await authenticateApiKey(request)
+          const auth = await authenticateApiKey(request)
+          const { user, mailboxId } = auth
           // 3 个 10MB 附件经 base64 编码后约 40MB，再加正文与 JSON 结构。
           const body = await parseJsonBody(request, apiSendSchema, 45_000_000)
 
@@ -51,7 +59,12 @@ export const Route = createFileRoute('/api/v1/send')({
             )
           }
 
+          // 提前按 Key 作用域校验发件邮箱归属与类型，越界直接 403 而不消耗发件配额
+          const box = await getMailboxOrThrow(user.id, fromMailboxId)
+          assertApiKeyMailboxScope(auth, { id: box.id, kind: box.kind })
+
           const result = await sendMail(user, {
+            channel: 'api',
             fromMailboxId,
             to: body.to,
             cc: body.cc,
@@ -61,6 +74,7 @@ export const Route = createFileRoute('/api/v1/send')({
             html: body.html,
             attachments: body.attachments,
             idempotencyKey: body.idempotencyKey,
+            inReplyTo: body.inReplyTo,
           })
 
           return Response.json({ ok: true, data: result })

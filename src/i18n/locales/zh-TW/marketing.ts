@@ -178,11 +178,18 @@ export const marketing = {
     register: '註冊帳號',
     settings: '個人設定',
     haveAccount: '已有帳號，去登入',
-    heroLine1: '在網頁裡收發郵件，',
-    heroLine2: '隨時開一個別名郵箱。',
+    heroLine1: '簡單收發件，',
+    heroLine2: '也支援別名郵箱',
+    heroLine3: '以及 AI Agent 專用郵箱。',
     heroDesc:
-      '開啟 {{site}} 就能在網頁裡收發郵件，不用裝用戶端。日常通信用主郵箱，數量按帳號配額來；臨時註冊或收驗證碼可以開別名郵箱，不佔主郵箱名額。別名郵箱建立後 {{ttl}} 內收到任意一封郵件就永久保留，沒收到就到期自動失效。',
-    heroCaption: '網頁端收發 · 別名郵箱 {{ttl}} 內收信即保留 · 無需安裝用戶端',
+      '開啟 {{site}} 就能在網頁裡收發郵件，不用裝用戶端。日常通信用主郵箱，數量按帳號配額來；臨時註冊或收驗證碼可以開別名郵箱，不佔主郵箱名額，建立後 {{ttl}} 內收到任意一封郵件就永久保留，沒收到就到期自動失效。如果是給 AI Agent 用，還可以給它配專屬的 Agent 郵箱：固定 agent- 開頭、長期有效，讓 Agent 用專用 API Key 透過介面自己建立、收信和發件。',
+    heroCaption:
+      '網頁端收發 · 別名郵箱 {{ttl}} 內收信即保留 · Agent 郵箱僅限 API 建立與發件',
+    agentTitle: '給 AI Agent 一個自己的郵箱。',
+    agentP1:
+      'AI Agent 需要註冊帳號、收驗證碼或處理確認郵件時，不必佔用你的主郵箱或別名郵箱。給它一個 Agent 郵箱（固定 agent- 前綴，形如 agent-x7k9p2q1m4@你的網域），長期有效、沒有別名郵箱的考察期，也不佔主郵箱名額。',
+    agentP2:
+      '在「個人設定 → API 存取」建立專用 Agent Key，一鍵複製已填好站點網址和金鑰的 Prompt 交給 Agent，它就能建郵箱、輪詢收件、讀正文、回信和刪除清理。專用 Key 只能操作 Agent 郵箱，碰不到你的主郵箱和別名郵箱；Agent 郵箱只能經 API 建立與發件（網頁端可看信、匯出和刪除），每小時建立上限和可用網域由管理員在等級中設定。',
     tempTitle: '{{ttl}} 內收到任意一封郵件，地址就永久保留。',
     tempP1:
       '註冊網站或收一次性驗證碼時，臨時開個別名郵箱就行。建立後 {{ttl}} 內只要收到任意一封郵件，地址就會永久保留，以後重新登入或再驗證還能用。',
@@ -263,6 +270,17 @@ export const marketing = {
     apiRequest: '請求',
     apiResponse: '回應',
     apiNote: 'API Key 僅在建立時顯示一次 · 限流 120 次/分鐘（超限傳回 429）',
+    agentStep1Title: '① 複製 Key 與 Prompt',
+    agentStep1Note:
+      '在 API 設定頁一鍵產生 Agent 專用 Key 和可直接貼上的接入 Prompt。',
+    agentStep2Title: '② Agent 自助收發',
+    agentStep2Note:
+      'Agent 呼叫介面建 agent-* 郵箱、輪詢收驗證碼、標記已讀並回信。',
+    agentStep3Title: '③ 作用域隔離',
+    agentStep3Note:
+      '專用 Key 只能操作 Agent 郵箱；用完或逾時可刪除，不影響主郵箱。',
+    agentNote:
+      '長期有效（expiresAt 為空）· 僅透過 API 建立與發件 · 每小時建立上限與網域按等級設定',
     telegramBotName: 'asms2 助手',
     telegramPrivate: '私聊',
     telegramNewMail: '新郵件 · GitHub',

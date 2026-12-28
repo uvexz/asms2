@@ -5,7 +5,7 @@ import { db } from '#/db/client'
 import { mailbox, mailboxQuota } from '#/db/schema'
 import { AppError, isUniqueConstraintError } from '#/server/errors'
 
-export type MailboxQuotaKind = 'permanent' | 'temp'
+export type MailboxQuotaKind = 'permanent' | 'temp' | 'agent'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
 
@@ -30,9 +30,9 @@ export function reserveMailboxQuota(params: {
   hourBucket?: string
 }) {
   const { userId, kind, mailboxId, limit } = params
-  const hourBucket = kind === 'temp' ? params.hourBucket : null
-  if (kind === 'temp' && !hourBucket) {
-    throw new Error('别名邮箱配额缺少小时桶')
+  const hourBucket = kind === 'permanent' ? null : params.hourBucket
+  if (kind !== 'permanent' && !hourBucket) {
+    throw new Error(`${kind} 邮箱配额缺少小时桶`)
   }
 
   return db.run(sql`
@@ -57,13 +57,22 @@ export async function reserveMailboxQuotaOrThrow(params: {
   const result = await reserveMailboxQuota(params)
   if (Number(result.rowsAffected) > 0) return
 
-  throw params.kind === 'permanent'
-    ? new AppError(
-        'mailbox_limit_reached',
-        `主邮箱已达上限（${params.limit} 个），请先删除不再使用的邮箱`,
-        409,
+  if (params.kind === 'permanent') {
+    throw new AppError(
+      'mailbox_limit_reached',
+      `主邮箱已达上限（${params.limit} 个），请先删除不再使用的邮箱`,
+      409,
+    )
+  }
+  throw params.kind === 'temp'
+    ? new AppError('rate_limited', '别名邮箱创建过于频繁，请稍后再试', 429)
+    : new AppError(
+        'rate_limited',
+        params.limit === 0
+          ? '当前等级不允许创建 Agent 邮箱（每小时上限 0 个）'
+          : `Agent 邮箱创建过于频繁（每小时上限 ${params.limit} 个），请稍后再试`,
+        429,
       )
-    : new AppError('rate_limited', '别名邮箱创建过于频繁，请稍后再试', 429)
 }
 
 export function releaseMailboxQuota(mailboxId: string) {
@@ -79,6 +88,19 @@ export function releaseMailboxQuota(mailboxId: string) {
 export async function getTempCreateCountThisHour(
   userId: string,
 ): Promise<number> {
+  return getHourlyCreateCountThisHour(userId, 'temp')
+}
+
+export async function getAgentCreateCountThisHour(
+  userId: string,
+): Promise<number> {
+  return getHourlyCreateCountThisHour(userId, 'agent')
+}
+
+async function getHourlyCreateCountThisHour(
+  userId: string,
+  kind: 'temp' | 'agent',
+): Promise<number> {
   const row = (
     await db
       .select({ count: sql<number>`count(*)` })
@@ -86,7 +108,7 @@ export async function getTempCreateCountThisHour(
       .where(
         and(
           eq(mailboxQuota.userId, userId),
-          eq(mailboxQuota.kind, 'temp'),
+          eq(mailboxQuota.kind, kind),
           eq(mailboxQuota.hourBucket, quotaHourBucket()),
         ),
       )
@@ -114,8 +136,8 @@ export async function softDeleteMailbox(params: {
         updatedAt: now,
       })
       .where(and(eq(mailbox.id, params.id), ne(mailbox.status, 'deleted'))),
-    // 别名邮箱的 quota 行同时承担「每小时创建次数」计数,删除时不能归还,
-    // 否则可以创建 20 个、删掉再继续创建。等小时桶过期后由 sweep 清理。
+    // 别名邮箱与 Agent 邮箱的 quota 行承担「每小时创建次数」计数,删除时不能归还,
+    // 否则可以建满 N 个、删掉再继续创建。等小时桶过期后由 sweep 清理。
     ...(params.kind === 'permanent' ? [releaseMailboxQuota(params.id)] : []),
   ]
   await db.batch(statements as never)
@@ -132,7 +154,7 @@ export async function sweepMailboxQuota(): Promise<void> {
     `),
     db.run(sql`
       delete from mailbox_quota
-      where kind = 'temp' and hour_bucket <> ${quotaHourBucket()}
+      where kind in ('temp', 'agent') and hour_bucket <> ${quotaHourBucket()}
     `),
   ])
 }

@@ -79,6 +79,7 @@ interface AdminDomainRow {
   }
   allowPermanentCreate: boolean
   allowTempCreate: boolean
+  allowAgentCreate: boolean
   receivingEnabled: boolean
   sendingEnabled: boolean
   isDefaultPermanent: boolean
@@ -519,6 +520,11 @@ function DomainCard({
               ? t('domains.createTempOn')
               : t('domains.createTempOff')}
           </Chip>
+          <Chip color={item.allowAgentCreate ? 'purple' : 'neutral'}>
+            {item.allowAgentCreate
+              ? t('domains.createAgentOn')
+              : t('domains.createAgentOff')}
+          </Chip>
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -573,6 +579,13 @@ function DomainCard({
               value={item.allowTempCreate}
               onChange={(value) =>
                 onUpdate(item.id, { allowTempCreate: value })
+              }
+            />
+            <ToggleCell
+              label={t('domains.allowAgent')}
+              value={item.allowAgentCreate}
+              onChange={(value) =>
+                onUpdate(item.id, { allowAgentCreate: value })
               }
             />
             <ToggleCell
@@ -713,6 +726,7 @@ function AddDomainModal({
   const [providerId, setProviderId] = useState<string | null>(null)
   const [allowPermanentCreate, setAllowPermanentCreate] = useState(true)
   const [allowTempCreate, setAllowTempCreate] = useState(true)
+  const [allowAgentCreate, setAllowAgentCreate] = useState(true)
   const [loading, setLoading] = useState(false)
   const selectedProvider = providers.find((item) => item.id === providerId)
   const manualProvider = selectedProvider?.capabilities.domainApi === false
@@ -726,7 +740,7 @@ function AddDomainModal({
       toast.error(t('domains.errProvider'))
       return
     }
-    if (!allowPermanentCreate && !allowTempCreate) {
+    if (!allowPermanentCreate && !allowTempCreate && !allowAgentCreate) {
       toast.error(t('domains.errToggle'))
       return
     }
@@ -737,6 +751,7 @@ function AddDomainModal({
         providerConfigId: providerId,
         allowPermanentCreate,
         allowTempCreate,
+        allowAgentCreate,
       },
     })
     setLoading(false)
@@ -790,6 +805,11 @@ function AddDomainModal({
                 label={t('domains.allowTemp')}
                 value={allowTempCreate}
                 onChange={setAllowTempCreate}
+              />
+              <ToggleCell
+                label={t('domains.allowAgent')}
+                value={allowAgentCreate}
+                onChange={setAllowAgentCreate}
               />
             </div>
             <p className="text-caption-1-regular text-text-tertiary">

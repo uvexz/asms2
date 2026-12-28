@@ -24,7 +24,7 @@ import { audit } from './shared'
 
 const mailboxFilterSchema = z.object({
   q: z.string().max(120).optional(),
-  kind: z.enum(['permanent', 'temp']).optional(),
+  kind: z.enum(['permanent', 'temp', 'agent']).optional(),
   status: z.enum(['active', 'expired', 'disabled', 'deleted']).optional(),
   domainId: z.string().max(64).optional(),
   limit: z.number().int().min(1).max(100).optional(),

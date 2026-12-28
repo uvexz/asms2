@@ -20,6 +20,7 @@ export const mail = {
   noMatchingMailbox: 'No matching mailboxes',
   permanent: 'Permanent',
   temp: 'Alias',
+  agent: 'Agent',
   copyAddress: 'Copy address',
   deleteMailbox: 'Delete mailbox',
   manageMailboxes: 'Manage mailboxes',
@@ -74,6 +75,8 @@ export const mail = {
     notFound: 'This message does not exist or has been deleted',
     tempNoReply:
       'Alias mailboxes receive mail only; replies are not supported.',
+    agentNoReply:
+      'Agent mailboxes can only send via the API; use the API outside the web panel to reply.',
     movedToTrash: 'Moved to trash',
     movedToArchive: 'Moved to archive',
     markedSpam: 'Marked as spam',
@@ -224,6 +227,20 @@ export const mail = {
     type: 'Mailbox type',
     permanent: 'Permanent',
     temp: 'Alias',
+    agent: 'Agent',
+    agentHeaderDesc:
+      'Long-lived mailboxes for AI Agents to sign up and receive mail, created and used via API',
+    agentTitle: 'What are Agent mailboxes?',
+    agentBadge: 'API only',
+    agentIntro:
+      'Dedicated mailboxes built for AI Agents (e.g. agent-x7k9p2q1m4@domain) so an agent can sign up for services, receive verification codes, and confirm emails without touching your personal inboxes.',
+    agentPoint1:
+      'Long-lived: no 1-hour probation window like alias mailboxes; incoming mail is stored normally.',
+    agentPoint2:
+      'Created and used for sending only via API: fixed agent- prefix. The web panel lets you read, export, or delete them, but not send from them.',
+    agentPoint3:
+      'Level-based quota: the hourly creation cap and allowed domains are configured per level by the admin.',
+    agentGoApi: 'Go to API page for keys & prompt',
     prefix: 'Prefix',
     prefixHint:
       'Lowercase letters and digits only, at least {{min}} characters',

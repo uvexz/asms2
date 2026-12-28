@@ -22,6 +22,7 @@ export const mail = {
   noMatchingMailbox: '没有匹配的邮箱',
   permanent: '主邮箱',
   temp: '别名邮箱',
+  agent: 'Agent 邮箱',
   copyAddress: '复制地址',
   deleteMailbox: '删除邮箱',
   manageMailboxes: '管理邮箱',
@@ -75,6 +76,7 @@ export const mail = {
     loadFailedTitle: '邮件加载失败',
     notFound: '该邮件不存在或已被删除',
     tempNoReply: '别名邮箱默认仅支持收信，暂不支持回复',
+    agentNoReply: 'Agent 邮箱仅支持通过 API 发信，请在面板外使用 API 回复',
     movedToTrash: '已移入回收站',
     movedToArchive: '已移入归档',
     markedSpam: '已标记为垃圾邮件',
@@ -220,6 +222,19 @@ export const mail = {
     type: '邮箱类型',
     permanent: '主邮箱',
     temp: '别名邮箱',
+    agent: 'Agent 邮箱',
+    agentHeaderDesc:
+      '供 AI Agent 自助注册与收件的长期邮箱，通过 API 创建并发件',
+    agentTitle: 'Agent 邮箱',
+    agentBadge: '仅限 API',
+    agentIntro:
+      '专为 AI Agent 设计的独立邮箱（形如 agent-x7k9p2q1m4@域名），让 Agent 自助注册服务、接收验证码或确认邮件，与个人日常邮箱隔离。',
+    agentPoint1: '长期有效：没有别名邮箱的 1 小时考察期，正常接收并保存邮件。',
+    agentPoint2:
+      '仅通过 API 创建与发件：固定 agent- 前缀；网页面板可查看邮件、导出或删除，但不能发件。',
+    agentPoint3:
+      '配额按等级控制：每小时创建上限与可用域名由管理员在等级中配置。',
+    agentGoApi: '前往 API 页获取 Key 与 Prompt',
     prefix: '前缀',
     prefixHint: '仅小写字母和数字，至少 {{min}} 位',
     fullAddress: '完整地址：{{prefix}}@{{domain}}',

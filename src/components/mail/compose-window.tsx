@@ -115,7 +115,8 @@ export function ComposeWindow({
       mailboxes.filter(
         (item) =>
           item.status === 'active' &&
-          (item.kind === 'permanent' || allowTempSend),
+          (item.kind === 'permanent' ||
+            (item.kind === 'temp' && allowTempSend)),
       ),
     [mailboxes, allowTempSend],
   )

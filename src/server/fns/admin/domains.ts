@@ -62,6 +62,7 @@ const createDomainSchema = z.object({
   providerConfigId: z.string(),
   allowPermanentCreate: z.boolean().default(true),
   allowTempCreate: z.boolean().default(true),
+  allowAgentCreate: z.boolean().default(true),
 })
 
 export const adminCreateDomainFn = createServerFn({ method: 'POST' })
@@ -94,6 +95,7 @@ export const adminCreateDomainFn = createServerFn({ method: 'POST' })
         providerDomainId: created.providerDomainId,
         allowPermanentCreate: data.allowPermanentCreate,
         allowTempCreate: data.allowTempCreate,
+        allowAgentCreate: data.allowAgentCreate,
         status: created.status as 'pending' | 'verified' | 'failed',
         sortOrder: await nextDomainSortOrder(),
         dnsRecordsJson: JSON.stringify(created.records),
@@ -194,6 +196,7 @@ export const adminUpdateDomainFn = createServerFn({ method: 'POST' })
         id: z.string(),
         allowPermanentCreate: z.boolean().optional(),
         allowTempCreate: z.boolean().optional(),
+        allowAgentCreate: z.boolean().optional(),
         receivingEnabled: z.boolean().optional(),
         sendingEnabled: z.boolean().optional(),
         isDefaultPermanent: z.boolean().optional(),

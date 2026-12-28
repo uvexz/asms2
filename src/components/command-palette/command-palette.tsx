@@ -132,7 +132,7 @@ export function CommandPalette() {
     const result: {
       id: string
       address: string
-      kind: 'permanent' | 'temp'
+      kind: 'permanent' | 'temp' | 'agent'
     }[] = []
     for (const page of mailboxes.data?.pages ?? []) {
       for (const item of page) {
@@ -338,7 +338,9 @@ export function CommandPalette() {
         hint:
           item.kind === 'temp'
             ? t('commandPalette.mailboxKind.temp')
-            : t('commandPalette.mailboxKind.permanent'),
+            : item.kind === 'agent'
+              ? t('commandPalette.mailboxKind.agent')
+              : t('commandPalette.mailboxKind.permanent'),
         group: t('commandPalette.groups.mailboxes'),
         icon: RiMailLine,
         keywords: `mailbox ${item.address}`,

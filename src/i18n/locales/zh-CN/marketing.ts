@@ -178,11 +178,18 @@ export const marketing = {
     register: '注册账号',
     settings: '个人设置',
     haveAccount: '已有账号，去登录',
-    heroLine1: '在网页里收发邮件，',
-    heroLine2: '随时开一个别名邮箱。',
+    heroLine1: '简单收发件，',
+    heroLine2: '也支持别名邮箱',
+    heroLine3: '以及 AI Agent 专用邮箱。',
     heroDesc:
-      '打开 {{site}} 就能在网页里收发邮件，不用装客户端。日常通信用主邮箱，数量按账号配额来；临时注册或收验证码可以开别名邮箱，不占主邮箱名额。别名邮箱创建后 {{ttl}} 内收到任意一封邮件就永久保留，没收到就到期自动失效。',
-    heroCaption: '网页端收发 · 别名邮箱 {{ttl}} 内收信即保留 · 无需安装客户端',
+      '打开 {{site}} 就能在网页里收发邮件，不用装客户端。日常通信用主邮箱，数量按账号配额来；临时注册或收验证码可以开别名邮箱，不占主邮箱名额，创建后 {{ttl}} 内收到任意一封邮件就永久保留，没收到就到期自动失效。如果是给 AI Agent 用，还可以给它配专属的 Agent 邮箱：固定 agent- 开头、长期有效，让 Agent 用专用 API Key 通过接口自己创建、收信和发件。',
+    heroCaption:
+      '网页端收发 · 别名邮箱 {{ttl}} 内收信即保留 · Agent 邮箱仅限 API 创建与发件',
+    agentTitle: '给 AI Agent 一个自己的邮箱。',
+    agentP1:
+      'AI Agent 需要注册账号、收验证码或处理确认邮件时，不必占用你的主邮箱或别名邮箱。给它一个 Agent 邮箱（固定 agent- 前缀，形如 agent-x7k9p2q1m4@你的域名），长期有效、没有别名邮箱的考察期，也不占主邮箱名额。',
+    agentP2:
+      '在「个人设置 → API 访问」创建专用 Agent Key，一键复制已填好站点地址和密钥的 Prompt 交给 Agent，它就能建邮箱、轮询收件、读正文、回信和删除清理。专用 Key 只能操作 Agent 邮箱，碰不到你的主邮箱和别名邮箱；Agent 邮箱只能经 API 创建与发件（网页端可看信、导出和删除），每小时创建上限和可用域名由管理员在等级中配置。',
     tempTitle: '{{ttl}} 内收到任意一封邮件，地址就永久保留。',
     tempP1:
       '注册网站或收一次性验证码时，临时开个别名邮箱就行。创建后 {{ttl}} 内只要收到任意一封邮件，地址就会永久保留，以后重新登录或再次验证还能用。',
@@ -263,6 +270,17 @@ export const marketing = {
     apiRequest: '请求',
     apiResponse: '响应',
     apiNote: 'API Key 仅在创建时显示一次 · 限流 120 次/分钟（超限返回 429）',
+    agentStep1Title: '① 复制 Key 与 Prompt',
+    agentStep1Note:
+      '在 API 设置页一键生成 Agent 专用 Key 和可直接粘贴的接入 Prompt。',
+    agentStep2Title: '② Agent 自助收发',
+    agentStep2Note:
+      'Agent 调接口建 agent-* 邮箱、轮询收验证码、标记已读并回信。',
+    agentStep3Title: '③ 作用域隔离',
+    agentStep3Note:
+      '专用 Key 只能操作 Agent 邮箱；超时或用完可删除，不影响主邮箱。',
+    agentNote:
+      '长期有效（expiresAt 为空）· 仅通过 API 创建与发件 · 每小时创建上限与域名按等级配置',
     telegramBotName: 'asms2 助手',
     telegramPrivate: '私聊',
     telegramNewMail: '新邮件 · GitHub',

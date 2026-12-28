@@ -71,6 +71,8 @@ export interface UserCapabilities {
   level: UserLevel | null
   permanentMailboxLimit: number
   tempCreatePerHour: number
+  /** Agent 邮箱每小时创建数上限（小时桶限流） */
+  agentCreatePerHour: number
   dailySendLimit: number
   /** 主邮箱前缀最短长度 */
   permanentPrefixMin: number
@@ -85,6 +87,7 @@ export interface UserCapabilities {
   /** null 表示不限制；否则仅可用列表内的域名 id 建邮箱 */
   permanentDomainIds: string[] | null
   tempDomainIds: string[] | null
+  agentDomainIds: string[] | null
 }
 
 /**
@@ -119,6 +122,8 @@ export async function resolveUserCapabilities(input: {
       input.sendLimit ?? level?.dailySendLimit ?? LEVEL_DEFAULTS.dailySendLimit,
     tempCreatePerHour:
       level?.tempCreatePerHour ?? LEVEL_DEFAULTS.tempCreatePerHour,
+    agentCreatePerHour:
+      level?.agentCreatePerHour ?? LEVEL_DEFAULTS.agentCreatePerHour,
     permanentPrefixMin:
       level?.permanentPrefixMin ?? LEVEL_DEFAULTS.permanentPrefixMin,
     tempPrefixMin: level?.tempPrefixMin ?? LEVEL_DEFAULTS.tempPrefixMin,
@@ -133,6 +138,10 @@ export async function resolveUserCapabilities(input: {
     tempDomainIds: resolveDomainIds(
       level?.tempDomainIdsJson ?? null,
       'temp_domain_ids_json',
+    ),
+    agentDomainIds: resolveDomainIds(
+      level?.agentDomainIdsJson ?? null,
+      'agent_domain_ids_json',
     ),
   }
 }
@@ -272,6 +281,13 @@ function describeLevelChanges(
   )
   pushNumericChange(
     out,
+    'Agent 邮箱',
+    from.agentCreatePerHour,
+    to.agentCreatePerHour,
+    '个/小时',
+  )
+  pushNumericChange(
+    out,
     '每日发件',
     from.dailySendLimit,
     to.dailySendLimit,
@@ -309,6 +325,7 @@ function describeLevelChanges(
 
   const permanent = parseDomainWhitelist(to.permanentDomainIdsJson)
   const temp = parseDomainWhitelist(to.tempDomainIdsJson)
+  const agent = parseDomainWhitelist(to.agentDomainIdsJson)
   // 白名单损坏按「不可用任何域名」处理，与执行侧口径一致
   pushDomainChange(
     out,
@@ -317,6 +334,12 @@ function describeLevelChanges(
     permanent.ok ? permanent.ids : [],
   )
   pushDomainChange(out, '别名域名', from.tempDomainIds, temp.ok ? temp.ids : [])
+  pushDomainChange(
+    out,
+    'Agent 域名',
+    from.agentDomainIds,
+    agent.ok ? agent.ids : [],
+  )
 
   return out
 }

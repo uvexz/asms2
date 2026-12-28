@@ -63,6 +63,10 @@ export const DEFAULT_RESERVED_WORDS = [
 ]
 
 const LOCAL_PART_RE = /^[a-z0-9]+$/
+/** Agent 邮箱固定 agent- 前缀（6 位），后接 1–26 位小写字母或数字，总长 ≤32。 */
+export const AGENT_LOCAL_PART_PREFIX = 'agent-'
+const AGENT_LOCAL_PART_RE = /^agent-[a-z0-9]+$/
+export const AGENT_LOCAL_PART_MIN_LENGTH = AGENT_LOCAL_PART_PREFIX.length + 1
 
 export function getReservedWords(settings: SiteSettings): string[] {
   if (!settings.reservedWordsJson) return DEFAULT_RESERVED_WORDS
@@ -90,11 +94,26 @@ export function isReservedLocalPart(
 
 export function validateLocalPart(
   input: string,
-  kind: 'permanent' | 'temp',
+  kind: 'permanent' | 'temp' | 'agent',
   settings: SiteSettings,
   options: { minLength: number; allowReserved?: boolean },
 ): string {
   const localPart = input.trim().toLowerCase()
+  if (kind === 'agent') {
+    if (
+      localPart.length > PREFIX_MAX_LENGTH ||
+      !AGENT_LOCAL_PART_RE.test(localPart)
+    ) {
+      throw new AppError(
+        'validation_failed',
+        'Agent 邮箱前缀必须为 agent- 后接 1–26 位小写字母或数字',
+      )
+    }
+    if (!options.allowReserved && isReservedLocalPart(localPart, settings)) {
+      throw new AppError('validation_failed', '该前缀为系统保留字')
+    }
+    return localPart
+  }
   // 最短长度由账号等级决定；最长长度全站固定 32 位
   const min = options.minLength
   const max = PREFIX_MAX_LENGTH

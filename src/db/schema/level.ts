@@ -29,6 +29,8 @@ export const userLevel = sqliteTable(
       .default(5),
     /** 别名邮箱每小时创建数上限（沿用原有小时桶限流语义） */
     tempCreatePerHour: integer('temp_create_per_hour').notNull().default(20),
+    /** Agent 邮箱每小时创建数上限（小时桶限流，删除邮箱不归还当小时次数） */
+    agentCreatePerHour: integer('agent_create_per_hour').notNull().default(10),
     /** 每日发件上限 */
     dailySendLimit: integer('daily_send_limit').notNull().default(5),
     /** 主邮箱前缀最短长度 */
@@ -59,6 +61,8 @@ export const userLevel = sqliteTable(
     permanentDomainIdsJson: text('permanent_domain_ids_json'),
     /** 允许创建别名邮箱的域名 id 列表；null / 空 = 不限制 */
     tempDomainIdsJson: text('temp_domain_ids_json'),
+    /** 允许创建 Agent 邮箱的域名 id 列表；null / 空 = 不限制 */
+    agentDomainIdsJson: text('agent_domain_ids_json'),
     /** 是否支持接收附件（收件时附件元数据是否落库） */
     allowAttachments: integer('allow_attachments', { mode: 'boolean' })
       .notNull()

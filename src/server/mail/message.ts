@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, lt, ne, or, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { attachment, mailbox, message, messageBody } from '#/db/schema'
@@ -10,6 +10,7 @@ import { ftsMatchIds } from '#/server/mail/fts'
 import { publishUserEvent } from '#/server/events/bus'
 
 import { getMailboxOrThrow, visibleMailboxFilter } from './mailbox'
+import type { MailboxKind } from './mailbox'
 import { parseStoredHeaders } from './content'
 
 export type MessageFolder = 'inbox' | 'sent' | 'trash' | 'spam' | 'archive'
@@ -18,6 +19,10 @@ export type MessageView = MessageFolder | 'starred' | 'unread'
 
 export interface MessageFilters {
   mailboxId?: string
+  /** 限定邮箱类型（API Key 限定 Agent 作用域时使用） */
+  mailboxKind?: MailboxKind
+  /** 增量拉取：只返回 receivedAt 严格晚于该毫秒时间戳的邮件 */
+  after?: number
   folder: MessageView
   q?: string
   cursor?: string
@@ -101,6 +106,16 @@ export async function listMessages(
 
   if (filters.mailboxId) {
     conditions.push(eq(message.mailboxId, filters.mailboxId))
+  }
+  if (filters.mailboxKind) {
+    conditions.push(eq(mailbox.kind, filters.mailboxKind))
+  }
+  if (
+    typeof filters.after === 'number' &&
+    Number.isFinite(filters.after) &&
+    filters.after > 0
+  ) {
+    conditions.push(gt(message.receivedAt, new Date(filters.after)))
   }
 
   const q = filters.q?.trim()
@@ -313,6 +328,7 @@ export async function getMessage(
           headersJson: messageBody.headersJson,
         },
         mailboxAddress: mailbox.address,
+        mailboxKind: mailbox.kind,
       })
       .from(message)
       .leftJoin(messageBody, eq(messageBody.messageId, message.id))
@@ -345,6 +361,7 @@ export async function getMessage(
     ...m,
     attachmentDownload,
     mailboxAddress: row.mailboxAddress,
+    mailboxKind: row.mailboxKind,
     html: row.body?.htmlSanitized ?? null,
     text: row.body?.textBody ?? null,
     to: JSON.parse(m.toJson) as string[],

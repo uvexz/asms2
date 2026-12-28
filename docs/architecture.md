@@ -127,7 +127,7 @@ erDiagram
   mailbox {
     text id PK
     text address UK
-    text kind "permanent|temp"
+    text kind "permanent|temp|agent"
     int expires_at "别名邮箱考察期"
     int retained_at "已永久保留"
   }
@@ -148,6 +148,7 @@ erDiagram
     text hostname UK
     bool allow_permanent_create
     bool allow_temp_create
+    bool allow_agent_create
   }
 ```
 
@@ -164,7 +165,7 @@ erDiagram
 | `account`      | id, userId, providerId, accountId, password, accessToken…                                              | 密码与 OAuth，开启 token 加密                                                                                                           |
 | `verification` | id, identifier, value, expiresAt                                                                       | 邮箱验证/重置                                                                                                                           |
 | `passkey`      | id, userId, credentialID, publicKey, counter, deviceType, backedUp, aaguid                             | `@better-auth/passkey` 插件                                                                                                             |
-| `apikey`       | id, name, start, key(哈希), referenceId, rateLimit*                                                    | `@better-auth/api-key` 插件                                                                                                             |
+| `apikey`       | id, name, start, key(哈希), referenceId, rateLimit*, metadata                                          | `@better-auth/api-key` 插件；`metadata.mailboxId` 绑定单邮箱，`metadata.scope='agent'` 为 Agent 专用 Key                                |
 
 **站点（3 张）**
 
@@ -176,30 +177,30 @@ erDiagram
 
 **等级与升级（3 张）**
 
-| 表                         | 关键字段                                                                                                                                                                                                                                                                                | 说明                                                                                                                              |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `user_level`               | id, name(UK), 配额三项、`permanent_prefix_min` / `temp_prefix_min`、`allow_send` / `allow_send_attachments` / `allow_attachments`、`permanent_domain_ids_json` / `temp_domain_ids_json`, `is_default`, `sort_order`, `upgrade_hint`, `auto_upgrade_level_id`, `auto_upgrade_after_days` | 配额与能力的唯一载体；能力解析优先级：个人覆盖 > 等级 > 代码内默认值。`prefix_max` / `new_account_send_cooldown_hours` 已废弃保留 |
-| `level_upgrade_code`       | id, code(UK), levelId, note, `max_uses`, `used_count`, `starts_at`, `ends_at`, `enabled`                                                                                                                                                                                                | 升级码；`max_uses` NULL = 不限，时间窗两侧都可留空，码明文存储                                                                    |
-| `level_upgrade_redemption` | id, codeId, userId, fromLevelId, toLevelId，UK(codeId,userId)                                                                                                                                                                                                                           | 每人每码一次的判定依据 + 升级来源台账                                                                                             |
+| 表                         | 关键字段                                                                                                                                                                                                                                                                                                                                          | 说明                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `user_level`               | id, name(UK), 配额三项、`permanent_prefix_min` / `temp_prefix_min`、`allow_send` / `allow_send_attachments` / `allow_attachments`、`permanent_domain_ids_json` / `temp_domain_ids_json` / `agent_domain_ids_json`（另有 `agent_create_per_hour`）, `is_default`, `sort_order`, `upgrade_hint`, `auto_upgrade_level_id`, `auto_upgrade_after_days` | 配额与能力的唯一载体；能力解析优先级：个人覆盖 > 等级 > 代码内默认值。`prefix_max` / `new_account_send_cooldown_hours` 已废弃保留 |
+| `level_upgrade_code`       | id, code(UK), levelId, note, `max_uses`, `used_count`, `starts_at`, `ends_at`, `enabled`                                                                                                                                                                                                                                                          | 升级码；`max_uses` NULL = 不限，时间窗两侧都可留空，码明文存储                                                                    |
+| `level_upgrade_redemption` | id, codeId, userId, fromLevelId, toLevelId，UK(codeId,userId)                                                                                                                                                                                                                                                                                     | 每人每码一次的判定依据 + 升级来源台账                                                                                             |
 
 细节（能力解析、自动升级、升级码兑换）见 [levels.md](./levels.md)。
 
 **邮箱与邮件（4 张）**
 
-| 表             | 关键字段                                                                                                                                                | 说明                                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `mailbox`      | id, userId, domainId, localPart, address(UK), displayName, kind, status, expiresAt, **retainedAt**, lastReceivedAt, deletedAt                           | 别名邮箱考察期结束前收件 → `retainedAt` 有值、`expiresAt=NULL`；`displayName` 主邮箱为发件名（空则用用户昵称），别名邮箱为 addy.io 备注 |
-| `message`      | id, userId(冗余), mailboxId, direction, folder, providerMessageId, from/to/cc, subject, snippet, status, isRead, isStarred, attachmentCount, receivedAt | 列表只查此表，不拖正文                                                                                                                  |
-| `message_body` | messageId(PK/FK), htmlRaw, htmlSanitized, textBody, headersJson                                                                                         | 1:1，净化结果入库                                                                                                                       |
-| `attachment`   | id, messageId, providerAttachmentId, filename, contentType, size                                                                                        | 只存元数据，内容按需向服务商取                                                                                                          |
+| 表             | 关键字段                                                                                                                                                | 说明                                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mailbox`      | id, userId, domainId, localPart, address(UK), displayName, kind, status, expiresAt, **retainedAt**, lastReceivedAt, deletedAt                           | `kind`：`permanent` / `temp` / `agent`。别名邮箱考察期结束前收件 → `retainedAt` 有值、`expiresAt=NULL`；`agent` 长期有效（`expiresAt` 恒 NULL）；`displayName` 主邮箱与 Agent 邮箱为发件名（空则用用户昵称），别名邮箱为 addy.io 备注 |
+| `message`      | id, userId(冗余), mailboxId, direction, folder, providerMessageId, from/to/cc, subject, snippet, status, isRead, isStarred, attachmentCount, receivedAt | 列表只查此表，不拖正文                                                                                                                                                                                                                |
+| `message_body` | messageId(PK/FK), htmlRaw, htmlSanitized, textBody, headersJson                                                                                         | 1:1，净化结果入库                                                                                                                                                                                                                     |
+| `attachment`   | id, messageId, providerAttachmentId, filename, contentType, size                                                                                        | 只存元数据，内容按需向服务商取                                                                                                                                                                                                        |
 
 **服务商与域名（3 张）**
 
-| 表                 | 关键字段                                                                                                                                                                  | 说明                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `provider_config`  | id, kind, label, apiKeyEnc, apiKeyLast4, apiBaseUrl, externalAccountId, isDefaultForSend, status                                                                          | 同类型可多份，密钥 AES-256-GCM 加密；AhaSend 需 account_id；`isDefaultForSend` 决定系统邮件走哪个服务商 |
-| `domain`           | id, hostname(UK), providerConfigId, providerDomainId, **allowPermanentCreate**, **allowTempCreate**, status, receivingEnabled, sendingEnabled, isDefault*, dnsRecordsJson | 一域一商；两个 `allow*Create` 只管新建；`purpose` 已废弃                                                |
-| `webhook_endpoint` | id(URL 中的 publicId), providerConfigId, label, signingSecretEnc, enabled, eventCount                                                                                     | 一商可多端点                                                                                            |
+| 表                 | 关键字段                                                                                                                                                                                        | 说明                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `provider_config`  | id, kind, label, apiKeyEnc, apiKeyLast4, apiBaseUrl, externalAccountId, isDefaultForSend, status                                                                                                | 同类型可多份，密钥 AES-256-GCM 加密；AhaSend 需 account_id；`isDefaultForSend` 决定系统邮件走哪个服务商 |
+| `domain`           | id, hostname(UK), providerConfigId, providerDomainId, **allowPermanentCreate**, **allowTempCreate**, **allowAgentCreate**, status, receivingEnabled, sendingEnabled, isDefault*, dnsRecordsJson | 一域一商；三个 `allow*Create` 只管新建（分别对应主邮箱 / 别名邮箱 / Agent 邮箱）；`purpose` 已废弃      |
+| `webhook_endpoint` | id(URL 中的 publicId), providerConfigId, label, signingSecretEnc, enabled, eventCount                                                                                                           | 一商可多端点                                                                                            |
 
 **运营（6 张）**
 
@@ -246,20 +247,21 @@ erDiagram
 
 ### 4.2 权限矩阵
 
-| 资源 / 动作                        | 访客 | 用户               | 管理员                     |
-| ---------------------------------- | ---- | ------------------ | -------------------------- |
-| 站点公开信息                       | 读   | 读                 | 读写                       |
-| 域名 / 服务商 / Webhook / 登录方式 | —    | —                  | 读写                       |
-| 创建主邮箱                         | —    | 受等级配额         | 受配额                     |
-| 创建别名邮箱                       | —    | 不限量，受频率限制 | 同用户                     |
-| 删除/停用自己的邮箱                | —    | ✅                 | ✅                         |
-| 查看邮件                           | —    | 仅自己             | 元数据全站；正文默认不可见 |
-| 发件                               | —    | 仅主邮箱，受日限额 | 同用户（不代发）           |
-| 升级码兑换                         | —    | ✅（只升不降）     | 同用户                     |
-| 等级 / 升级码管理                  | —    | —                  | 读写                       |
-| API Key                            | —    | 自己签发/吊销      | 同用户                     |
-| 用户管理（封禁/配额/等级）         | —    | —                  | ✅                         |
-| 审计日志                           | —    | 仅自己的关键操作   | 全站                       |
+| 资源 / 动作                        | 访客 | 用户                                                                                                        | 管理员                     |
+| ---------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------- | -------------------------- |
+| 站点公开信息                       | 读   | 读                                                                                                          | 读写                       |
+| 域名 / 服务商 / Webhook / 登录方式 | —    | —                                                                                                           | 读写                       |
+| 创建主邮箱                         | —    | 受等级配额                                                                                                  | 受配额                     |
+| 创建别名邮箱                       | —    | 不限量，受频率限制                                                                                          | 同用户                     |
+| 创建 Agent 邮箱                    | —    | 仅 API；受等级每小时上限                                                                                    | 同用户（经 API）           |
+| 删除/停用自己的邮箱                | —    | ✅                                                                                                          | ✅                         |
+| 查看邮件                           | —    | 仅自己                                                                                                      | 元数据全站；正文默认不可见 |
+| 发件                               | —    | 主邮箱默认可发；别名受 `allowTempSend`；**Agent 仅 API 通道**（`channel='api'`），均受 `allowSend` 与日限额 | 同用户（不代发）           |
+| 升级码兑换                         | —    | ✅（只升不降）                                                                                              | 同用户                     |
+| 等级 / 升级码管理                  | —    | —                                                                                                           | 读写                       |
+| API Key                            | —    | 自己签发/吊销                                                                                               | 同用户                     |
+| 用户管理（封禁/配额/等级）         | —    | —                                                                                                           | ✅                         |
+| 审计日志                           | —    | 仅自己的关键操作                                                                                            | 全站                       |
 
 ### 4.3 三道闸
 
@@ -309,7 +311,9 @@ erDiagram
 
 - 附件：base64 传给服务商，单封 ≤10MB、≤3 个。
 - 发件人名称：取邮箱 `displayName`（主邮箱可在 `/settings/mailbox` 配置，建邮箱时与 `POST /api/v1/mailboxes` 的 `displayName` 也可设置）；未配置或为空白时回退到用户昵称 `user.name`。
-- 别名邮箱默认不可发信（`allow_temp_send`）。
+- 别名邮箱默认不可发信（`allow_temp_send`）；Agent 邮箱仅能通过 API 发信（`sendMail` 校验 `channel === 'api'`，仅 `/api/v1/send` 传入；面板与 Telegram 回复 403，网页端不列为可发件人、禁用回复），API 发信不受 `allow_temp_send` 限制，只受 `allow_send` 与每日发件配额约束。
+- 专用 Agent API Key（`metadata.scope='agent'`）：所有接受 `authenticateApiKey` 的 `/api/v1/*` 与附件下载路由都会通过 `assertApiKeyMailboxScope` / `assertApiKeyCanCreateMailbox` 把访问限制在 `kind='agent'` 邮箱内；普通全权限 Key 行为不变。接入 Prompt 由 `src/lib/agent-prompt.ts` 的 `buildAgentPrompt()` 生成，在 `/settings/api` 的「AI Agent 邮箱接入」卡片一键复制。
+- Agent 邮箱前端与落地页入口：「创建邮箱」弹窗（`create-mailbox-modal.tsx`）用三分段 `主邮箱 / 别名邮箱 / Agent 邮箱`，Agent 标签只展示介绍卡片与跳转按钮（跳 `/settings/api#agent`），不触发面板创建；`/settings/mailbox` 仅在有 Agent 邮箱时显示第三分组，可改发件名、导出和删除（发件仅限 API，写信人下拉框与回复/转发均排除 Agent）；「AI Agent 邮箱接入」面板组件在 `src/components/developer/agent-access-panel.tsx`；落地页 Hero 为三行标题并在 `heroDesc`/`heroCaption` 提及 Agent 邮箱，正文另设 `<Section id="agent">` 配专属图版 `src/components/marketing/exhibits/agent.tsx`（`AgentExhibit`）。
 - 失败可重试（5xx/429）时保留配额，由用户重试；4xx 明确失败则回滚。
 
 ### 5.3 别名邮箱生命周期
@@ -335,7 +339,8 @@ erDiagram
 - 主邮箱：`user.mailbox_limit` → `level.permanent_mailbox_limit` → 默认 5。停用的邮箱仍占额度。
 - 日发件：`user.send_limit` → `level.daily_send_limit` → 默认 5，按站点时区切日。
 - 别名邮箱每小时：`level.temp_create_per_hour` → 默认 20。
-- 前缀长度：最长固定 32 位（`PREFIX_MAX_LENGTH`）；最短 `level.permanent_prefix_min` / `temp_prefix_min` 由管理员自由设置（默认 3 / 8），不再写死。
+- Agent 邮箱每小时：`level.agent_create_per_hour` → 默认 10，小时桶计数、删除不归还；域名开关 `allow_agent_create` + 等级白名单 `agent_domain_ids_json`。
+- 前缀长度：最长固定 32 位（`PREFIX_MAX_LENGTH`）；最短 `level.permanent_prefix_min` / `temp_prefix_min` 由管理员自由设置（默认 3 / 8）。例外：Agent 邮箱固定 `agent-` + 1–26 位 `[a-z0-9]`（总长 ≤32），仅 API 创建。
 - 发件权限：`level.allow_send`（默认允许）；为 false 时 `sendMail` 直接 403。
 - 附件权限：`allow_attachments` 控制接收，`allow_send_attachments` 控制发送，均只看等级。
 - 站点配额、前缀长度与发信冷却的同名字段已废弃，不再参与解析；`prefix_max` 与 `new_account_send_cooldown_hours` 列仅为避免删列保留。
@@ -478,7 +483,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 - **密钥**：AES-256-GCM，IV 和 tag 跟密文一起存。`SECRET_ENCRYPTION_KEY` 丢了，库里所有服务商 Key、OAuth Secret 都得重录，没有后门。
 - **CSRF**：Better Auth 自带；自己写的写接口要额外校验来源。
 - **枚举**：建邮箱必须登录，也不对外提供「这个地址存不存在」的查询。
-- **滥用**：日发件限额、别名邮箱创建限流、可全站停发，投诉率超阈值就停用域名。Webhook 入口在验签前就要读 body，因此先按 IP 限流（进程内固定窗口，默认 600/分钟，`WEBHOOK_RATE_LIMIT` 可调）再读流。
+- **滥用**：日发件限额、别名邮箱与 Agent 邮箱各自的小时创建限流、可全站停发，投诉率超阈值就停用域名。交给外部 AI Agent 时建议用专用 Agent Key（`scope='agent'`），即使 Key 泄漏或 Agent 跑偏也无法读取/发信于用户主邮箱。Webhook 入口在验签前就要读 body，因此先按 IP 限流（进程内固定窗口，默认 600/分钟，`WEBHOOK_RATE_LIMIT` 可调）再读流。
 - **SSRF**：净化阶段不抓任何远程资源；邮件里的图片是浏览器直连，服务端不代取。会被服务端请求的地址（服务商 `apiBaseUrl`、OIDC `issuer`、对象存储 `endpoint`，以及用户级反垃圾 `baseUrl`）统一走 `normalizeApiBaseUrl`：强制 https、拒绝本机与内网；私网判定覆盖 IPv4 私网/回环/CGNAT/链路本地与完整 IPv6 解析（`fe80::/10`、`fc00::/7`、`fec0::/10`、组播 `ff00::/8`、`::/96` 含 IPv4-compatible、IPv4-mapped `::ffff:0:0/96`，以及嵌入私网 IPv4 的 NAT64 `64:ff9b::/96` 与 6to4 `2002::/16`）。反垃圾模型请求额外禁止跟随重定向（`redirect: 'error'`）且不回显上游响应体。
 - **审计**：管理写操作、密钥变更全部落 `audit_log`；管理员不能读邮件正文。
 

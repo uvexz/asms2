@@ -15,6 +15,7 @@ export const MAILBOX_SENDER_NAME_MAX_LENGTH = 60
 export const LEVEL_DEFAULTS = {
   permanentMailboxLimit: 5,
   tempCreatePerHour: 20,
+  agentCreatePerHour: 10,
   dailySendLimit: 5,
   permanentPrefixMin: 3,
   tempPrefixMin: 8,

@@ -24,6 +24,22 @@ interface ApiKeyRow {
   createdAt?: string | Date | null
   lastRequest?: string | Date | null
   enabled?: boolean | null
+  metadata?: unknown
+}
+
+function isAgentScopedKey(metadata: unknown): boolean {
+  if (typeof metadata === 'string') {
+    try {
+      return isAgentScopedKey(JSON.parse(metadata))
+    } catch {
+      return false
+    }
+  }
+  return Boolean(
+    metadata &&
+    typeof metadata === 'object' &&
+    (metadata as { scope?: unknown }).scope === 'agent',
+  )
 }
 
 interface ApiKeyClient {
@@ -229,6 +245,11 @@ export function ApiKeyPanel() {
                 <span className="truncate text-body-medium text-text-primary">
                   {key.name || t('apiKey.unnamed')}
                 </span>
+                {isAgentScopedKey(key.metadata) ? (
+                  <Chip color="purple" variant="caption">
+                    Agent
+                  </Chip>
+                ) : null}
                 <Chip color="gray" variant="caption">
                   {key.start ?? '...'}
                 </Chip>

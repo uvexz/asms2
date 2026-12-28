@@ -57,6 +57,11 @@ export interface SendMailInput {
   idempotencyKey?: string
   /** 回复的本站邮件 ID：带上 In-Reply-To / References 归入同一会话 */
   inReplyTo?: string
+  /**
+   * 发件通道：默认按 'panel'（用户面板）处理（fail-safe）。
+   * Agent 邮箱仅允许 `channel: 'api'` 发信；面板 server fn 与 Telegram 回复不传即为 panel。
+   */
+  channel?: 'api' | 'panel' | 'telegram'
   to: string | string[]
   cc?: string | string[]
   bcc?: string | string[]
@@ -483,6 +488,19 @@ async function replyHeaders(
   }
 }
 
+/**
+ * Agent 邮箱仅能通过 `/api/v1/send`（`channel='api'`）发信。
+ * 缺省按面板通道处理，避免新的非 API 调用点漏传参数时绕过限制。
+ */
+export function assertAgentSendChannel(
+  mailboxKind: string,
+  channel: 'api' | 'panel' | 'telegram' = 'panel',
+): void {
+  if (mailboxKind === 'agent' && channel !== 'api') {
+    throw new AppError('forbidden', 'Agent 邮箱仅支持通过 API 发信', 403)
+  }
+}
+
 async function dispatchSendMail(
   user: SessionUser,
   input: SendMailInput,
@@ -495,6 +513,7 @@ async function dispatchSendMail(
     resolveUserCapabilitiesById(user.id),
   ])
 
+  assertAgentSendChannel(box.kind, input.channel)
   if (!caps.allowSend) {
     throw new AppError('forbidden', '当前等级不允许发信', 403)
   }

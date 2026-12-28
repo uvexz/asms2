@@ -36,7 +36,7 @@ src/
     crypto/secret-box.ts
     fns/                # 面板 server functions
   routes/               # /login /mail /settings* /admin/* /api/*
-  lib/                  # 客户端查询与格式化
+  lib/                  # 客户端查询与格式化；agent-prompt.ts（buildAgentPrompt，生成给 AI Agent 的英文接入 Prompt）
   i18n/                 # react-i18next 资源（zh-CN / zh-TW / en）、类型与 SSR 语言解析
 drizzle/                # 迁移（提交）
 agent/                  # 独立 Go 子模块（VPS 自建邮件网关），自带 go.mod，与 Bun 构建互不耦合
@@ -92,6 +92,14 @@ src/routes / src/components → server/fns → server/{mail,webhooks,jobs} → p
 **改数据模型**
 
 动数据模型之前先看 [database.md](./database.md#2-迁移流程)。三件事别忘：不删列、生成的 SQL 必须自己看一遍、要回填就手写进迁移文件。
+
+**改 Agent 邮箱 / AI Agent API 相关代码**
+
+- 数据模型入口：`src/server/mail/mailbox.ts`（`createAgentMailbox` / `MailboxKind`）、`address.ts`（`validateLocalPart` 的 `agent` 分支）、`mailbox-quota.ts`（`kind='agent'` 小时桶，软删不归还）。改条件分支时别写成 `kind === 'temp' ? ... : ...` 二分，否则 `'agent'` 会落进错误分支。
+- API Key 作用域：守卫在 `src/server/auth/api-key.ts`（`assertApiKeyMailboxScope` / `assertApiKeyCanCreateMailbox`），`authenticateApiKey` 解析 `metadata.scope`（`'agent'` 或默认 `'full'`）。新增任何接受 API Key 的路由都必须接入这两个守卫，并对列表/聚合查询下推 `kind='agent'` 过滤，不能只靠前端隐藏。
+- 发件通道：`sendMail` 的 `input.channel` 默认 `'panel'`；只有 `src/routes/api/v1/send.ts` 传 `channel: 'api'`。不要在面板 server fn 或 Telegram 路径给 Agent 邮箱放开通道。
+- Prompt 文案：改 API 契约或错误码时同步改 `src/lib/agent-prompt.ts`（英文 Prompt）和 `docs/api.md`。
+- 必跑测试：`bunx vitest run tests/unit/agent-access.test.ts tests/db/agent-mailbox.test.ts tests/db/agent-api-routes.test.ts`，以及全量 `bun run test`（含三语 i18n 一致性检查）。
 
 ## 6. 代码约定
 

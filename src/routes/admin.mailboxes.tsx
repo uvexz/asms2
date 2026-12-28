@@ -219,6 +219,7 @@ function AdminMailboxes() {
               {t('mailboxesAdmin.permanent')}
             </SelectItem>
             <SelectItem id="temp">{t('mailboxesAdmin.temp')}</SelectItem>
+            <SelectItem id="agent">{t('mailboxesAdmin.agent')}</SelectItem>
           </Select>
           <Select
             aria-label={t('mailboxesAdmin.statusAria')}
@@ -304,10 +305,20 @@ function AdminMailboxes() {
                       >
                         {address}
                       </span>
-                      <Chip color={row.kind === 'permanent' ? 'blue' : 'cyan'}>
+                      <Chip
+                        color={
+                          row.kind === 'permanent'
+                            ? 'blue'
+                            : row.kind === 'agent'
+                              ? 'purple'
+                              : 'cyan'
+                        }
+                      >
                         {row.kind === 'permanent'
                           ? t('mailboxesAdmin.permanent')
-                          : t('mailboxesAdmin.temp')}
+                          : row.kind === 'agent'
+                            ? t('mailboxesAdmin.agent')
+                            : t('mailboxesAdmin.temp')}
                       </Chip>
                       {row.retained ? (
                         <Chip color="purple">

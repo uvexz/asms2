@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
+import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { RiAddLine, RiRefreshLine } from '@remixicon/react'
+import { RiAddLine, RiRefreshLine, RiRobot2Line } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
+import { Chip } from '#/components/base/badges/chip'
 import { Input } from '#/components/base/input/input'
 import {
   Modal,
@@ -43,6 +44,7 @@ export function CreateMailboxModal({
   onOpenChange: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const { t } = useTranslation(['mail', 'common'])
   const ttlLabel = (minutes: number) =>
     minutes % 60 === 0
@@ -50,7 +52,7 @@ export function CreateMailboxModal({
       : t('create.ttlMinutes', { count: minutes })
   const { site } = rootApi.useLoaderData()
   const { session } = rootApi.useRouteContext()
-  const [kind, setKind] = useState<'permanent' | 'temp'>('permanent')
+  const [kind, setKind] = useState<'permanent' | 'temp' | 'agent'>('permanent')
   const [prefix, setPrefix] = useState('')
   const [domainId, setDomainId] = useState<string | null>(null)
   const [senderName, setSenderName] = useState('')
@@ -68,11 +70,17 @@ export function CreateMailboxModal({
   const tempPrefixMinRef = useRef(tempPrefixMin)
   tempPrefixMinRef.current = tempPrefixMin
 
-  const domains = useQuery({ ...domainsQuery(kind), enabled: isOpen })
+  // Agent 标签页只展示介绍与跳转，不拉取主/别名新建域名列表
+  const formKind: 'permanent' | 'temp' = kind === 'temp' ? 'temp' : 'permanent'
+  const domains = useQuery({
+    ...domainsQuery(formKind),
+    enabled: isOpen && kind !== 'agent',
+  })
 
   useEffect(() => {
     if (!isOpen) return
     setSenderName('')
+    if (kind === 'agent') return
     if (kind === 'permanent') {
       setPrefix('')
       setDomainId(null)
@@ -96,8 +104,13 @@ export function CreateMailboxModal({
     return list.find((item) => item.id === domainId) ?? list.at(0)
   }, [domainId, domains.data])
 
+  function goToAgentApiSettings() {
+    onOpenChange(false)
+    void navigate({ to: '/settings/api', hash: 'agent' })
+  }
+
   async function submit() {
-    if (submitting) return
+    if (submitting || kind === 'agent') return
     if (!prefix.trim()) {
       toast.error(t('create.prefixRequired'))
       return
@@ -143,20 +156,28 @@ export function CreateMailboxModal({
           <ModalHeader
             title={t('create.title')}
             description={
-              kind === 'temp'
-                ? t('create.tempDescription', {
-                    ttl: ttlLabel(site.tempTtlMinutes),
-                  })
-                : t('create.permanentDescription')
+              kind === 'agent'
+                ? t('create.agentHeaderDesc')
+                : kind === 'temp'
+                  ? t('create.tempDescription', {
+                      ttl: ttlLabel(site.tempTtlMinutes),
+                    })
+                  : t('create.permanentDescription')
             }
-            icon={RiAddLine}
+            icon={kind === 'agent' ? RiRobot2Line : RiAddLine}
           />
           <ModalBody className="flex flex-col gap-4">
             <SegmentedControl
               selectedKeys={[kind]}
               onSelectionChange={(keys) => {
                 const next = Array.from(keys)[0]
-                if (next === 'permanent' || next === 'temp') setKind(next)
+                if (
+                  next === 'permanent' ||
+                  next === 'temp' ||
+                  next === 'agent'
+                ) {
+                  setKind(next)
+                }
               }}
               aria-label={t('create.type')}
             >
@@ -166,108 +187,142 @@ export function CreateMailboxModal({
               <SegmentedControlItem id="temp">
                 {t('create.temp')}
               </SegmentedControlItem>
+              <SegmentedControlItem id="agent">
+                {t('create.agent')}
+              </SegmentedControlItem>
             </SegmentedControl>
 
-            <div className="flex items-end gap-2">
-              <Input
-                label={t('create.prefix')}
-                placeholder={t('create.prefixHint', {
-                  min: kind === 'temp' ? tempPrefixMin : permanentPrefixMin,
-                })}
-                value={prefix}
-                onChange={setPrefix}
-                className="flex-1"
-                inputDir="ltr"
-                autoCorrect="off"
-                spellCheck="false"
-                hint={
-                  selectedDomain
-                    ? t('create.fullAddress', {
-                        prefix: prefix || '…',
-                        domain: selectedDomain.hostname,
-                      })
-                    : t('create.noDomainHint')
-                }
-              />
-              {kind === 'temp' ? (
-                <Button
-                  variant="secondary"
-                  leadingIcon={RiRefreshLine}
-                  onClick={() =>
-                    setPrefix(
-                      randomNameLocalPart({
-                        minLength: tempPrefixMin,
-                        maxLength: PREFIX_MAX_LENGTH,
-                      }),
-                    )
-                  }
-                  className="mb-5"
-                >
-                  {t('create.random')}
-                </Button>
-              ) : null}
-            </div>
-
-            <Select
-              label={t('create.domain')}
-              placeholder={t('create.selectDomain')}
-              selectedKey={selectedDomain?.id ?? null}
-              onSelectionChange={(key) => setDomainId(String(key))}
-              isDisabled={
-                !allowDomainChoice || !domains.data || domains.data.length === 0
-              }
-            >
-              {(domains.data ?? []).map((item) => (
-                <SelectItem
-                  key={item.id}
-                  id={item.id}
-                  textValue={item.hostname}
-                >
-                  {item.hostname}
-                </SelectItem>
-              ))}
-            </Select>
-
-            {kind === 'permanent' ? (
-              <Input
-                label={t('create.senderName')}
-                placeholder={session?.name ?? ''}
-                value={senderName}
-                onChange={setSenderName}
-                maxLength={MAILBOX_SENDER_NAME_MAX_LENGTH}
-                autoComplete="off"
-                hint={t('create.senderNameHint')}
-              />
-            ) : null}
-
-            {domains.isLoading ? (
-              <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
-                <Spinner className="size-4" /> {t('create.loadingDomains')}
+            {kind === 'agent' ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-secondary-default p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-body-medium text-text-primary">
+                    {t('create.agentTitle')}
+                  </p>
+                  <Chip color="purple" variant="caption">
+                    {t('create.agentBadge')}
+                  </Chip>
+                </div>
+                <p className="text-caption-1-regular text-text-secondary">
+                  {t('create.agentIntro')}
+                </p>
+                <ul className="flex list-disc flex-col gap-1.5 ps-5 text-caption-1-regular text-text-tertiary">
+                  <li>{t('create.agentPoint1')}</li>
+                  <li>{t('create.agentPoint2')}</li>
+                  <li>{t('create.agentPoint3')}</li>
+                </ul>
               </div>
-            ) : null}
-            {domains.isError ? (
-              <ErrorState
-                compact
-                error={domains.error}
-                title={t('create.domainsError')}
-                onRetry={() => void domains.refetch()}
-              />
-            ) : null}
-            {!domains.isLoading &&
-            !domains.isError &&
-            (domains.data ?? []).length === 0 ? (
-              <p className="rounded-lg bg-background-tertiary-default p-3 text-caption-1-regular text-text-secondary">
-                {t('create.noDomains')}
-              </p>
-            ) : null}
+            ) : (
+              <>
+                <div className="flex items-end gap-2">
+                  <Input
+                    label={t('create.prefix')}
+                    placeholder={t('create.prefixHint', {
+                      min: kind === 'temp' ? tempPrefixMin : permanentPrefixMin,
+                    })}
+                    value={prefix}
+                    onChange={setPrefix}
+                    className="flex-1"
+                    inputDir="ltr"
+                    autoCorrect="off"
+                    spellCheck="false"
+                    hint={
+                      selectedDomain
+                        ? t('create.fullAddress', {
+                            prefix: prefix || '…',
+                            domain: selectedDomain.hostname,
+                          })
+                        : t('create.noDomainHint')
+                    }
+                  />
+                  {kind === 'temp' ? (
+                    <Button
+                      variant="secondary"
+                      leadingIcon={RiRefreshLine}
+                      onClick={() =>
+                        setPrefix(
+                          randomNameLocalPart({
+                            minLength: tempPrefixMin,
+                            maxLength: PREFIX_MAX_LENGTH,
+                          }),
+                        )
+                      }
+                      className="mb-5"
+                    >
+                      {t('create.random')}
+                    </Button>
+                  ) : null}
+                </div>
+
+                <Select
+                  label={t('create.domain')}
+                  placeholder={t('create.selectDomain')}
+                  selectedKey={selectedDomain?.id ?? null}
+                  onSelectionChange={(key) => setDomainId(String(key))}
+                  isDisabled={
+                    !allowDomainChoice ||
+                    !domains.data ||
+                    domains.data.length === 0
+                  }
+                >
+                  {(domains.data ?? []).map((item) => (
+                    <SelectItem
+                      key={item.id}
+                      id={item.id}
+                      textValue={item.hostname}
+                    >
+                      {item.hostname}
+                    </SelectItem>
+                  ))}
+                </Select>
+
+                {kind === 'permanent' ? (
+                  <Input
+                    label={t('create.senderName')}
+                    placeholder={session?.name ?? ''}
+                    value={senderName}
+                    onChange={setSenderName}
+                    maxLength={MAILBOX_SENDER_NAME_MAX_LENGTH}
+                    autoComplete="off"
+                    hint={t('create.senderNameHint')}
+                  />
+                ) : null}
+
+                {domains.isLoading ? (
+                  <div className="flex items-center gap-2 text-caption-1-regular text-text-tertiary">
+                    <Spinner className="size-4" /> {t('create.loadingDomains')}
+                  </div>
+                ) : null}
+                {domains.isError ? (
+                  <ErrorState
+                    compact
+                    error={domains.error}
+                    title={t('create.domainsError')}
+                    onRetry={() => void domains.refetch()}
+                  />
+                ) : null}
+                {!domains.isLoading &&
+                !domains.isError &&
+                (domains.data ?? []).length === 0 ? (
+                  <p className="rounded-lg bg-background-tertiary-default p-3 text-caption-1-regular text-text-secondary">
+                    {t('create.noDomains')}
+                  </p>
+                ) : null}
+              </>
+            )}
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={renderProps.close}>
               {t('common:actions.cancel')}
             </Button>
-            <Button onClick={submit} disabled={submitting || !selectedDomain}>
-              {submitting ? t('create.creating') : t('create.submit')}
-            </Button>
+            {kind === 'agent' ? (
+              <Button leadingIcon={RiRobot2Line} onClick={goToAgentApiSettings}>
+                {t('create.agentGoApi')}
+              </Button>
+            ) : (
+              <Button onClick={submit} disabled={submitting || !selectedDomain}>
+                {submitting ? t('create.creating') : t('create.submit')}
+              </Button>
+            )}
           </ModalFooter>
         </>
       )}

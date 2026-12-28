@@ -52,6 +52,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronSweepRouteImport } from './routes/api/cron/sweep'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram/webhook'
 import { Route as ApiV1AliasesRouteImport } from './routes/api/v1/aliases'
+import { Route as ApiV1DomainsRouteImport } from './routes/api/v1/domains'
 import { Route as ApiV1MailboxesRouteImport } from './routes/api/v1/mailboxes'
 import { Route as ApiV1MessagesRouteImport } from './routes/api/v1/messages'
 import { Route as ApiV1SendRouteImport } from './routes/api/v1/send'
@@ -275,6 +276,11 @@ const ApiV1AliasesRoute = ApiV1AliasesRouteImport.update({
   path: '/api/v1/aliases',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1DomainsRoute = ApiV1DomainsRouteImport.update({
+  id: '/api/v1/domains',
+  path: '/api/v1/domains',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1MailboxesRoute = ApiV1MailboxesRouteImport.update({
   id: '/api/v1/mailboxes',
   path: '/api/v1/mailboxes',
@@ -352,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
   '/api/v1/aliases': typeof ApiV1AliasesRoute
+  '/api/v1/domains': typeof ApiV1DomainsRoute
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
@@ -400,6 +407,7 @@ export interface FileRoutesByTo {
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
   '/api/v1/aliases': typeof ApiV1AliasesRoute
+  '/api/v1/domains': typeof ApiV1DomainsRoute
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
@@ -452,6 +460,7 @@ export interface FileRoutesById {
   '/api/cron/sweep': typeof ApiCronSweepRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
   '/api/v1/aliases': typeof ApiV1AliasesRoute
+  '/api/v1/domains': typeof ApiV1DomainsRoute
   '/api/v1/mailboxes': typeof ApiV1MailboxesRoute
   '/api/v1/messages': typeof ApiV1MessagesRoute
   '/api/v1/send': typeof ApiV1SendRoute
@@ -505,6 +514,7 @@ export interface FileRouteTypes {
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
     | '/api/v1/aliases'
+    | '/api/v1/domains'
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
@@ -553,6 +563,7 @@ export interface FileRouteTypes {
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
     | '/api/v1/aliases'
+    | '/api/v1/domains'
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
@@ -604,6 +615,7 @@ export interface FileRouteTypes {
     | '/api/cron/sweep'
     | '/api/telegram/webhook'
     | '/api/v1/aliases'
+    | '/api/v1/domains'
     | '/api/v1/mailboxes'
     | '/api/v1/messages'
     | '/api/v1/send'
@@ -634,6 +646,7 @@ export interface RootRouteChildren {
   ApiCronSweepRoute: typeof ApiCronSweepRoute
   ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
   ApiV1AliasesRoute: typeof ApiV1AliasesRoute
+  ApiV1DomainsRoute: typeof ApiV1DomainsRoute
   ApiV1MailboxesRoute: typeof ApiV1MailboxesRoute
   ApiV1MessagesRoute: typeof ApiV1MessagesRoute
   ApiV1SendRoute: typeof ApiV1SendRoute
@@ -945,6 +958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AliasesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/domains': {
+      id: '/api/v1/domains'
+      path: '/api/v1/domains'
+      fullPath: '/api/v1/domains'
+      preLoaderRoute: typeof ApiV1DomainsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/mailboxes': {
       id: '/api/v1/mailboxes'
       path: '/api/v1/mailboxes'
@@ -1082,6 +1102,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronSweepRoute: ApiCronSweepRoute,
   ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
   ApiV1AliasesRoute: ApiV1AliasesRoute,
+  ApiV1DomainsRoute: ApiV1DomainsRoute,
   ApiV1MailboxesRoute: ApiV1MailboxesRoute,
   ApiV1MessagesRoute: ApiV1MessagesRoute,
   ApiV1SendRoute: ApiV1SendRoute,

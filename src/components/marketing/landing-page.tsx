@@ -10,6 +10,7 @@ import { LinkButton, linkButtonStyles } from '#/components/base/buttons/link-but
 import { cx } from '#/utils/cx'
 
 import {
+  AgentExhibit,
   ApiExhibit,
   InboxExhibit,
   ProviderExhibit,
@@ -210,6 +211,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
             >
               <span className="block">{t('landing.heroLine1')}</span>
               <span className="block">{t('landing.heroLine2')}</span>
+              <span className="block">{t('landing.heroLine3')}</span>
             </h1>
 
             <p
@@ -260,6 +262,19 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
           >
             <InboxExhibit />
           </div>
+
+          <Section
+            id="agent"
+            title={t('landing.agentTitle')}
+            copy={
+              <>
+                <p>{t('landing.agentP1')}</p>
+                <p>{t('landing.agentP2')}</p>
+              </>
+            }
+          >
+            <AgentExhibit />
+          </Section>
 
           <Section
             id="temp"

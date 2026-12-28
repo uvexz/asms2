@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { RiBookOpenLine, RiKey2Line, RiLinksLine } from '@remixicon/react'
+import {
+  RiBookOpenLine,
+  RiKey2Line,
+  RiLinksLine,
+  RiRobot2Line,
+} from '@remixicon/react'
 
 import { ApiKeyPanel } from '#/components/developer/api-key-panel'
+import { AgentAccessPanel } from '#/components/developer/agent-access-panel'
 import { AddyIntegrationSection } from '#/components/developer/addy-integration'
 import { ApiDocsSection } from '#/components/developer/api-docs'
 import { cx } from '#/utils/cx'
@@ -18,6 +24,7 @@ const rootApi = getRouteApi('__root__')
 
 const SECTIONS = [
   { id: 'api-keys', labelKey: 'api.apiKeys', icon: RiKey2Line },
+  { id: 'agent', labelKey: 'api.agent', icon: RiRobot2Line },
   { id: 'bitwarden', labelKey: 'api.bitwarden', icon: RiLinksLine },
   { id: 'docs', labelKey: 'api.docs', icon: RiBookOpenLine },
 ] as const
@@ -65,6 +72,10 @@ function ApiPage() {
 
       <div id="api-keys" className="scroll-mt-6">
         <ApiKeyPanel />
+      </div>
+
+      <div id="agent" className="scroll-mt-6">
+        <AgentAccessPanel baseUrl={baseUrl} />
       </div>
 
       <div id="bitwarden" className="scroll-mt-6">

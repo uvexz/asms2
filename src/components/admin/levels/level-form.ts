@@ -4,6 +4,7 @@ export interface LevelRow {
   description: string | null
   permanentMailboxLimit: number
   tempCreatePerHour: number
+  agentCreatePerHour: number
   dailySendLimit: number
   permanentPrefixMin: number
   tempPrefixMin: number
@@ -11,9 +12,11 @@ export interface LevelRow {
   allowSendAttachments: boolean
   permanentDomainIds: string[] | null
   tempDomainIds: string[] | null
+  agentDomainIds: string[] | null
   /** 白名单 JSON 损坏：执行侧按「拒绝全部域名」处理，必须重新选择后才能保存 */
   permanentDomainIdsCorrupted: boolean
   tempDomainIdsCorrupted: boolean
+  agentDomainIdsCorrupted: boolean
   allowAttachments: boolean
   isDefault: boolean
   sortOrder: number
@@ -31,6 +34,7 @@ export interface LevelForm {
   description: string
   permanentMailboxLimit: string
   tempCreatePerHour: string
+  agentCreatePerHour: string
   dailySendLimit: string
   permanentPrefixMin: string
   tempPrefixMin: string
@@ -38,9 +42,11 @@ export interface LevelForm {
   allowSendAttachments: boolean
   permanentDomainIds: string[]
   tempDomainIds: string[]
+  agentDomainIds: string[]
   /** 存量白名单 JSON 损坏，未重新选择前禁止保存（避免把「拒绝全部」写成「不限制」） */
   permanentDomainIdsCorrupted: boolean
   tempDomainIdsCorrupted: boolean
+  agentDomainIdsCorrupted: boolean
   allowAttachments: boolean
   sortOrder: string
   upgradeHint: string
@@ -55,6 +61,7 @@ export function emptyForm(): LevelForm {
     description: '',
     permanentMailboxLimit: '5',
     tempCreatePerHour: '20',
+    agentCreatePerHour: '10',
     dailySendLimit: '5',
     permanentPrefixMin: '3',
     tempPrefixMin: '8',
@@ -62,8 +69,10 @@ export function emptyForm(): LevelForm {
     allowSendAttachments: true,
     permanentDomainIds: [],
     tempDomainIds: [],
+    agentDomainIds: [],
     permanentDomainIdsCorrupted: false,
     tempDomainIdsCorrupted: false,
+    agentDomainIdsCorrupted: false,
     allowAttachments: true,
     sortOrder: '0',
     upgradeHint: '',
@@ -79,6 +88,7 @@ export function rowToForm(row: LevelRow): LevelForm {
     description: row.description ?? '',
     permanentMailboxLimit: String(row.permanentMailboxLimit),
     tempCreatePerHour: String(row.tempCreatePerHour),
+    agentCreatePerHour: String(row.agentCreatePerHour),
     dailySendLimit: String(row.dailySendLimit),
     permanentPrefixMin: String(row.permanentPrefixMin),
     tempPrefixMin: String(row.tempPrefixMin),
@@ -86,8 +96,10 @@ export function rowToForm(row: LevelRow): LevelForm {
     allowSendAttachments: row.allowSendAttachments,
     permanentDomainIds: row.permanentDomainIds ?? [],
     tempDomainIds: row.tempDomainIds ?? [],
+    agentDomainIds: row.agentDomainIds ?? [],
     permanentDomainIdsCorrupted: row.permanentDomainIdsCorrupted,
     tempDomainIdsCorrupted: row.tempDomainIdsCorrupted,
+    agentDomainIdsCorrupted: row.agentDomainIdsCorrupted,
     allowAttachments: row.allowAttachments,
     sortOrder: String(row.sortOrder),
     upgradeHint: row.upgradeHint ?? '',

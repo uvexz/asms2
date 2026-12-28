@@ -35,7 +35,7 @@ export function formatRemaining(
 }
 
 export interface InboundNotificationInput {
-  kind: 'permanent' | 'temp'
+  kind: 'permanent' | 'temp' | 'agent'
   mailboxAddress: string
   fromName: string | null
   fromAddress: string
@@ -57,7 +57,9 @@ export function renderInboundNotification(
   const kind =
     input.kind === 'temp'
       ? t('telegram:kind.temp')
-      : t('telegram:kind.permanent')
+      : input.kind === 'agent'
+        ? t('telegram:kind.agent')
+        : t('telegram:kind.permanent')
   const lines = [
     `<b>${escapeHtml(t('telegram:inbound.title', { kind }))}</b>`,
     `${escapeHtml(t('telegram:labels.to'))}${escapeHtml(t('telegram:labels.separator'))}<code>${escapeHtml(input.mailboxAddress)}</code>`,
@@ -134,7 +136,7 @@ export function renderMessageDetail(input: MessageDetailInput): string {
 
 export interface MailboxSummary {
   address: string
-  kind: 'permanent' | 'temp'
+  kind: 'permanent' | 'temp' | 'agent'
   unreadCount: number
   expiresAt: number | null
   retained: boolean
@@ -156,7 +158,9 @@ export function renderMailboxList(
     const badges: string[] = [
       item.kind === 'temp'
         ? t('telegram:kind.temp')
-        : t('telegram:kind.permanent'),
+        : item.kind === 'agent'
+          ? t('telegram:kind.agent')
+          : t('telegram:kind.permanent'),
     ]
     if (item.unreadCount > 0) {
       badges.push(t('telegram:inbox.unread', { count: item.unreadCount }))

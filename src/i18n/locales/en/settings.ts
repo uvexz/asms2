@@ -42,6 +42,9 @@ export const settings = {
     tempTitle: 'Alias mailboxes ({{count}})',
     tempDescription:
       'Any email received within {{ttl}} keeps it permanently; otherwise it expires automatically.',
+    agentTitle: 'Agent mailboxes ({{count}})',
+    agentDescription:
+      'Created via an API key with the fixed agent- prefix. Long-lived; view, export, or delete them here. Sending is API-only.',
     noPermanent: 'No permanent mailboxes yet',
     noTemp: 'No alias mailboxes yet',
     loadMore: 'Load more mailboxes',
@@ -451,6 +454,7 @@ export const settings = {
       'Manage API keys, browse the API docs, and create alias mailboxes from Bitwarden using the addy.io-compatible API.',
     navLabel: 'On this page',
     apiKeys: 'API Key',
+    agent: 'AI Agent',
     bitwarden: 'Bitwarden integration',
     docs: 'API docs',
   },

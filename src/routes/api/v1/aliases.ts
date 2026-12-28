@@ -58,11 +58,17 @@ export const Route = createFileRoute('/api/v1/aliases')({
         new Response(null, { status: 204, headers: CORS_HEADERS }),
       POST: async ({ request }) => {
         try {
-          const { user, mailboxId: scoped } = await authenticateApiKey(request)
-          if (scoped) {
+          const {
+            user,
+            mailboxId: scoped,
+            scope,
+          } = await authenticateApiKey(request)
+          if (scoped || scope === 'agent') {
             throw new AppError(
               'forbidden',
-              '该 API Key 绑定了单个邮箱,不能新建邮箱',
+              scope === 'agent'
+                ? 'Agent 专用 API Key 只能创建 Agent 邮箱'
+                : '该 API Key 绑定了单个邮箱,不能新建邮箱',
               403,
             )
           }

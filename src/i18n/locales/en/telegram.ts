@@ -2,6 +2,7 @@ export const telegram = {
   kind: {
     permanent: 'Permanent',
     temp: 'Alias',
+    agent: 'Agent',
   },
   labels: {
     separator: ': ',

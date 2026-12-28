@@ -86,6 +86,9 @@ export function LevelCard({
           {t('levelsAdmin.aliasPerHour', { count: row.tempCreatePerHour })}
         </span>
         <span>
+          {t('levelsAdmin.agentPerHour', { count: row.agentCreatePerHour })}
+        </span>
+        <span>
           {t('levelsAdmin.dailySend', { count: row.dailySendLimit })}
         </span>
         <span>
@@ -133,9 +136,19 @@ export function LevelCard({
                 ? t('levelsAdmin.limited', { count: row.tempDomainIds.length })
                 : t('levelsAdmin.unlimited'),
           })}
+          {' · '}
+          {t('levelsAdmin.agentDomains', {
+            value: row.agentDomainIdsCorrupted
+              ? t('levelsAdmin.corrupted')
+              : row.agentDomainIds
+                ? t('levelsAdmin.limited', { count: row.agentDomainIds.length })
+                : t('levelsAdmin.unlimited'),
+          })}
         </span>
       </div>
-      {row.permanentDomainIdsCorrupted || row.tempDomainIdsCorrupted ? (
+      {row.permanentDomainIdsCorrupted ||
+      row.tempDomainIdsCorrupted ||
+      row.agentDomainIdsCorrupted ? (
         <p className="mt-2 text-caption-1-regular text-text-error-primary">
           {t('levelsAdmin.corruptedHint')}
         </p>

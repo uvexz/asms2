@@ -1,29 +1,29 @@
 # asms2 文档
 
-| 文档                                                 | 内容                                                                             |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [architecture.md](./architecture.md)                 | 定位与边界、模块划分、数据模型、权限模型、关键流程、前端方案、安全与关键决策     |
-| [levels.md](./levels.md)                             | 用户等级与配额能力、自动升级、升级码                                             |
-| [deployment.md](./deployment.md)                     | 环境变量、构建运行、Nginx、定时任务、备份回滚、观测与排障、托管平台入口          |
-| [deploy/vercel.md](./deploy/vercel.md)               | Vercel 部署:Turso、函数请求体上限、外部 cron、Webhook 与验证                     |
-| [deploy/cloudflare.md](./deploy/cloudflare.md)       | Cloudflare Workers 部署:workerd、`nodejs_compat`、Wrangler、外部 cron            |
-| [deploy/amplify.md](./deploy/amplify.md)             | AWS Amplify 部署:`amplify.yml`、Bun、SSR Compute、6MB 请求体                     |
-| [deploy/edgeone.md](./deploy/edgeone.md)             | EdgeOne Pages 部署:Node 云函数、`.edgeone` 产物、构建变量与域名                  |
-| [providers/resend.md](./providers/resend.md)         | Resend 接入步骤、Webhook 配置、发件规则、限制与排查                              |
-| [providers/unitpost.md](./providers/unitpost.md)     | UnitPost 接入：API Key、Receiving 与 MX、Svix 验签、发件规则                     |
-| [providers/ahasend.md](./providers/ahasend.md)       | AhaSend 接入：Account ID、Conversation 发件、Routes 收件、Standard Webhooks 验签 |
-| [providers/groundmail.md](./providers/groundmail.md) | Groundmail 接入：Resend 兼容发信、入站 MX 与 `Groundmail-Signature` 验签         |
-| [providers/mailtrap.md](./providers/mailtrap.md)     | Mailtrap 接入：双基地址、批量 Webhook、`Mailtrap-Signature` 验签、Inbound 收件箱 |
-| [providers/plunk.md](./providers/plunk.md)           | Plunk 接入：`/v1/send`、工作流 Webhook、共享密钥头、入站 catch-all               |
-| [providers/reloop.md](./providers/reloop.md)         | Reloop 接入：`/api/mail/v1/send`、`t=,v1=` 验签、inbox 回查正文、域名 API        |
-| [providers/cloudflare.md](./providers/cloudflare.md) | Cloudflare Email Routing 接入：仅收件、Worker 代码部署、Standard Webhooks 验签   |
-| [providers/vps.md](./providers/vps.md)               | VPS 自建 Go Agent：打包部署、配置同步、MX 直连收发、DKIM/DNS 验证与退信状态      |
-| [api.md](./api.md)                                   | 对外 REST API、错误码、限流、Webhook 回调契约                                    |
-| [telegram.md](./telegram.md)                         | Telegram Bot 绑定、命令交互、入站推送与排障                                      |
-| [push.md](./push.md)                                 | pushoo 多通道推送（Bark / 飞书 / 钉钉 / Server 酱等）配置、安全与排障            |
-| [database.md](./database.md)                         | 迁移流程、本地 SQLite 与 Turso、SQL 约束、备份                                   |
-| [development.md](./development.md)                   | 目录结构、别名、命令、质量门、改动流程                                           |
-| [status.md](./status.md)                             | 已完成范围、已验证链路、未实现项、已知风险                                       |
+| 文档                                                 | 内容                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [architecture.md](./architecture.md)                 | 定位与边界、模块划分、数据模型、权限模型、关键流程、前端方案、安全与关键决策          |
+| [levels.md](./levels.md)                             | 用户等级与配额能力（含 Agent 邮箱小时配额与域名白名单）、自动升级、升级码             |
+| [deployment.md](./deployment.md)                     | 环境变量、构建运行、Nginx、定时任务、备份回滚、观测与排障、托管平台入口               |
+| [deploy/vercel.md](./deploy/vercel.md)               | Vercel 部署:Turso、函数请求体上限、外部 cron、Webhook 与验证                          |
+| [deploy/cloudflare.md](./deploy/cloudflare.md)       | Cloudflare Workers 部署:workerd、`nodejs_compat`、Wrangler、外部 cron                 |
+| [deploy/amplify.md](./deploy/amplify.md)             | AWS Amplify 部署:`amplify.yml`、Bun、SSR Compute、6MB 请求体                          |
+| [deploy/edgeone.md](./deploy/edgeone.md)             | EdgeOne Pages 部署:Node 云函数、`.edgeone` 产物、构建变量与域名                       |
+| [providers/resend.md](./providers/resend.md)         | Resend 接入步骤、Webhook 配置、发件规则、限制与排查                                   |
+| [providers/unitpost.md](./providers/unitpost.md)     | UnitPost 接入：API Key、Receiving 与 MX、Svix 验签、发件规则                          |
+| [providers/ahasend.md](./providers/ahasend.md)       | AhaSend 接入：Account ID、Conversation 发件、Routes 收件、Standard Webhooks 验签      |
+| [providers/groundmail.md](./providers/groundmail.md) | Groundmail 接入：Resend 兼容发信、入站 MX 与 `Groundmail-Signature` 验签              |
+| [providers/mailtrap.md](./providers/mailtrap.md)     | Mailtrap 接入：双基地址、批量 Webhook、`Mailtrap-Signature` 验签、Inbound 收件箱      |
+| [providers/plunk.md](./providers/plunk.md)           | Plunk 接入：`/v1/send`、工作流 Webhook、共享密钥头、入站 catch-all                    |
+| [providers/reloop.md](./providers/reloop.md)         | Reloop 接入：`/api/mail/v1/send`、`t=,v1=` 验签、inbox 回查正文、域名 API             |
+| [providers/cloudflare.md](./providers/cloudflare.md) | Cloudflare Email Routing 接入：仅收件、Worker 代码部署、Standard Webhooks 验签        |
+| [providers/vps.md](./providers/vps.md)               | VPS 自建 Go Agent：打包部署、配置同步、MX 直连收发、DKIM/DNS 验证与退信状态           |
+| [api.md](./api.md)                                   | 对外 REST API、Agent 邮箱与 Agent Key 作用域、接入 Prompt、错误码、限流、Webhook 回调 |
+| [telegram.md](./telegram.md)                         | Telegram Bot 绑定、命令交互、入站推送与排障                                           |
+| [push.md](./push.md)                                 | pushoo 多通道推送（Bark / 飞书 / 钉钉 / Server 酱等）配置、安全与排障                 |
+| [database.md](./database.md)                         | 迁移流程、本地 SQLite 与 Turso、SQL 约束、备份                                        |
+| [development.md](./development.md)                   | 目录结构、别名、命令、质量门、改动流程                                                |
+| [status.md](./status.md)                             | 已完成范围、已验证链路、未实现项、已知风险                                            |
 
 项目级硬性约定在根目录 [AGENTS.md](../AGENTS.md)，UI 规则也写在里面。
 
@@ -37,4 +37,4 @@
 
 收不到邮件大概率是某个具体服务商那边的问题，直接翻对应的接入文档，末尾都有排查一节。先确认 `dig MX` 指对了地方，再去看后台的 Webhook 日志和未投递记录。
 
-要用 API 发信，看 [api.md](./api.md)。
+要用 API 发信，或者要把 API Key 和 Prompt 交给 AI Agent 去建邮箱、收信、回信，看 [api.md](./api.md)。

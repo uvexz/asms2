@@ -187,6 +187,7 @@ export const common = {
     mailboxKind: {
       permanent: '主郵箱',
       temp: '別名郵箱',
+      agent: 'Agent 郵箱',
     },
     searchMail: '在郵件中搜尋 “{{query}}”',
     searchMailHint: '主旨、寄件人與內文',

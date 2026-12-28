@@ -260,6 +260,13 @@
       "when": 1798459430702,
       "tag": "0036_remove_custom_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1798466536881,
+      "tag": "0037_brown_stature",
+      "breakpoints": true
     }
   ]
 }

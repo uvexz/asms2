@@ -28,7 +28,11 @@ import {
 } from '#/lib/limits'
 import { randomNameLocalPart } from '#/lib/name-prefix'
 
-import { validateLocalPart } from './address'
+import {
+  AGENT_LOCAL_PART_MIN_LENGTH,
+  AGENT_LOCAL_PART_PREFIX,
+  validateLocalPart,
+} from './address'
 import {
   isAddressConflict,
   quotaHourBucket,
@@ -39,8 +43,12 @@ import {
 import { deliverWelcomeMessage, isFirstPermanentMailbox } from './welcome'
 
 const idPart = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 20)
+const agentSuffixPart = customAlphabet(
+  'abcdefghijklmnopqrstuvwxyz0123456789',
+  10,
+)
 
-export type MailboxKind = 'permanent' | 'temp'
+export type MailboxKind = 'permanent' | 'temp' | 'agent'
 export type MailboxStatus = 'active' | 'expired' | 'disabled' | 'deleted'
 
 /** 发件名/备注统一归一：去首尾空白，空串视为未配置，截断到列上限。 */
@@ -135,6 +143,7 @@ export function visibleMailboxFilter() {
 export async function listMailboxes(
   userId: string,
   offset = 0,
+  options: { kind?: MailboxKind } = {},
 ): Promise<MailboxView[]> {
   const rows = await db
     .select({
@@ -153,7 +162,13 @@ export async function listMailboxes(
     })
     .from(mailbox)
     .leftJoin(domain, eq(domain.id, mailbox.domainId))
-    .where(and(eq(mailbox.userId, userId), visibleMailboxFilter()))
+    .where(
+      and(
+        eq(mailbox.userId, userId),
+        visibleMailboxFilter(),
+        options.kind ? eq(mailbox.kind, options.kind) : undefined,
+      ),
+    )
     .orderBy(desc(mailbox.createdAt), desc(mailbox.id))
     .limit(MAILBOX_LIST_LIMIT)
     .offset(offset)
@@ -268,6 +283,18 @@ export async function getMailboxOrThrow(
   return row
 }
 
+function domainCreateCondition(kind: MailboxKind) {
+  if (kind === 'temp') return eq(domain.allowTempCreate, true)
+  if (kind === 'agent') return eq(domain.allowAgentCreate, true)
+  return eq(domain.allowPermanentCreate, true)
+}
+
+function allowedDomainsForKind(caps: UserCapabilities, kind: MailboxKind) {
+  if (kind === 'temp') return caps.tempDomainIds
+  if (kind === 'agent') return caps.agentDomainIds
+  return caps.permanentDomainIds
+}
+
 async function resolveDomain(
   kind: MailboxKind,
   domainId: string | undefined,
@@ -276,9 +303,7 @@ async function resolveDomain(
   const conditions = [
     eq(domain.status, 'verified'),
     eq(domain.receivingEnabled, true),
-    kind === 'temp'
-      ? eq(domain.allowTempCreate, true)
-      : eq(domain.allowPermanentCreate, true),
+    domainCreateCondition(kind),
   ]
   if (domainId) conditions.push(eq(domain.id, domainId))
   // 等级白名单：非 null 时只允许列表内域名；指定 domainId 不在名单内则查不到
@@ -297,11 +322,11 @@ async function resolveDomain(
 
   const found = rows.at(0)
   if (!found) {
+    const label =
+      kind === 'temp' ? '别名邮箱' : kind === 'agent' ? 'Agent 邮箱' : '主邮箱'
     throw new AppError(
       'validation_failed',
-      kind === 'temp'
-        ? '没有可用于新建别名邮箱的域名，请联系管理员开启'
-        : '没有可用于新建主邮箱的域名，请联系管理员开启',
+      `没有可用于新建${label}的域名，请联系管理员开启`,
       400,
     )
   }
@@ -337,11 +362,14 @@ export async function createMailbox(
   ])
   const localPart = validateLocalPart(input.localPart, input.kind, settings, {
     minLength:
-      input.kind === 'temp' ? caps.tempPrefixMin : caps.permanentPrefixMin,
+      input.kind === 'temp'
+        ? caps.tempPrefixMin
+        : input.kind === 'agent'
+          ? AGENT_LOCAL_PART_MIN_LENGTH
+          : caps.permanentPrefixMin,
     allowReserved: input.allowReserved,
   })
-  const allowedDomainIds =
-    input.kind === 'temp' ? caps.tempDomainIds : caps.permanentDomainIds
+  const allowedDomainIds = allowedDomainsForKind(caps, input.kind)
   // 关闭域名选择时强制使用站点默认域,API 也不能绕过
   const targetDomain = await resolveDomain(
     input.kind,
@@ -355,7 +383,9 @@ export async function createMailbox(
   const limit =
     input.kind === 'permanent'
       ? caps.permanentMailboxLimit
-      : caps.tempCreatePerHour
+      : input.kind === 'temp'
+        ? caps.tempCreatePerHour
+        : caps.agentCreatePerHour
   // 冷却期检查：地址被删除/失效后一段时间内不允许被任何人重新注册。
   // 冷却期按**墓碑自身的类型**计算：永久邮箱墓碑 30 天，不能因为用同一地址
   // 新建别名邮箱就提前释放；反过来临时墓碑也不该阻塞永久地址过久。
@@ -467,8 +497,9 @@ function normalizeHostname(input: string): string {
   return input.trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '')
 }
 
-/** 按主机名找「可用于创建别名邮箱」的域名,与 resolveDomain 的准入条件一致。 */
-async function resolveTempDomainByHostname(
+/** 按主机名找「可用于创建指定类型邮箱」的域名,与 resolveDomain 的准入条件一致。 */
+async function resolveDomainByHostname(
+  kind: MailboxKind,
   hostname: string,
   allowedDomainIds: string[] | null,
 ) {
@@ -476,7 +507,7 @@ async function resolveTempDomainByHostname(
     eq(domain.hostname, hostname),
     eq(domain.status, 'verified'),
     eq(domain.receivingEnabled, true),
-    eq(domain.allowTempCreate, true),
+    domainCreateCondition(kind),
   ]
   if (allowedDomainIds) conditions.push(inArray(domain.id, allowedDomainIds))
   return (
@@ -517,7 +548,11 @@ export async function createTempAlias(
   }
   let targetDomainId: string
   if (requested) {
-    const found = await resolveTempDomainByHostname(requested, tempDomainIds)
+    const found = await resolveDomainByHostname(
+      'temp',
+      requested,
+      tempDomainIds,
+    )
     if (!found) {
       throw new AppError(
         'validation_failed',
@@ -571,6 +606,100 @@ export async function createTempAlias(
   throw new AppError('address_taken', '生成地址失败,请重试', 409)
 }
 
+export interface CreateAgentMailboxInput {
+  /** 完整 localPart（agent-xxx）；省略时自动生成 agent- + 10 位随机后缀。 */
+  localPart?: string
+  domainId?: string
+  /** 可选域名主机名（如 mail.example.com）；与 domainId 二选一。 */
+  domain?: string
+  displayName?: string
+}
+
+/**
+ * 创建 Agent 邮箱：长期有效，固定 agent- 前缀，受等级 agentCreatePerHour 小时桶限流。
+ * 显式传入 localPart 时不做重试（避免把调用方指定的地址悄悄换成随机地址）；
+ * 自动生成随机后缀时遇地址占用/冷却墓碑最多重试 5 次。
+ */
+export async function createAgentMailbox(
+  userId: string,
+  input: CreateAgentMailboxInput = {},
+): Promise<MailboxView> {
+  const [settings, caps] = await Promise.all([
+    getSiteSettings(),
+    capabilitiesForUser(userId),
+  ])
+  const agentDomainIds = caps.agentDomainIds
+
+  const requested = input.domain ? normalizeHostname(input.domain) : ''
+  if (input.domain && !requested) {
+    throw new AppError('validation_failed', '域名格式不正确')
+  }
+
+  let targetDomainId: string | undefined = input.domainId
+  if (requested) {
+    const found = await resolveDomainByHostname(
+      'agent',
+      requested,
+      agentDomainIds,
+    )
+    if (!found) {
+      throw new AppError(
+        'validation_failed',
+        `域名 ${requested} 当前不可用于创建 Agent 邮箱`,
+        400,
+      )
+    }
+    if (input.domainId && input.domainId !== found.id) {
+      throw new AppError(
+        'validation_failed',
+        'domain 与 domainId 指向的域名不一致',
+      )
+    }
+    targetDomainId = found.id
+  }
+
+  if (!settings.allowUserDomainChoice) {
+    const fallback = await resolveDomain('agent', undefined, agentDomainIds)
+    if (targetDomainId && targetDomainId !== fallback.id) {
+      throw new AppError(
+        'validation_failed',
+        `站点已关闭域名选择,请使用 ${fallback.hostname}`,
+        400,
+      )
+    }
+    targetDomainId = fallback.id
+  }
+
+  const explicit = Boolean(input.localPart?.trim())
+  const displayName = input.displayName?.trim().slice(0, 60) || undefined
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const localPart = explicit
+      ? input.localPart!.trim()
+      : `${AGENT_LOCAL_PART_PREFIX}${agentSuffixPart()}`
+    try {
+      return await createMailbox(userId, {
+        kind: 'agent',
+        localPart,
+        domainId: targetDomainId,
+        displayName,
+      })
+    } catch (error) {
+      if (
+        !explicit &&
+        error instanceof AppError &&
+        error.code === 'address_taken' &&
+        attempt < 4
+      ) {
+        continue
+      }
+      throw error
+    }
+  }
+
+  throw new AppError('address_taken', '生成地址失败,请重试', 409)
+}
+
 export async function removeMailbox(userId: string, mailboxId: string) {
   const row = await getMailboxOrThrow(userId, mailboxId, {
     allowExpired: true,
@@ -594,10 +723,10 @@ export async function removeMailbox(userId: string, mailboxId: string) {
 }
 
 /**
- * 配置主邮箱发件名。空值表示恢复默认（发信时使用用户昵称）。
+ * 配置发件名。空值表示恢复默认（发信时使用用户昵称）。
  *
  * 发件名沿用 `mailbox.displayName` 列；别名邮箱的该列是 addy.io 备注，
- * 因此只允许主邮箱在这里修改。
+ * 因此只允许主邮箱与 Agent 邮箱在这里修改。
  */
 export async function updateMailboxSenderName(
   userId: string,
@@ -608,8 +737,8 @@ export async function updateMailboxSenderName(
     allowExpired: true,
     allowDisabled: true,
   })
-  if (row.kind !== 'permanent') {
-    throw new AppError('validation_failed', '只有主邮箱可以配置发件名', 400)
+  if (row.kind === 'temp') {
+    throw new AppError('validation_failed', '别名邮箱不支持配置发件名', 400)
   }
   await db
     .update(mailbox)
@@ -632,16 +761,12 @@ export async function listSelectableDomains(
 ) {
   // 传入 userId 时按等级域名白名单收窄；不传则保持旧行为（兼容内部调用）
   const allowedDomainIds = userId
-    ? kind === 'temp'
-      ? (await capabilitiesForUser(userId)).tempDomainIds
-      : (await capabilitiesForUser(userId)).permanentDomainIds
+    ? allowedDomainsForKind(await capabilitiesForUser(userId), kind)
     : null
   const conditions = [
     eq(domain.status, 'verified'),
     eq(domain.receivingEnabled, true),
-    kind === 'temp'
-      ? eq(domain.allowTempCreate, true)
-      : eq(domain.allowPermanentCreate, true),
+    domainCreateCondition(kind),
   ]
   if (allowedDomainIds) {
     conditions.push(inArray(domain.id, allowedDomainIds))

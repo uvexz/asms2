@@ -106,8 +106,38 @@ export const createMailboxSchema = z.object({
   displayName: z.string().trim().max(MAILBOX_SENDER_NAME_MAX_LENGTH).optional(),
 })
 
-export const apiCreateMailboxSchema = createMailboxSchema.extend({
-  kind: createMailboxSchema.shape.kind.default('permanent'),
+export const apiCreateMailboxSchema = z
+  .object({
+    kind: z.enum(['permanent', 'temp', 'agent']).default('permanent'),
+    localPart: z.string().min(1).max(64).optional(),
+    domainId: z.string().optional(),
+    domain: z.string().trim().min(1).max(253).optional(),
+    displayName: z
+      .string()
+      .trim()
+      .max(MAILBOX_SENDER_NAME_MAX_LENGTH)
+      .optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.kind !== 'agent' && !value.localPart) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['localPart'],
+        message: '创建主邮箱或别名邮箱时必须提供 localPart',
+      })
+    }
+    if (value.domain && value.kind !== 'agent') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['domain'],
+        message: 'domain 字段仅用于创建 Agent 邮箱，其他类型请使用 domainId',
+      })
+    }
+  })
+
+export const apiUpdateMessageSchema = z.object({
+  id: z.string().min(1).max(200),
+  isRead: z.boolean(),
 })
 
 /** 配置主邮箱发件名；null 表示清空并回退到用户昵称。 */
@@ -202,6 +232,7 @@ const optionalQueryString = <T>(schema: z.ZodType<T>) =>
 export const apiMessagesQuerySchema = z.object({
   id: optionalQueryString(z.string().min(1).max(200)),
   mailboxId: optionalQueryString(z.string().min(1).max(200)),
+  after: optionalQueryString(z.coerce.number().int().positive()),
   folder: optionalQueryString(messageFolderSchema).default('inbox'),
   q: optionalQueryString(z.string().max(100)),
   cursor: optionalQueryString(z.string().max(200)),

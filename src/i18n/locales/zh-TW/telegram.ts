@@ -4,6 +4,7 @@ export const telegram = {
   kind: {
     permanent: '主郵箱',
     temp: '別名郵箱',
+    agent: 'Agent 郵箱',
   },
   labels: {
     separator: '：',

@@ -102,6 +102,9 @@ src/routes / src/components  →  server/fns  →  server/{mail,webhooks,jobs,te
 - 域名级新建开关 `allowPermanentCreate` / `allowTempCreate` **只控制新建**，不影响已有邮箱；判断只在这两个字段，`purpose` 已废弃。
 - 收件按 `to` 地址反查邮箱；一封邮件命中多个本站地址时只投第一个，其余记录在 `to_json`。
 - 前缀只允许 `[a-z0-9]`；最长长度固定 32 位，最短长度取用户等级（可自由设置，默认主邮箱 3、别名邮箱 8），保留字见 `DEFAULT_RESERVED_WORDS`。保留字只有管理员能注册（如 `admin@`）；发往保留前缀的邮件统一转投同域名的 `admin@`，该邮箱不存在时按 unrouted 处理。
+- Agent 邮箱（`kind='agent'`）：固定 `agent-` 开头 + 1–26 位 `[a-z0-9]`（总长 ≤32），长期有效（无别名考察期），仅通过 API 创建；按等级 `agent_create_per_hour` 做小时桶限流（删除不归还当小时次数），受等级 `agent_domain_ids_json` 白名单和域名 `allow_agent_create` 约束。**仅允许通过 API 发信**：`sendMail` 用 `channel` 区分通道（缺省 `'panel'` 安全兜底），只有 `/api/v1/send` 传 `channel: 'api'`，面板 server fn 与 Telegram 回复发 Agent 邮箱一律 403（网页端也不展示其为可发件人、禁用回复/转发）；API 发信不受 `allowTempSend` 限制，只看等级 `allowSend` 与每日配额。
+- 专用 Agent API Key：`metadata.scope='agent'` 的 Key 只能创建、读取、发信、标记已读、下载附件和删除 Agent 邮箱；访问非 Agent 邮箱一律 403（附件返回 404）。普通 Key 行为不变。
+- 写 `mailbox.kind` 分支时不要再用 `kind === 'temp' ? A : B` 二分（会把 `'agent'` 误归进 B 分支），改成显式三分支或先排除不适用类型；新增接收 API Key 的路由必须调 `assertApiKeyMailboxScope` / `assertApiKeyCanCreateMailbox` 做作用域校验，非 API 发件入口严禁传 `channel: 'api'`。
 
 ## 7. 命令与质量门
 

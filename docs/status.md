@@ -1,26 +1,26 @@
 # 实现状态
 
-最后更新：2026-12-15
+最后更新：2026-12-28
 
 ## 1. 已完成
 
 实现顺序是 P0 地基 → P1 认证/站点 → P2 域名/收件 → P3 发件 → P4 管理面板 → P5 API/打磨。验收只看模块能不能用、链路能不能跑通，代码写完不算。
 
-| 模块     | 状态 | 说明                                                                                                                                                                               |
-| -------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 基础工程 | ✅   | BoardUI 组件与样式、`#/` 别名、libSQL 驱动                                                                                                                                         |
-| 国际化   | ✅   | 简体中文 / 繁體中文 / English；cookie + Accept-Language，SSR 按语言渲染，系统邮件与 Telegram 文案跟随语言                                                                          |
-| 认证     | ✅   | 邮箱密码（可开关邮箱验证、注册域名白名单）、动态 Google/GitHub/OIDC、Passkey、第三方账号绑定、admin 角色、对外 API Key                                                             |
-| 站点配置 | ✅   | 站点资料、注册开关、考察期、保留策略、时区（配额与前缀长度在等级中配置）                                                                                                           |
-| 邮箱     | ✅   | 主/别名创建、配额、域名级新建开关、软删与冷却                                                                                                                                      |
-| 等级     | ✅   | 等级配额、前缀最短长度、发件与收发附件开关、域名白名单、升级路径提示、自动升级、升级码兑换                                                                                         |
-| 收件     | ✅   | Webhook 验签、事件去重、正文拉取、HTML 净化、别名邮箱永久保留                                                                                                                      |
-| 发件     | ✅   | 原子配额、幂等发送、失败回滚、投递状态回写、附件元数据                                                                                                                             |
-| 服务商   | ✅   | Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop 实现发件、收件、域名 API 与 Webhook 归一；Cloudflare Email Routing 仅收件（生成 Worker 代码，管理员自行部署） |
-| 管理面板 | ✅   | 概览、站点、域名、服务商、Webhook、登录方式、用户、邮箱、附件存储、日志                                                                                                            |
-| 对外 API | ✅   | `/api/v1/{send,messages,mailboxes}`                                                                                                                                                |
-| Telegram | ✅   | 初始化配置、绑定码、入站推送（验证码提取）、别名邮箱自助、会话级通知开关                                                                                                           |
-| 定时任务 | ✅   | 过期邮箱、回收站、墓碑、Webhook 事件、Telegram 去重记录清理、等级自动升级                                                                                                          |
+| 模块     | 状态 | 说明                                                                                                                                                                                                                                                           |
+| -------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 基础工程 | ✅   | BoardUI 组件与样式、`#/` 别名、libSQL 驱动                                                                                                                                                                                                                     |
+| 国际化   | ✅   | 简体中文 / 繁體中文 / English；cookie + Accept-Language，SSR 按语言渲染，系统邮件与 Telegram 文案跟随语言                                                                                                                                                      |
+| 认证     | ✅   | 邮箱密码（可开关邮箱验证、注册域名白名单）、动态 Google/GitHub/OIDC、Passkey、第三方账号绑定、admin 角色、对外 API Key                                                                                                                                         |
+| 站点配置 | ✅   | 站点资料、注册开关、考察期、保留策略、时区（配额与前缀长度在等级中配置）                                                                                                                                                                                       |
+| 邮箱     | ✅   | 主/别名/Agent 三类邮箱、配额、域名级新建开关（含 `allow_agent_create`）、软删与冷却；Agent 邮箱固定 `agent-` 前缀、长期有效                                                                                                                                    |
+| 等级     | ✅   | 等级配额（含 Agent 每小时创建上限 `agent_create_per_hour`）、前缀最短长度、发件与收发附件开关、三类域名白名单（含 `agent_domain_ids_json`）、升级路径提示、自动升级、升级码兑换                                                                                |
+| 收件     | ✅   | Webhook 验签、事件去重、正文拉取、HTML 净化、别名邮箱永久保留                                                                                                                                                                                                  |
+| 发件     | ✅   | 原子配额、幂等发送、失败回滚、投递状态回写、附件元数据；发件通道区分（Agent 邮箱仅 `channel='api'` 可发）                                                                                                                                                      |
+| 服务商   | ✅   | Resend / UnitPost / AhaSend / Groundmail / Mailtrap / Plunk / Reloop 实现发件、收件、域名 API 与 Webhook 归一；Cloudflare Email Routing 仅收件（生成 Worker 代码，管理员自行部署）                                                                             |
+| 管理面板 | ✅   | 概览、站点、域名、服务商、Webhook、登录方式、用户、邮箱、附件存储、日志                                                                                                                                                                                        |
+| 对外 API | ✅   | `/api/v1/{send,messages,mailboxes,domains}`（含 `PATCH /messages` 标记已读、`DELETE /mailboxes` 软删、`after` 增量参数、`inReplyTo` 透传）、附件下载 API Key 鉴权、专用 Agent Key（`metadata.scope='agent'`）作用域隔离、`/settings/api` 一键复制 Agent Prompt |     |
+| Telegram | ✅   | 初始化配置、绑定码、入站推送（验证码提取）、别名邮箱自助、会话级通知开关                                                                                                                                                                                       |
+| 定时任务 | ✅   | 过期邮箱、回收站、墓碑、Webhook 事件、Telegram 去重记录清理、等级自动升级                                                                                                                                                                                      |
 
 ## 2. 已验证的链路
 
@@ -32,6 +32,11 @@
 - 失效的别名邮箱再收到信 → 进 `unrouted_message(expired)`，不复活。
 - 用假 Key 调真实 Resend → 接口 502、错误信息透出、**配额回滚为 0**。
 - API Key → `GET /api/v1/mailboxes` 200。
+- Agent 邮箱（本地自动化测试验证，非外部邮箱真实收发联调）：
+  - 默认创建生成 `agent-` + 10 位小写字母数字后缀，`expiresAt` 为 `null`，不发欢迎邮件；显式 `localPart` 冲突报 409 不换随机名；`domain` 与 `domainId` 冲突报 400。
+  - 小时配额受 `agent_create_per_hour` 限制（含 0 关闭），软删不归还当小时次数，`sweep` 清理过期 agent 小时桶，不占主邮箱配额。
+  - 域名 `allow_agent_create` 关闭拒绝创建（不影响别名开关），`agent_domain_ids_json` 白名单收窄与损坏 fail-closed 生效。
+  - 专用 Agent Key（`scope='agent'`）调用真实路由处理器：`GET/POST/DELETE /api/v1/mailboxes`、`GET/PATCH /api/v1/messages`、`POST /api/v1/send`、`GET /api/v1/domains` 与附件下载均按作用域隔离（非 Agent 邮箱 403、越界附件 404）；API 路由发信传 `channel: 'api'`，`sendMail` 在面板/Telegram/缺省通道下发 Agent 邮箱一律 403 且不写 `outbound_request`。
 - `POST /api/v1/aliases`（addy.io 兼容）→ 指定域名和缺省域名都返回 201，带 `data.email`；不可用域名 400；`OPTIONS` 预检 204。
 - `sweep` 无密钥 401，带 `CRON_SECRET` 返回统计。
 - 关闭域名的「允许新建别名邮箱」→ 创建 temp 返回 400，创建 permanent 仍 201。
@@ -81,6 +86,7 @@
 早期悬着的问题都按推荐值定了，下面这些结论不用再讨论：
 
 - 别名邮箱：考察期内收到首封就永久保留，只收不发（站点开关可以放开）。
+- Agent 邮箱（2026-12-28 定）：独立 `kind='agent'`，长期有效、固定 `agent-` 前缀；只经 API 创建与发件（网页面板与 Telegram 均不可发）；按等级小时配额限流（删除不归还当小时次数）与 `allow_agent_create` 域名开关 + 等级白名单约束；提供专用 Agent Key（`scope='agent'`）做最小权限隔离。
 - 主邮箱：按用户总量算配额，删掉后地址冷却 30 天。
 - 域名：一域一商，新建权限按域名、按类型各管各的。
 - 权限：管理员默认读不到正文、不能代发，也不做邮箱共享。
@@ -305,3 +311,19 @@
 - **测试与验证**：
   - 新增 `tests/db/sweep-purge.test.ts`（grace ≥ cooldown 冷却回归）、`tests/db/webhook.test.ts`（多收件人跳过过期/停用候选、全不可投递原因码）3 条、`tests/unit/provider-url.test.ts`（IPv4/IPv6 SSRF 边界）6 条。
   - 新增 `tests/db/cloudflare-e2e.test.ts`：在 VM 中真实执行 `buildCloudflareWorkerCode()` 生成的 Worker JS，拦截其带真实 HMAC 签名的 `fetch` 请求送入 `processWebhook`，覆盖验签通过 → `postal-mime` 解析 → HTML 净化 → 别名首封永久保留（`retainedAt` 写入、`expiresAt` 置空）→ `to`/`cc` 分离 → 重投去重、错误密钥验签失败、超限 `setReject` 不外呼共 3 条。**注意**：这仍是本地闭环联调，不等于真实 Cloudflare 云端 Email Routing 投递；上线前仍需按 [cloudflare](./providers/cloudflare.md) 用真实域名部署 Worker 实测一次（§2 中「七家完整服务商和 Cloudflare 未全部真实联调」的结论不变）。
+
+## 28. 2026-12-28 Agent 邮箱与 AI Agent 接入
+
+发布前要跑 `bun run db:migrate`（0037 纯加列：`user_level.agent_create_per_hour` 默认 10、`user_level.agent_domain_ids_json` 可空、`domain.allow_agent_create` 默认开启；`mailbox.kind` 与 `mailbox_quota.kind` 只扩 TS 枚举，不重建表）。完整契约见 [api.md](./api.md)、[levels.md](./levels.md) 与 [architecture.md](./architecture.md)。
+
+- **三种邮箱类型平行**：新增 `kind='agent'`，长期有效（`expiresAt` 恒 NULL，不套用别名首封保留考察期），固定 `agent-` 后接 1–26 位 `[a-z0-9]`（总长 ≤32）。按等级 `agent_create_per_hour`（默认 10/小时，0 关闭）走小时桶原子预占，删除不归还当小时次数，`sweepMailboxQuota` 清过期桶，软删墓碑由 sweep 按主邮箱保留期/冷却期硬删。域名侧用独立开关 `allow_agent_create`（默认开）与等级 `agent_domain_ids_json` 白名单（损坏 fail-closed）。
+- **仅 API 创建与发件**：`POST /api/v1/mailboxes` 支持 `kind='agent'`（`localPart` 可省略随机生成，支持 `domain` 主机名或 `domainId`，两者冲突报 400）；`createAgentMailbox` 对显式 `localPart` 冲突报 409 不换随机地址。发信通过 `sendMail` 的 `channel` 参数区分：只有 `/api/v1/send` 传 `channel: 'api'`；面板 `sendMailFn`、Telegram 回复与缺省调用一律 403（`Agent 邮箱仅支持通过 API 发信`）。API 发信不受 `allowTempSend` 限制，只看等级 `allowSend` 与共享每日配额。网页端可读信、下载附件、导出、改发件名、软删；写信人下拉框不含 Agent，阅读器禁用回复/全部回复/转发并给出原因提示，Telegram 推送也不附回信提示。
+- **专用 Agent Key 与 Prompt**：`metadata.scope='agent'` 写入 Better Auth API Key。`authenticateApiKey` 返回 `scope`（并兼容字符串 JSON metadata），新增 `assertApiKeyMailboxScope` / `assertApiKeyCanCreateMailbox` 纯函数守卫并在所有 `/api/v1/*` 与 `/api/attachments/:id` 路由接入；附件下载新增 API Key 头鉴权，越界附件按 404 返回防枚举。普通未绑定 Key 行为不变、也能用 Agent 邮箱。
+- **补齐周边 API**：新增 `GET /api/v1/domains`（返回 `allowUserDomainChoice` 与可用域名列表，Agent Key 限查 `agent`）、`DELETE /api/v1/mailboxes?id=`、`PATCH /api/v1/messages`（`{ id, isRead }`）；`GET /api/v1/mailboxes` 支持 `kind` 过滤；`GET /api/v1/messages` 支持 `after`（ms 增量）并按 Agent Key 强制 `mailboxKind='agent'`；`/api/v1/send` 透传 `inReplyTo` 并在调 `sendMail` 前先校验发件邮箱作用域避免白扣配额。
+- **UI 与 Prompt**：`/settings/api` 新增「AI Agent 邮箱接入」卡片（`src/components/developer/agent-access-panel.tsx`），可一键创建 Agent Key 并在生成时一键复制内嵌真实 Key 与站点地址的英文 Prompt（`src/lib/agent-prompt.ts` 的 `buildAgentPrompt`），平时可复制占位符模板；Key 列表对 Agent Key 显示紫色 `Agent` 标签，内部预览滚动区使用 `ScrollFade`。后台等级编辑器/卡片加 Agent 小时配额与域名白名单（含损坏禁保存），域名页加 `allow_agent_create` 开关与徽标，邮箱管理支持按 `agent` 筛选与标签显示。「创建邮箱」弹窗提供与主/别名平行的第三个标签「Agent 邮箱」，展示用途介绍并跳转 `/settings/api#agent`（不在弹窗内创建）。邮箱管理页、命令面板、邮箱切换弹层、Telegram 与 pushoo 通知标签同步适配（TG/push 的「仅主邮箱/仅别名邮箱」范围按 `notifyScope === kind` 精确匹配，不含 Agent，只有「全部邮件」推 Agent）。
+- **落地页**：Hero 大标题改三行（`简单收发件， / 也支持别名邮箱 / 以及 AI Agent 专用邮箱。`），`heroDesc` 末尾与 `heroCaption` 补充 Agent 邮箱说明；在收件箱图版下方、别名章节之前新增独立 `<Section id="agent">` 与图版 `src/components/marketing/exhibits/agent.tsx`（`AgentExhibit`：左请求右响应 + 三步流程 + 底部说明条）。
+- **测试与门禁**：新增 3 个测试文件共 33 个用例——`tests/unit/agent-access.test.ts`（前缀、Key 守卫、发件通道守卫、Prompt 与 schema）、`tests/db/agent-mailbox.test.ts`（DB 层创建/配额/白名单/发件通道 `sendMail` 实测不建 `outbound_request`）、`tests/db/agent-api-routes.test.ts`（真实路由处理器 + 临时库跑通各接口的 200/201/403/404 与附件 302，mock 存储预签名和 `sendMail`）。全量 `vitest` 51 文件 **401** 用例通过；`tsc --noEmit`、`eslint`、`prettier --check`、`bun run build` 全绿。
+- **待实测 / 上线注意**：
+  - 新 UI（等级编辑器新字段、域名新开关、创建弹窗第三标签、Agent 接入卡片与复制 Prompt、落地页新章节）做了类型与构建验证，**尚未在真实浏览器里逐页点击验收**。
+  - Agent 邮箱的**真实服务商发件与外部收件闭环未联调**（本地测试未打真实邮件服务商）；上线后建议用专用 Agent Key 实际建一个 `agent-*` 邮箱，走一遍收验证码、API 回信与附件下载。
+  - 默认迁移把 `agent_create_per_hour` 设为 10、`allow_agent_create` 设为开启：若希望灰度开放，上线后先把默认等级该项调为 0 或关闭非目标域名的开关。Telegram / pushoo 若希望只收 Agent 邮箱推送，目前推送范围只有 `all/temp/permanent` 三档，Agent 归在「全部邮件」内，尚未提供「仅 Agent」单独档位。

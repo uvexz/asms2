@@ -107,6 +107,8 @@ export const admin = {
     createPermanentOff: 'Permanent off',
     createTempOn: 'Alias allowed',
     createTempOff: 'Alias off',
+    createAgentOn: 'Agent allowed',
+    createAgentOff: 'Agent off',
     verify: 'Verify',
     deleteAria: 'Delete domain {{hostname}}',
     dragAria:
@@ -114,6 +116,7 @@ export const admin = {
     movedTo: '“{{hostname}}” moved to position {{position}}',
     allowPermanent: 'Allow new permanent mailboxes',
     allowTemp: 'Allow new alias mailboxes',
+    allowAgent: 'Allow new Agent mailboxes',
     receiving: 'Receive mail',
     sending: 'Send mail',
     defaultPermanent: 'Default permanent domain',
@@ -453,6 +456,7 @@ export const admin = {
     allKinds: 'All types',
     permanent: 'Permanent',
     temp: 'Alias',
+    agent: 'Agent mailbox',
     statusAria: 'Mailbox status',
     allStatuses: 'All statuses',
     domainAria: 'Domain',
@@ -748,6 +752,7 @@ export const admin = {
     deleteAria: 'Delete level {{name}}',
     permanent: 'Permanent: {{count}}',
     aliasPerHour: 'Alias: {{count}}/hour',
+    agentPerHour: 'Agent: {{count}}/hour',
     dailySend: 'Daily send: {{count}}',
     sendPermission: 'Send permission: {{value}}',
     allowed: 'Allowed',
@@ -760,6 +765,7 @@ export const admin = {
       'Prefix minimum: permanent {{permanent}} / alias {{temp}} (max 32)',
     permanentDomains: 'Permanent domains: {{value}}',
     aliasDomains: 'Alias domains: {{value}}',
+    agentDomains: 'Agent domains: {{value}}',
     corrupted: 'Data corrupted (all domains are currently denied)',
     limited: 'Limited to {{count}}',
     unlimited: 'Unlimited',
@@ -791,6 +797,9 @@ export const admin = {
     descriptionPlaceholder: 'Level description shown to users (optional)',
     permCount: 'Permanent mailbox count',
     tempPerHour: 'Alias mailboxes (per hour)',
+    agentPerHour: 'Agent mailboxes (per hour)',
+    agentPerHourHint:
+      'Hourly creation cap; deleting does not refund the current hour. Always uses the agent- prefix',
     dailySend: 'Daily send limit',
     prefixSection: 'Prefix & sending limits',
     permPrefix: 'Permanent prefix minimum',
@@ -800,6 +809,7 @@ export const admin = {
     domainCorrupted:
       'The original whitelist data is corrupted; all domains are currently denied. Reselect and save.',
     aliasDomains: 'Available alias domains (none selected = unlimited)',
+    agentDomains: 'Available Agent domains (none selected = unlimited)',
     allowSend: 'Allow sending',
     allowSendHint:
       'When off, this level cannot send mail; alias mailboxes are still limited by the site toggle',

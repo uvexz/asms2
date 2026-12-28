@@ -16,7 +16,7 @@ export interface MessageListFilters {
 
 export interface AdminMailboxFilters {
   q: string
-  kind: 'all' | 'permanent' | 'temp'
+  kind: 'all' | 'permanent' | 'temp' | 'agent'
   status: 'all' | 'active' | 'expired' | 'disabled' | 'deleted'
   domainId: string | null
   offset: number

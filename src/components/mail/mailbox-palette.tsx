@@ -55,6 +55,7 @@ export function MailboxPalette({
   const { t, i18n } = useTranslation(['mail', 'common'])
   const permanent = mailboxes.filter((item) => item.kind === 'permanent')
   const temp = mailboxes.filter((item) => item.kind === 'temp')
+  const agent = mailboxes.filter((item) => item.kind === 'agent')
 
   const emptyState =
     loading && mailboxes.length === 0 ? (
@@ -81,7 +82,12 @@ export function MailboxPalette({
           : expired
             ? t('expired')
             : remainingLabel(item.expiresAt, i18n.language)
-    const kindLabel = item.kind === 'temp' ? t('temp') : t('permanent')
+    const kindLabel =
+      item.kind === 'temp'
+        ? t('temp')
+        : item.kind === 'agent'
+          ? t('agent')
+          : t('permanent')
 
     return (
       <CommandPaletteItem
@@ -175,6 +181,11 @@ export function MailboxPalette({
       {temp.length > 0 ? (
         <CommandPaletteSection title={t('temp')}>
           {temp.map(renderItem)}
+        </CommandPaletteSection>
+      ) : null}
+      {agent.length > 0 ? (
+        <CommandPaletteSection title={t('agent')}>
+          {agent.map(renderItem)}
         </CommandPaletteSection>
       ) : null}
     </CommandPalette>

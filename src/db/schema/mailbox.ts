@@ -28,7 +28,7 @@ export const mailbox = sqliteTable(
     localPart: text('local_part').notNull(),
     address: text('address').notNull().unique(),
     displayName: text('display_name'),
-    kind: text('kind', { enum: ['permanent', 'temp'] })
+    kind: text('kind', { enum: ['permanent', 'temp', 'agent'] })
       .notNull()
       .default('permanent'),
     status: text('status', {

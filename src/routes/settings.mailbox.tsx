@@ -99,7 +99,7 @@ async function copyAddress(address: string, t: TranslateLike) {
 }
 
 function statusText(item: MailboxView, t: TranslateLike, locale: string) {
-  if (item.kind === 'permanent') return null
+  if (item.kind !== 'temp') return null
   if (item.retained) return tr(t, 'settings:mailbox.statusRetained')
   if (item.status === 'expired') return tr(t, 'settings:mailbox.statusExpired')
   return remainingLabel(item.expiresAt, locale)
@@ -140,6 +140,7 @@ function MailboxSettingsPage() {
 
   const permanent = mailboxes.filter((item) => item.kind === 'permanent')
   const temp = mailboxes.filter((item) => item.kind === 'temp')
+  const agent = mailboxes.filter((item) => item.kind === 'agent')
 
   async function remove() {
     if (!deleting) return
@@ -250,7 +251,7 @@ function MailboxSettingsPage() {
                   ) : null}
                 </div>
                 <span className="text-caption-1-regular text-text-tertiary">
-                  {item.kind === 'permanent'
+                  {item.kind !== 'temp'
                     ? `${t(
                         item.displayName
                           ? 'mailbox.senderNameValue'
@@ -268,7 +269,7 @@ function MailboxSettingsPage() {
                 </span>
               </div>
               <div className="flex items-center gap-1">
-                {item.kind === 'permanent' ? (
+                {item.kind !== 'temp' ? (
                   <IconButton
                     size="small"
                     icon={RiEditLine}
@@ -418,6 +419,15 @@ function MailboxSettingsPage() {
       >
         {renderList(temp, t('mailbox.noTemp'))}
       </PageSection>
+
+      {agent.length > 0 ? (
+        <PageSection
+          title={t('mailbox.agentTitle', { count: agent.length })}
+          description={t('mailbox.agentDescription')}
+        >
+          {renderList(agent, t('mailbox.noTemp'))}
+        </PageSection>
+      ) : null}
 
       {query.hasNextPage ? (
         <div className="flex justify-center">

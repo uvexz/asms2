@@ -176,12 +176,16 @@ export function MessageReader({
 
   const fromMailbox = mailboxes.find((item) => item.id === message.mailboxId)
   const canReply = Boolean(
-    fromMailbox && (fromMailbox.kind === 'permanent' || site.allowTempSend),
+    fromMailbox &&
+    (fromMailbox.kind === 'permanent' ||
+      (fromMailbox.kind === 'temp' && site.allowTempSend)),
   )
   const replyDisabledHint =
-    !canReply && fromMailbox?.kind === 'temp' && !site.allowTempSend
-      ? t('reader.tempNoReply')
-      : undefined
+    !canReply && fromMailbox?.kind === 'agent'
+      ? t('reader.agentNoReply')
+      : !canReply && fromMailbox?.kind === 'temp' && !site.allowTempSend
+        ? t('reader.tempNoReply')
+        : undefined
   const senderDomain = splitMailboxAddress(message.fromAddress).domain
   // 列表/工单类邮件用 Reply-To 指定回信地址；没有时才退回发件地址
   const replyTarget = message.replyTo[0] ?? message.fromAddress

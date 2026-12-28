@@ -180,11 +180,18 @@ export const marketing = {
     register: 'Create account',
     settings: 'Settings',
     haveAccount: 'Already have an account? Sign in',
-    heroLine1: 'Send and receive mail in the browser,',
-    heroLine2: 'and spin up an alias mailbox anytime.',
+    heroLine1: 'Simple sending and receiving,',
+    heroLine2: 'with alias mailboxes',
+    heroLine3: 'and AI Agent mailboxes too.',
     heroDesc:
-      'Open {{site}} to send and receive in the browser, with no client to install. It suits everyday mail as well as temporary sign-ups and verification codes: permanent mailboxes follow your quota; alias mailboxes do not count against it, and any email received within {{ttl}} keeps them permanently, otherwise they expire.',
-    heroCaption: 'Browser-only mail · Alias trial {{ttl}} · No client setup',
+      'Open {{site}} to send and receive in the browser, with no client to install. Everyday mail uses permanent mailboxes within your quota; temporary sign-ups and verification codes use alias mailboxes that do not count against it—any email within {{ttl}} keeps them, otherwise they expire. For AI Agents, dedicated Agent mailboxes give them long-lived agent-* addresses they create, read, and send from through an API key.',
+    heroCaption:
+      'Web inbox · Alias trial {{ttl}} · Agent mailboxes via API only',
+    agentTitle: 'A mailbox of its own for your AI Agent.',
+    agentP1:
+      'When an AI Agent signs up for a service, receives a verification code, or handles confirmation emails, it does not need to touch your permanent or alias mailboxes. Agent mailboxes use the fixed agent- prefix (like agent-x7k9p2q1m4@your-domain), stay active long-term without an alias trial window, and never use your permanent mailbox quota.',
+    agentP2:
+      'Create a dedicated Agent API key under Settings → API Access and copy a ready-to-paste prompt pre-filled with your site URL and key. The agent then follows the steps to create mailboxes, poll inbox, read bodies, reply, and clean up. An Agent-only key can never access your main or alias mailboxes. Agent mailboxes are created and sent from only via API (the web panel lets you read, export, and delete), with hourly creation limits and domains set per level.',
     tempTitle: 'Receive mail within {{ttl}} and it is kept for you.',
     tempP1:
       'When signing up for a site or receiving a one-time code, create an alias mailbox on the fly. Within {{ttl}} of creation, any received email makes the address permanently retained, so you can sign in or verify again later.',
@@ -269,6 +276,17 @@ export const marketing = {
     apiResponse: 'Response',
     apiNote:
       'API key shown only once at creation · 120 requests/minute (429 when exceeded)',
+    agentStep1Title: '1. Copy key & prompt',
+    agentStep1Note:
+      'Generate a dedicated Agent key and a ready-to-paste integration prompt on the API settings page.',
+    agentStep2Title: '2. Agent sends & reads',
+    agentStep2Note:
+      'The agent calls the API to create agent-* mailboxes, poll codes, mark read, and reply.',
+    agentStep3Title: '3. Isolated scope',
+    agentStep3Note:
+      'An Agent-only key can only touch Agent mailboxes; delete them anytime without affecting your inbox.',
+    agentNote:
+      'Long-lived (expiresAt is null) · API-only creation & sending · Hourly quota and domains set per level',
     telegramBotName: 'asms2 assistant',
     telegramPrivate: 'Private chat',
     telegramNewMail: 'New mail · GitHub',

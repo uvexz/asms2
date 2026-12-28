@@ -12,7 +12,7 @@ import {
  */
 
 export interface InboundPushInput {
-  kind: 'permanent' | 'temp'
+  kind: 'permanent' | 'temp' | 'agent'
   mailboxAddress: string
   fromName: string | null
   fromAddress: string
@@ -46,7 +46,9 @@ export function renderInboundPush(input: InboundPushInput): RenderedPush {
   const kind =
     input.kind === 'temp'
       ? t('telegram:kind.temp')
-      : t('telegram:kind.permanent')
+      : input.kind === 'agent'
+        ? t('telegram:kind.agent')
+        : t('telegram:kind.permanent')
   const title = t('telegram:inbound.title', { kind })
 
   const from = input.fromName

@@ -114,7 +114,9 @@ export async function notifyInboundMessage(messageId: string): Promise<number> {
   // 只有真的能发件时才提示「回复即可回信」：等级必须允许发信，
   // 别名邮箱还受管理员站点开关 allowTempSend 限制
   const canReply =
-    caps.allowSend && (row.kind === 'permanent' || settings.allowTempSend)
+    caps.allowSend &&
+    (row.kind === 'permanent' ||
+      (row.kind === 'temp' && settings.allowTempSend))
   const siteUrl = (
     settings.siteUrl ??
     process.env.BETTER_AUTH_URL ??

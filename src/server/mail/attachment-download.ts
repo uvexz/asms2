@@ -5,6 +5,7 @@ import { attachment, mailbox, message } from '#/db/schema'
 import { AppError } from '#/server/errors'
 import { getProviderById } from '#/server/mail/provider-config'
 import { visibleMailboxFilter } from '#/server/mail/mailbox'
+import type { MailboxKind } from '#/server/mail/mailbox'
 import { ProviderError } from '#/server/providers'
 import { getActiveStorage } from '#/server/storage/config'
 import { presignGet, putObject, uriEncode } from '#/server/storage/s3'
@@ -37,6 +38,7 @@ function mb(bytes: number) {
 export async function resolveAttachmentDownload(
   userId: string,
   attachmentId: string,
+  options: { mailboxKind?: MailboxKind; mailboxId?: string } = {},
 ): Promise<string> {
   const storage = await getActiveStorage()
   if (!storage) {
@@ -60,6 +62,10 @@ export async function resolveAttachmentDownload(
           eq(message.userId, userId),
           eq(mailbox.userId, userId),
           visibleMailboxFilter(),
+          options.mailboxKind
+            ? eq(mailbox.kind, options.mailboxKind)
+            : undefined,
+          options.mailboxId ? eq(mailbox.id, options.mailboxId) : undefined,
         ),
       )
       .limit(1)

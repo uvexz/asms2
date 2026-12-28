@@ -25,6 +25,7 @@ const levelInputSchema = z.object({
   description: z.string().max(200).nullable().optional(),
   permanentMailboxLimit: z.number().int().min(0).max(100),
   tempCreatePerHour: z.number().int().min(0).max(1000),
+  agentCreatePerHour: z.number().int().min(0).max(1000),
   dailySendLimit: z.number().int().min(0).max(10000),
   /** 前缀最短长度由管理员自由设置，上限 32 位为站点硬性规定 */
   permanentPrefixMin: z.number().int().min(1).max(32),
@@ -36,6 +37,7 @@ const levelInputSchema = z.object({
   /** null / 空数组 = 不限制域名 */
   permanentDomainIds: domainIdsSchema,
   tempDomainIds: domainIdsSchema,
+  agentDomainIds: domainIdsSchema,
   allowAttachments: z.boolean(),
   sortOrder: z.number().int().min(-1000).max(1000),
   upgradeHint: z.string().max(200).nullable().optional(),
@@ -118,6 +120,7 @@ export const adminListLevelsFn = createServerFn({ method: 'GET' }).handler(
       return rows.map((row) => {
         const permanent = parseDomainWhitelist(row.permanentDomainIdsJson)
         const temp = parseDomainWhitelist(row.tempDomainIdsJson)
+        const agent = parseDomainWhitelist(row.agentDomainIdsJson)
         const autoTarget = row.autoUpgradeLevelId
           ? nameById.get(row.autoUpgradeLevelId)
           : undefined
@@ -127,6 +130,7 @@ export const adminListLevelsFn = createServerFn({ method: 'GET' }).handler(
           description: row.description,
           permanentMailboxLimit: row.permanentMailboxLimit,
           tempCreatePerHour: row.tempCreatePerHour,
+          agentCreatePerHour: row.agentCreatePerHour,
           dailySendLimit: row.dailySendLimit,
           permanentPrefixMin: row.permanentPrefixMin,
           tempPrefixMin: row.tempPrefixMin,
@@ -135,8 +139,10 @@ export const adminListLevelsFn = createServerFn({ method: 'GET' }).handler(
           // 损坏的白名单按空数组返回：与执行侧「拒绝全部域名」一致，编辑保存即修复
           permanentDomainIds: permanent.ok ? permanent.ids : [],
           tempDomainIds: temp.ok ? temp.ids : [],
+          agentDomainIds: agent.ok ? agent.ids : [],
           permanentDomainIdsCorrupted: !permanent.ok,
           tempDomainIdsCorrupted: !temp.ok,
+          agentDomainIdsCorrupted: !agent.ok,
           allowAttachments: row.allowAttachments,
           isDefault: row.isDefault,
           sortOrder: row.sortOrder,
@@ -179,6 +185,7 @@ export const adminCreateLevelFn = createServerFn({ method: 'POST' })
         description: data.description ?? null,
         permanentMailboxLimit: data.permanentMailboxLimit,
         tempCreatePerHour: data.tempCreatePerHour,
+        agentCreatePerHour: data.agentCreatePerHour,
         dailySendLimit: data.dailySendLimit,
         permanentPrefixMin: data.permanentPrefixMin,
         tempPrefixMin: data.tempPrefixMin,
@@ -186,6 +193,7 @@ export const adminCreateLevelFn = createServerFn({ method: 'POST' })
         allowSendAttachments: data.allowSendAttachments,
         permanentDomainIdsJson: serializeDomainIds(data.permanentDomainIds),
         tempDomainIdsJson: serializeDomainIds(data.tempDomainIds),
+        agentDomainIdsJson: serializeDomainIds(data.agentDomainIds),
         allowAttachments: data.allowAttachments,
         isDefault: false,
         sortOrder: data.sortOrder,
@@ -238,6 +246,7 @@ export const adminUpdateLevelFn = createServerFn({ method: 'POST' })
           description: patch.description ?? null,
           permanentMailboxLimit: patch.permanentMailboxLimit,
           tempCreatePerHour: patch.tempCreatePerHour,
+          agentCreatePerHour: patch.agentCreatePerHour,
           dailySendLimit: patch.dailySendLimit,
           permanentPrefixMin: patch.permanentPrefixMin,
           tempPrefixMin: patch.tempPrefixMin,
@@ -245,6 +254,7 @@ export const adminUpdateLevelFn = createServerFn({ method: 'POST' })
           allowSendAttachments: patch.allowSendAttachments,
           permanentDomainIdsJson: serializeDomainIds(patch.permanentDomainIds),
           tempDomainIdsJson: serializeDomainIds(patch.tempDomainIds),
+          agentDomainIdsJson: serializeDomainIds(patch.agentDomainIds),
           allowAttachments: patch.allowAttachments,
           sortOrder: patch.sortOrder,
           upgradeHint: patch.upgradeHint ?? null,

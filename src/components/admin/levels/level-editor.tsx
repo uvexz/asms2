@@ -70,15 +70,12 @@ export function LevelEditor({
   )
 
   function toggleDomain(
-    key: 'permanentDomainIds' | 'tempDomainIds',
+    key: 'permanentDomainIds' | 'tempDomainIds' | 'agentDomainIds',
     id: string,
   ) {
     setForm((prev) => {
       const list = prev[key]
-      const corruptedKey =
-        key === 'permanentDomainIds'
-          ? 'permanentDomainIdsCorrupted'
-          : 'tempDomainIdsCorrupted'
+      const corruptedKey = `${key}Corrupted` as const
       return {
         ...prev,
         [key]: list.includes(id)
@@ -104,7 +101,8 @@ export function LevelEditor({
     if (
       (form.permanentDomainIdsCorrupted &&
         form.permanentDomainIds.length === 0) ||
-      (form.tempDomainIdsCorrupted && form.tempDomainIds.length === 0)
+      (form.tempDomainIdsCorrupted && form.tempDomainIds.length === 0) ||
+      (form.agentDomainIdsCorrupted && form.agentDomainIds.length === 0)
     ) {
       toast.error(t('levelEditor.errCorrupted'))
       return
@@ -146,6 +144,7 @@ export function LevelEditor({
       description: form.description.trim() || null,
       permanentMailboxLimit: toNumber(form.permanentMailboxLimit, 0),
       tempCreatePerHour: toNumber(form.tempCreatePerHour, 20),
+      agentCreatePerHour: toNumber(form.agentCreatePerHour, 10),
       dailySendLimit: toNumber(form.dailySendLimit, 0),
       permanentPrefixMin,
       tempPrefixMin,
@@ -154,6 +153,7 @@ export function LevelEditor({
       permanentDomainIds:
         form.permanentDomainIds.length > 0 ? form.permanentDomainIds : null,
       tempDomainIds: form.tempDomainIds.length > 0 ? form.tempDomainIds : null,
+      agentDomainIds: form.agentDomainIds.length > 0 ? form.agentDomainIds : null,
       allowAttachments: form.allowAttachments,
       sortOrder: toNumber(form.sortOrder, 0),
       upgradeHint: form.upgradeHint.trim() || null,
@@ -234,6 +234,13 @@ export function LevelEditor({
                 onChange={(value) => patch({ dailySendLimit: value })}
               />
             </div>
+            <Input
+              label={t('levelEditor.agentPerHour')}
+              type="number"
+              hint={t('levelEditor.agentPerHourHint')}
+              value={form.agentCreatePerHour}
+              onChange={(value) => patch({ agentCreatePerHour: value })}
+            />
 
             <div className="flex flex-col gap-3 rounded-xl border border-border-button-default p-3">
               <span className="text-caption-1-semibold text-text-secondary">
@@ -286,6 +293,22 @@ export function LevelEditor({
                 options={domainOptions}
                 selected={form.tempDomainIds}
                 onToggle={(id) => toggleDomain('tempDomainIds', id)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-caption-1-semibold text-text-secondary">
+                {t('levelEditor.agentDomains')}
+              </span>
+              {form.agentDomainIdsCorrupted ? (
+                <p className="text-caption-1-regular text-text-error-primary">
+                  {t('levelEditor.domainCorrupted')}
+                </p>
+              ) : null}
+              <DomainPicker
+                options={domainOptions}
+                selected={form.agentDomainIds}
+                onToggle={(id) => toggleDomain('agentDomainIds', id)}
               />
             </div>
 

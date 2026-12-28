@@ -186,6 +186,7 @@ export const common = {
     mailboxKind: {
       permanent: 'Permanent mailbox',
       temp: 'Alias mailbox',
+      agent: 'Agent mailbox',
     },
     searchMail: 'Search mail for “{{query}}”',
     searchMailHint: 'Subject, sender, and body',

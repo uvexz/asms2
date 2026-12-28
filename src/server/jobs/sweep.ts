@@ -210,7 +210,7 @@ export async function sweep(): Promise<SweepStats> {
             lt(mailbox.deletedAt, tempDeleteCutoff),
           ),
           and(
-            eq(mailbox.kind, 'permanent'),
+            or(eq(mailbox.kind, 'permanent'), eq(mailbox.kind, 'agent')),
             lt(mailbox.deletedAt, permanentDeleteCutoff),
           ),
         ),

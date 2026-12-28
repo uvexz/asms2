@@ -42,6 +42,9 @@ export const settings = {
     permanentDescription: '永久有效，可正常收发',
     tempTitle: '别名邮箱（{{count}}）',
     tempDescription: '创建后 {{ttl}} 内收到任意邮件即永久保留，否则自动失效',
+    agentTitle: 'Agent 邮箱（{{count}}）',
+    agentDescription:
+      '由 API Key 创建，固定 agent- 前缀、长期有效；可在此查看、导出或删除，发件仅限 API。',
     noPermanent: '还没有主邮箱',
     noTemp: '还没有别名邮箱',
     loadMore: '加载更多邮箱',
@@ -420,6 +423,7 @@ export const settings = {
       '管理 API Key、查看接口文档，并在 Bitwarden 中使用 addy.io 兼容接口创建别名邮箱',
     navLabel: '本页导航',
     apiKeys: 'API Key',
+    agent: 'AI Agent',
     bitwarden: 'Bitwarden 集成',
     docs: 'API 文档',
   },
