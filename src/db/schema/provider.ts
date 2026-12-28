@@ -21,7 +21,6 @@ export const providerConfig = sqliteTable(
         'plunk',
         'reloop',
         'cloudflare',
-        'custom',
         'vps',
       ],
     })

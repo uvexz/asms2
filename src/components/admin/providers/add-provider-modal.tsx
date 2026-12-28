@@ -194,9 +194,7 @@ export function AddProviderModal({
                 hint={
                   meta.baseUrlHintKey
                     ? t(meta.baseUrlHintKey)
-                    : meta.needsBaseUrl
-                      ? t('providers.resendBaseUrlHint')
-                      : t('providers.optionalBaseUrlHint')
+                    : t('providers.optionalBaseUrlHint')
                 }
               />
             ) : null}

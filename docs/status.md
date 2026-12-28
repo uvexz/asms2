@@ -148,7 +148,7 @@
 
 - **测试**：恢复行为测试，改用 vitest（`bun run test`），CI 在 build 前执行。每个文件用独立的临时库，从零跑全部迁移。覆盖：配额原子预占/退款、软删复用、Svix 验签与防重放、幂等发送（重放、并发、429 同键重试、4xx、5xx 不确定）、Webhook 去重与路由、S3 签名（对齐 AWS 官方示例）、全文检索、会话归并。
 - **附件下载**：后台「附件存储」配置 S3 兼容存储（AWS S3 / R2 / MinIO / OSS），保存开启前做一次写-读-删探测，Secret 加密存储。`GET /api/attachments/:id` 校验归属后首次从服务商拉取并转存，之后返回 5 分钟预签名链接；可渲染类型（html/svg/js）强制按二进制下载。
-  - 支持：Resend / custom、UnitPost、Mailtrap、Reloop、Groundmail（按序号 `att_N` 对应，依赖取件顺序稳定）、AhaSend（附件只在 Webhook 里，开启存储后入站即转存，开启前的邮件补不回来）。
+  - 支持：Resend（含填了自定义 `apiBaseUrl` 的兼容网关）、UnitPost、Mailtrap、Reloop、Groundmail（按序号 `att_N` 对应，依赖取件顺序稳定）、AhaSend（附件只在 Webhook 里，开启存储后入站即转存，开启前的邮件补不回来）。
   - 不支持：Plunk（服务商不提供附件）。
   - **真实链路尚未联调**，上线前每家各收一封带附件邮件实测。
 - **全文检索**：`message_fts`（FTS5 trigram），索引主题、发件人、正文前 10 万字；本地和 Turso 都验证过可用（`scripts/probe-fts.ts`）。主题/发件人仍走 LIKE，查询 ≥3 字符时再并入正文 FTS；输入按短语转义，不暴露 MATCH 语法。清理任务删邮件时同步删索引，并兜底清理无对应邮件的孤儿索引行。

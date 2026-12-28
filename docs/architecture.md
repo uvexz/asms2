@@ -74,7 +74,7 @@ routes / components → server/fns → server/{mail,webhooks,jobs,telegram,push}
 
 运行时配置 `{ apiKey, apiBaseUrl?, accountId?, webhookSecret? }` 由 service 解密后传进来，适配器自己不读库、不读 env，所以测试时直接塞一份配置就能跑。
 
-七家完整服务商都在：`resend`、`unitpost`、`ahasend`、`groundmail`、`mailtrap`、`plunk`、`reloop`，外加 `custom`（复用 Resend 协议）；`cloudflare`（Cloudflare Email Routing）现阶段只收件，MIME 在服务端用 `postal-mime` 解析；`vps` 对接 VPS 独立 Go Agent，发件交 Agent 直连 MX，收件由 Agent 直接推原始 MIME，域名 API 与 DNS 验证也调 Agent（`publicHostname` 存在 `provider_config.externalAccountId`）。业务层只认 `kind` 和归一后的事件，不会冒出任何服务商私有字段名——这条是硬约束，破了就等于把适配层作废。
+七家完整服务商都在：`resend`、`unitpost`、`ahasend`、`groundmail`、`mailtrap`、`plunk`、`reloop`（`resend` 可通过 `apiBaseUrl` 接兼容 Resend 协议的网关）；`cloudflare`（Cloudflare Email Routing）现阶段只收件，MIME 在服务端用 `postal-mime` 解析；`vps` 对接 VPS 独立 Go Agent，发件交 Agent 直连 MX，收件由 Agent 直接推原始 MIME，域名 API 与 DNS 验证也调 Agent（`publicHostname` 存在 `provider_config.externalAccountId`）。业务层只认 `kind` 和归一后的事件，不会冒出任何服务商私有字段名——这条是硬约束，破了就等于把适配层作废。
 
 ## 3. 数据模型
 
@@ -140,7 +140,7 @@ erDiagram
   }
   provider_config {
     text id PK
-    text kind "resend|unitpost|ahasend|groundmail|mailtrap|plunk|reloop|cloudflare|custom|vps"
+    text kind "resend|unitpost|ahasend|groundmail|mailtrap|plunk|reloop|cloudflare|vps"
     text api_key_enc
   }
   domain {

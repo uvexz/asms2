@@ -21,7 +21,7 @@ import type {
 
 /**
  * Groundmail 只在「发信」上兼容 Resend：同为 `POST /emails` + Bearer + 同名字段，
- * 但验签头、入站取件、域名接口都不一样，所以是独立适配器而不是 custom（Resend 协议）变体。
+ * 但验签头、入站取件、域名接口都不一样，所以不能直接复用 Resend 适配器换 base URL。
  */
 const DEFAULT_BASE_URL = 'https://api.groundmail.dev'
 /** 官方要求签名时间戳 5 分钟内 */

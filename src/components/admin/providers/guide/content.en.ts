@@ -799,46 +799,4 @@ export const enGuides: ProviderGuideMap = {
       },
     ],
   },
-
-  custom: {
-    kind: 'custom',
-    title: 'Resend-compatible (Custom Gateway) Setup Guide',
-    summary:
-      'Reuses the Resend adapter with your custom base URL. Only use this for gateways that genuinely implement the Resend API and Svix webhook protocol.',
-    capabilities: ['Sending', 'Receiving', 'Domain API', 'Requires API Base URL'],
-    sections: [
-      {
-        id: 'fields',
-        title: 'Fields and compatibility boundary',
-        blocks: [
-          {
-            type: 'table',
-            headers: ['Field', 'What to enter'],
-            rows: [
-              ['API Key', 'Bearer API key issued by your custom gateway.'],
-              ['API Base URL', '**Required**: root URL of the Resend-compatible service, e.g. `https://mail.example.com` (no `/emails` suffix — appended automatically).'],
-            ],
-          },
-          {
-            type: 'callout',
-            tone: 'warning',
-            text: 'The gateway must support `POST /emails` for sending, `GET /emails/receiving/{id}` for fetching inbound bodies, Resend domain REST endpoints, and **Svix signature headers** (`svix-id` / `svix-timestamp` / `svix-signature`). Services like Groundmail that only resemble Resend on send must use their own type.',
-          },
-        ],
-      },
-      {
-        id: 'webhook',
-        title: 'Domains and Webhook',
-        blocks: [
-          {
-            type: 'list',
-            items: [
-              'Domain DNS flow is identical to Resend: create/auto-discover domains and click Verify after publishing records.',
-              'Webhook URL: `{origin}/api/webhooks/custom/<endpointId>`. Secret is the gateway\'s `whsec_...` Svix signing secret, pasted verbatim.',
-            ],
-          },
-        ],
-      },
-    ],
-  },
 }

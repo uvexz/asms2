@@ -30,10 +30,9 @@
 | `plunk`      | Plunk                    | ✅   | ✅   | ✅       | ✅      | [plunk.md](./docs/providers/plunk.md)           |
 | `reloop`     | Reloop                   | ✅   | ✅   | ✅       | ✅      | [reloop.md](./docs/providers/reloop.md)         |
 | `cloudflare` | Cloudflare Email Routing | —    | ✅   | —        | ✅      | [cloudflare.md](./docs/providers/cloudflare.md) |
-| `custom`     | 兼容网关                 | ✅   | ✅   | ✅       | ✅      | 自填 API 基地址，协议与 Resend 一致             |
 | `vps`        | VPS 自建（Go Agent）     | ✅   | ✅   | ✅       | ✅      | [vps.md](./docs/providers/vps.md)               |
 
-表中前七家都是完整实现，不是只做了发信。`custom` 给自建或第三方的 Resend 协议网关用：对得上 `POST /emails`、Svix 验签、`/emails/receiving/{id}` 就能接。`cloudflare`（Cloudflare Email Routing）现阶段只支持收件——管理后台生成 Worker 代码，管理员自行部署到 Cloudflare Workers 并配置 Email Routing，把来信推回本站 Webhook。`vps` 用于接入部署在 VPS 上的独立 Go Agent（`agent/` 目录单独编译打包）：Go 负责直连 MX 发件（带 DKIM/队列/退信状态回执）和监听 25 端口收信（自动域名与 DKIM/DNS 验证），再通过签名 Webhook 与主程序通信；主程序本身仍只走 HTTP，不内置 SMTP 服务端。
+表中前七家都是完整实现，不是只做了发信。`resend` 的 `API Base URL` 也可以指向自建或第三方的 Resend 协议网关：对得上 `POST /emails`、Svix 验签、`/emails/receiving/{id}` 就能接，回调地址使用 `/api/webhooks/resend/<endpointId>`。`cloudflare`（Cloudflare Email Routing）现阶段只支持收件——管理后台生成 Worker 代码，管理员自行部署到 Cloudflare Workers 并配置 Email Routing，把来信推回本站 Webhook。`vps` 用于接入部署在 VPS 上的独立 Go Agent（`agent/` 目录单独编译打包）：Go 负责直连 MX 发件（带 DKIM/队列/退信状态回执）和监听 25 端口收信（自动域名与 DKIM/DNS 验证），再通过签名 Webhook 与主程序通信；主程序本身仍只走 HTTP，不内置 SMTP 服务端。
 
 适配层就 `src/server/providers/types.ts` 一个接口。Webhook 进来先归一成 `inbound / status / ignored`，业务层不会碰到 `email_id`、`message.routing` 这类服务商私有字段。接新服务商就是加一个文件、注册一次。
 
@@ -70,7 +69,7 @@ Nginx、cron、备份回滚等都写在 [docs/deployment.md](./docs/deployment.m
 
 ## 技术栈
 
-TanStack Start（Vite + Nitro，`node-server`）· TanStack Router / Query · React 19 + BoardUI（Tailwind v4）· i18next（简体中文 / 繁體中文 / English）· Drizzle + libSQL（本地 SQLite / Turso）· Better Auth（密码、OAuth、OIDC、Passkey、API Key）。服务商适配层是自己写的 HTTP 客户端，只有 Resend 和 `custom` 用官方 SDK。
+TanStack Start（Vite + Nitro，`node-server`）· TanStack Router / Query · React 19 + BoardUI（Tailwind v4）· i18next（简体中文 / 繁體中文 / English）· Drizzle + libSQL（本地 SQLite / Turso）· Better Auth（密码、OAuth、OIDC、Passkey、API Key）。服务商适配层里只有 Resend 用官方 SDK，其余都是手写 HTTP 客户端。
 
 ## 文档
 

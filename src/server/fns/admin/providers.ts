@@ -62,7 +62,6 @@ const providerSchema = z.object({
     'plunk',
     'reloop',
     'cloudflare',
-    'custom',
     'vps',
   ]),
   label: z.string().min(1).max(60),

@@ -9,7 +9,7 @@ Groundmail 的发信接口长得像 Resend，适配器代码在 `src/server/prov
 - 域名：`POST /domains` 创建，`POST /domains/{id}` + `{ "action": "verify" }` 触发 DNS 检查。
 - 基地址：`https://api.groundmail.dev`（可在服务商配置里用 `API Base URL` 覆盖）。
 
-> 它**不是** Resend 协议的全兼容实现，所以走独立适配器，而不是「兼容 Resend 协议」的 `custom`：
+> 它**不是** Resend 协议的全兼容实现，所以走独立适配器，不能只改 `resend` 的基地址来接：
 > 验签是 Stripe 风格（`Groundmail-Signature`）而非 Svix，入站取件是 `/received-emails/{id}` 而非 `/emails/receiving/{id}`，域名接口是 `{ domain, records }` 包裹结构。三者直接换 base URL 都会失败。
 
 ## 2. 接入步骤

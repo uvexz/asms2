@@ -195,7 +195,7 @@ export const admin = {
     deleting: 'Deleting…',
     apiKeyRequired: 'Please enter an API Key',
     accountIdRequired: '{{label}} requires an Account ID',
-    baseUrlRequired: 'A custom gateway requires an API Base URL',
+    baseUrlRequired: 'API Base URL is required',
     added: 'Provider added',
     discoverFailedShort: 'Could not auto-discover domains: {{message}}',
     saveFailedNetwork: 'Save failed. Check your connection and try again.',
@@ -210,7 +210,6 @@ export const admin = {
       'The full secret cannot be viewed after saving; only the last four are shown',
     accountIdHint:
       'The account UUID from the AhaSend console → Settings, used to identify your account',
-    resendBaseUrlHint: 'Required: a Resend-compatible service URL',
     optionalBaseUrlHint:
       'Optional: leave blank for the official default; use this for self-hosted or proxy services',
     setDefault: 'Set as default sender',
@@ -968,13 +967,10 @@ export const admin = {
       'Enter an API Key (starts with rl_). For receiving, enable receiving on the domain, configure the MX provided by Reloop, and subscribe the webhook to email.received.',
     hintCloudflare:
       'Receive-only; no API key required. After adding it, use “Generate Worker code” to create an endpoint and deploy the code to Cloudflare, then route Email Routing mail to the Worker.',
-    hintCustom: 'API Base URL is required, e.g. https://mail.example.com',
     hintVps:
       'Self-hosted VPS Go Agent (send, receive, DNS verification). Use the Agent public HTTPS URL and API token, then sync the callback URL and signing secret under Deploy & sync.',
     placeholderApiKey: 'Paste API Key',
     placeholderMailtrap: 'Paste Mailtrap API Token',
-    labelResendCompatible: 'Resend-compatible',
-    nameCustomGateway: 'Custom gateway',
   },
   audit: {
     webhookCreate: 'Create webhook',

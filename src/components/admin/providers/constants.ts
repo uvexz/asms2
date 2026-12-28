@@ -49,15 +49,12 @@ export type ProviderKind =
   | 'plunk'
   | 'reloop'
   | 'cloudflare'
-  | 'custom'
   | 'vps'
 
 export const PROVIDER_KINDS: {
   id: ProviderKind
   label: string
-  labelKey?: TranslationKey<'admin'>
   name: string
-  nameKey?: TranslationKey<'admin'>
   keyPlaceholder: string
   keyPlaceholderKey?: TranslationKey<'admin'>
   hintKey: TranslationKey<'admin'>
@@ -138,16 +135,6 @@ export const PROVIDER_KINDS: {
     allowsBaseUrl: false,
     canSend: false,
     domainApi: false,
-  },
-  {
-    id: 'custom',
-    label: 'Resend-compatible',
-    labelKey: 'providersAdmin.labelResendCompatible',
-    name: 'Custom gateway',
-    nameKey: 'providersAdmin.nameCustomGateway',
-    keyPlaceholder: 're_...',
-    hintKey: 'providersAdmin.hintCustom',
-    needsBaseUrl: true,
   },
   {
     id: 'vps',

@@ -253,6 +253,13 @@
       "when": 1797866249939,
       "tag": "0035_white_baron_strucker",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1798459430702,
+      "tag": "0036_remove_custom_provider",
+      "breakpoints": true
     }
   ]
 }

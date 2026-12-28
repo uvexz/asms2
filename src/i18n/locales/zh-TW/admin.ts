@@ -190,7 +190,7 @@ export const admin = {
     deleting: '刪除中…',
     apiKeyRequired: '請填寫 API Key',
     accountIdRequired: '{{label}} 需要填寫 Account ID',
-    baseUrlRequired: '自訂閘道需要填寫 API Base URL',
+    baseUrlRequired: '請填寫 API Base URL',
     added: '服務商已新增',
     discoverFailedShort: '未能自動發現網域：{{message}}',
     saveFailedNetwork: '儲存失敗，請檢查網路後重試',
@@ -203,7 +203,6 @@ export const admin = {
     name: '名稱',
     keyHint: '儲存後不可檢視完整金鑰，僅顯示末四位',
     accountIdHint: 'AhaSend 後台 → 設定裡的帳號 UUID，用於辨識你的接入帳號',
-    resendBaseUrlHint: '必填：相容 Resend 協議的服務地址',
     optionalBaseUrlHint:
       '選填：留空則使用官方預設地址；使用自架或代理服務時可在此填寫',
     setDefault: '設為預設寄件服務商',
@@ -928,13 +927,10 @@ export const admin = {
       '填 API Key（rl_ 開頭）。收件需在網域開啟 receiving 並設定 Reloop 提供的 MX，同時在 Webhook 訂閱 email.received 事件即可接收完整郵件內容',
     hintCloudflare:
       '僅支援收件，無需 API Key；新增後在「產生 Worker 程式碼」裡建立端點、複製程式碼部署到 Cloudflare，並把 Email Routing 的來信轉給 Worker',
-    hintCustom: '必須填寫 API Base URL，例如 https://mail.example.com',
     hintVps:
       '自建 VPS Go Agent，支援收發與自動域名驗證。填 Agent 的公網 HTTPS 地址與 API Token；儲存後在「部署與同步」推送回呼地址和簽章金鑰。',
     placeholderApiKey: '貼上 API Key',
     placeholderMailtrap: '貼上 Mailtrap API Token',
-    labelResendCompatible: '相容 Resend 協議',
-    nameCustomGateway: '自訂閘道',
   },
   audit: {
     webhookCreate: '建立 Webhook',

@@ -819,46 +819,4 @@ export const zhTWGuides: ProviderGuideMap = {
       },
     ],
   },
-
-  custom: {
-    kind: 'custom',
-    title: '相容 Resend 協議（自訂閘道）接入指南',
-    summary:
-      '複用 Resend 適配器，只是把 API 基位址換成你填寫的閘道位址。適用於真正完整實作 Resend API 與 Svix 回呼協議的自建閘道或代理轉發服務。',
-    capabilities: ['支援發件', '支援收件', '支援網域 API', '必須填 API Base URL'],
-    sections: [
-      {
-        id: 'fields',
-        title: '欄位填寫與適用邊界',
-        blocks: [
-          {
-            type: 'table',
-            headers: ['表單欄位', '填寫說明'],
-            rows: [
-              ['API Key', '自訂閘道要求的 Bearer API Key（以你的閘道簽發為準）'],
-              ['API Base URL', '**必填**：相容 Resend 協議的服務根位址，例如 `https://mail.example.com`（不要帶 `/emails` 後綴）'],
-            ],
-          },
-          {
-            type: 'callout',
-            tone: 'warning',
-            text: '它要求閘道支援：`POST /emails` 發信、`GET /emails/receiving/{id}` 拉取入站內文、網域管理 REST 介面，以及 **Svix 風格簽章標頭**。Groundmail 這類只是欄位長得像 Resend 的服務請選它自己的類型。',
-          },
-        ],
-      },
-      {
-        id: 'webhook',
-        title: '網域與 Webhook',
-        blocks: [
-          {
-            type: 'list',
-            items: [
-              '網域與 DNS 流程與 Resend 一致：新增後自動發現/建立網域並回傳記錄，發布後按「驗證」。',
-              '端點回呼位址：`{origin}/api/webhooks/custom/<endpointId>`。簽章金鑰填閘道回傳的 `whsec_...`（Svix secret），原文貼回後台端點。',
-            ],
-          },
-        ],
-      },
-    ],
-  },
 }

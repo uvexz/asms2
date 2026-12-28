@@ -7,7 +7,6 @@ export type ProviderKind =
   | 'plunk'
   | 'reloop'
   | 'cloudflare'
-  | 'custom'
   | 'vps'
 
 export interface ProviderCapabilities {

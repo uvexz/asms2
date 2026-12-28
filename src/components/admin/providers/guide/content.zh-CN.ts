@@ -987,47 +987,4 @@ export const zhCNGuides: ProviderGuideMap = {
       },
     ],
   },
-
-  custom: {
-    kind: 'custom',
-    title: '兼容 Resend 协议（自定义网关）接入指南',
-    summary:
-      '复用 Resend 适配器，只是把 API 基地址换成你填写的网关地址。适用于真正完整实现了 Resend API 与 Svix 回调协议的自建网关或代理转发服务。',
-    capabilities: ['支持发件', '支持收件', '支持域名 API', '必须填 API Base URL'],
-    sections: [
-      {
-        id: 'fields',
-        title: '字段填写与适用边界',
-        blocks: [
-          {
-            type: 'table',
-            headers: ['表单字段', '填写说明'],
-            rows: [
-              ['API Key', '自定义网关要求的 Bearer API Key（通常形如 `re_...`，以你的网关签发为准）'],
-              ['API Base URL', '**必填**：兼容 Resend 协议的服务根地址，例如 `https://mail.example.com`（不要带 `/emails` 后缀，适配器会自己拼 `/emails`）'],
-            ],
-          },
-          {
-            type: 'callout',
-            tone: 'warning',
-            text: '只有「真兼容 Resend 协议」的服务才能选这一项。它要求网关支持：`POST /emails` 发信、`GET /emails/receiving/{id}` 拉取入站正文、域名管理 REST 接口，以及 **Svix 风格签名头**（`svix-id` / `svix-timestamp` / `svix-signature`）。Groundmail 这类只是字段长得像 Resend 的服务请选它自己的类型，填在这里会失败。',
-          },
-        ],
-      },
-      {
-        id: 'webhook',
-        title: '域名与 Webhook',
-        blocks: [
-          {
-            type: 'list',
-            items: [
-              '域名与 DNS 流程与 Resend 一致：添加后自动发现/创建域名并返回记录，发布后点「验证」。',
-              '端点回调地址：`{origin}/api/webhooks/custom/<endpointId>`（在服务商控制台配 Webhook 时把路径换成该地址）。',
-              '签名密钥填网关返回的 `whsec_...`（Svix secret），原文粘贴回后台端点。事件订阅 `email.received` 与常用投递状态事件即可。',
-            ],
-          },
-        ],
-      },
-    ],
-  },
 }
