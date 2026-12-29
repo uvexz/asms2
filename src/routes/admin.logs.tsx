@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { RiArrowRightSLine } from '@remixicon/react'
 
 import { Chip } from '#/components/base/badges/chip'
 import {
@@ -13,14 +14,26 @@ import { ErrorState } from '#/components/application/errors/error-state'
 import { Pagination } from '#/components/application/ui/pagination'
 import { EmptyHint, PageSection } from '#/components/admin/ui'
 import {
-  adminListAuditFn,
-  adminListUnroutedFn,
-  adminListWebhookEventsFn,
-} from '#/server/fns/admin'
+  WebhookEventDrawer,
+  formatDuration,
+  loadWebhookEventLogs,
+  webhookKindLabel,
+  webhookMailStatusLabel,
+  webhookOutcomeText,
+  webhookStatusColor,
+  webhookStatusLabel,
+} from '#/components/admin/webhook-event-drawer'
+import type {
+  WebhookLogRow,
+  WebhookStatusFilter,
+} from '#/components/admin/webhook-event-drawer'
+import { adminListAuditFn, adminListUnroutedFn } from '#/server/fns/admin'
 import { formatDateTime, unwrap } from '#/lib/api'
 import { auditActionKey } from '#/lib/audit-labels'
 import { queryKeys } from '#/lib/query-keys'
 import { pageHead } from '#/lib/page-title'
+import { cx } from '#/utils/cx'
+import { directionalIconClass } from '#/utils/directional-icon'
 import type { TranslationKey } from '#/i18n/types'
 
 export const Route = createFileRoute('/admin/logs')({
@@ -40,12 +53,16 @@ const TARGET_TYPE_KEYS: Partial<Record<string, TranslationKey<'admin'>>> = {
   webhook: 'logs.targetWebhook',
 }
 
-const WEBHOOK_STATUS_KEYS: Partial<Record<string, TranslationKey<'admin'>>> = {
-  processed: 'logs.webhookProcessed',
-  failed: 'logs.webhookFailed',
-  ignored: 'logs.webhookIgnored',
-  received: 'logs.webhookReceived',
-}
+const WEBHOOK_FILTERS: {
+  id: WebhookStatusFilter | 'all'
+  key: TranslationKey<'admin'>
+}[] = [
+  { id: 'all', key: 'logs.webhookFilterAll' },
+  { id: 'processed', key: 'logs.webhookProcessed' },
+  { id: 'failed', key: 'logs.webhookFailed' },
+  { id: 'ignored', key: 'logs.webhookIgnored' },
+  { id: 'received', key: 'logs.webhookReceived' },
+]
 
 const UNROUTED_REASON_KEYS: Partial<Record<string, TranslationKey<'admin'>>> = {
   unknown: 'logs.reasonUnknown',
@@ -70,15 +87,16 @@ function AdminLogs() {
   const { t, i18n } = useTranslation('admin')
   const [tab, setTab] = useState<Tab>('audit')
   const [offset, setOffset] = useState(0)
+  const [webhookFilter, setWebhookFilter] = useState<
+    WebhookStatusFilter | 'all'
+  >('all')
+  const [selectedWebhook, setSelectedWebhook] = useState<WebhookLogRow | null>(
+    null,
+  )
 
   function actionLabel(action: string) {
     const key = auditActionKey(action)
     return key ? t(key) : action
-  }
-
-  function webhookStatusLabel(status: string) {
-    const key = WEBHOOK_STATUS_KEYS[status]
-    return key ? t(key) : status
   }
 
   function unroutedReasonLabel(reason: string) {
@@ -94,10 +112,14 @@ function AdminLogs() {
     staleTime: 5_000,
   })
   const events = useQuery({
-    queryKey: queryKeys.admin.webhookEvents(offset),
-    queryFn: async () =>
-      unwrap(
-        await adminListWebhookEventsFn({ data: { limit: PAGE_SIZE, offset } }),
+    queryKey: queryKeys.admin.webhookEvents(
+      offset,
+      webhookFilter === 'all' ? undefined : webhookFilter,
+    ),
+    queryFn: () =>
+      loadWebhookEventLogs(
+        offset,
+        webhookFilter === 'all' ? undefined : webhookFilter,
       ),
     enabled: tab === 'webhook',
     staleTime: 5_000,
@@ -146,6 +168,34 @@ function AdminLogs() {
           </SegmentedControl>
         }
       >
+        {tab === 'webhook' ? (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              selectedKeys={[webhookFilter]}
+              onSelectionChange={(keys) => {
+                const next = Array.from(keys)[0]
+                if (
+                  next === 'all' ||
+                  next === 'processed' ||
+                  next === 'failed' ||
+                  next === 'ignored' ||
+                  next === 'received'
+                ) {
+                  setWebhookFilter(next)
+                  setOffset(0)
+                }
+              }}
+              aria-label={t('logs.webhookFilterAria')}
+            >
+              {WEBHOOK_FILTERS.map((item) => (
+                <SegmentedControlItem key={item.id} id={item.id}>
+                  {t(item.key)}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+          </div>
+        ) : null}
+
         {active.isLoading ? (
           <div className="flex justify-center py-8">
             <Spinner className="size-5" />
@@ -207,34 +257,113 @@ function AdminLogs() {
                 : null}
 
               {tab === 'webhook'
-                ? events.data?.rows.map((row) => (
-                    <div
-                      key={row.id}
-                      className="flex items-center justify-between gap-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-body-regular text-text-primary">
-                          {row.type}
-                        </p>
-                        <p className="truncate text-caption-1-regular text-text-tertiary">
-                          {formatDateTime(row.receivedAt, i18n.language)}
-                          {row.error ? ` · ${row.error}` : ''}
-                        </p>
+                ? events.data?.rows.map((row) => {
+                    const isInbound = row.summary.kind === 'inbound'
+                    const title = isInbound
+                      ? row.summary.subject || t('logs.noSubject')
+                      : row.summary.kind === 'status' && row.summary.mailStatus
+                        ? `${t('logs.webhookKindStatus')} · ${webhookMailStatusLabel(row.summary.mailStatus, t)}`
+                        : row.type
+                    const duration =
+                      row.processedAt !== null
+                        ? formatDuration(row.processedAt - row.receivedAt)
+                        : null
+
+                    return (
+                      <div key={row.id} className="py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedWebhook(row)}
+                          className="flex w-full items-start justify-between gap-3 rounded-lg text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                        >
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Chip variant="caption" color="gray">
+                                {webhookKindLabel(row.summary.kind, t)}
+                              </Chip>
+                              <p className="truncate text-body-regular text-text-primary">
+                                {title}
+                              </p>
+                            </div>
+
+                            {isInbound ? (
+                              <p
+                                className="truncate text-caption-1-regular text-text-tertiary"
+                                dir="ltr"
+                              >
+                                {row.summary.from ?? '—'}
+                                {' → '}
+                                {row.summary.to.length > 0
+                                  ? row.summary.to.join(', ')
+                                  : '—'}
+                              </p>
+                            ) : null}
+
+                            {row.summary.kind === 'status' &&
+                            row.summary.providerMessageId ? (
+                              <p
+                                className="truncate font-mono text-caption-1-regular text-text-tertiary"
+                                dir="ltr"
+                              >
+                                {row.summary.providerMessageId}
+                              </p>
+                            ) : null}
+
+                            <p className="text-caption-1-medium text-text-secondary">
+                              {webhookOutcomeText(row, t)}
+                            </p>
+
+                            <p className="flex flex-wrap items-center gap-x-1.5 text-caption-2-regular text-text-tertiary">
+                              <span>
+                                {row.endpointLabel ??
+                                  row.providerLabel ??
+                                  row.endpointId}
+                              </span>
+                              <span>·</span>
+                              <span>
+                                {formatDateTime(row.receivedAt, i18n.language)}
+                              </span>
+                              {duration ? (
+                                <>
+                                  <span>·</span>
+                                  <span>{duration}</span>
+                                </>
+                              ) : null}
+                              {row.attempts > 1 ? (
+                                <>
+                                  <span>·</span>
+                                  <span>
+                                    {t('logs.webhookAttemptsValue', {
+                                      count: row.attempts,
+                                    })}
+                                  </span>
+                                </>
+                              ) : null}
+                            </p>
+
+                            {row.error ? (
+                              <p className="break-all text-caption-1-regular text-text-error-primary">
+                                {row.error}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Chip color={webhookStatusColor(row.status)}>
+                              {webhookStatusLabel(row.status, t)}
+                            </Chip>
+                            <RiArrowRightSLine
+                              className={cx(
+                                'size-4 text-foreground-icon-tertiary',
+                                directionalIconClass(RiArrowRightSLine),
+                              )}
+                              aria-hidden
+                            />
+                          </div>
+                        </button>
                       </div>
-                      <Chip
-                        className="shrink-0"
-                        color={
-                          row.status === 'processed'
-                            ? 'lime'
-                            : row.status === 'failed'
-                              ? 'rose'
-                              : 'gray'
-                        }
-                      >
-                        {webhookStatusLabel(row.status)}
-                      </Chip>
-                    </div>
-                  ))
+                    )
+                  })
                 : null}
 
               {tab === 'unrouted'
@@ -287,6 +416,12 @@ function AdminLogs() {
           </>
         ) : null}
       </PageSection>
+
+      <WebhookEventDrawer
+        event={selectedWebhook}
+        isOpen={selectedWebhook !== null}
+        onClose={() => setSelectedWebhook(null)}
+      />
     </div>
   )
 }

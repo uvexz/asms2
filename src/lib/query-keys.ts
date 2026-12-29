@@ -72,8 +72,8 @@ export const queryKeys = {
         ['admin', 'mailboxes', filters] as const,
     },
     audit: (offset: number) => ['admin', 'audit', offset] as const,
-    webhookEvents: (offset: number) =>
-      ['admin', 'webhook-events', offset] as const,
+    webhookEvents: (offset: number, status?: string) =>
+      ['admin', 'webhook-events', offset, status ?? 'all'] as const,
     unrouted: (offset: number) => ['admin', 'unrouted', offset] as const,
     domains: ['admin', 'domains'] as const,
     providers: ['admin', 'providers'] as const,

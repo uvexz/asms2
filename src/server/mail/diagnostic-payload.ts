@@ -8,8 +8,8 @@ import type {
 /**
  * 诊断载荷脱敏：`unrouted_message.payload_json` 与 `webhook_event.payload_json`。
  *
- * 这两列只写不读（管理端只取 from / to / subject / reason / type / status / error），
- * 纯粹是排查用的快照。但直接 `JSON.stringify` 会把三类不该落库的东西一起写进去：
+ * `unrouted_message.payload_json` 只写不读；`webhook_event.payload_json` 供管理后台
+ * 「系统日志 → Webhook」详情抽屉展示排查快照。直接 `JSON.stringify` 会把三类不该落库的东西一起写进去：
  *
  *   - 服务商随事件带来的原始 HTML（未净化，AhaSend 路由事件的 `html_body`）；
  *   - 正文纯文本；
@@ -17,7 +17,7 @@ import type {
  *     却会随 `data.attachments` 原样序列化进 payload。
  *
  * 与 `message_body` 的「原文不落库」原则保持一致：正文只留长度，附件只留元数据。
- * 一旦将来管理端加「查看载荷」功能，这里是唯一的净化点。
+ * 这里是对外展示前的唯一净化点，新增字段时同样必须在这里裁剪。
  */
 
 function attachmentDiagnostic(meta: InboundAttachmentMeta) {

@@ -117,6 +117,8 @@ export const webhookEvent = sqliteTable(
       .notNull()
       .default('received'),
     error: text('error'),
+    /** 业务处理结果摘要 JSON（入库 messageId / 未投递原因 / 状态回写结果等），不含正文 */
+    outcome: text('outcome'),
     attempts: integer('attempts').notNull().default(1),
     receivedAt: integer('received_at', { mode: 'timestamp' })
       .default(sql`(unixepoch())`)

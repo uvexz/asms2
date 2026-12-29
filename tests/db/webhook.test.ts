@@ -104,9 +104,100 @@ describe('Webhook 处理', () => {
   it('入站邮件入库并标记 processed', async () => {
     await deliver(inbound('e1', 'pm1'))
     expect(await count('message')).toBe(1)
-    const ev = (await client.execute('SELECT status FROM webhook_event'))
-      .rows[0]
+    const ev = (
+      await client.execute(
+        'SELECT status, outcome, payload_json FROM webhook_event',
+      )
+    ).rows[0]
     expect(ev.status).toBe('processed')
+    const outcome = JSON.parse(String(ev.outcome)) as {
+      status: string
+      messageId: string
+    }
+    expect(outcome.status).toBe('stored')
+    expect(outcome.messageId).toBeTruthy()
+    // 诊断快照保留发件/主题等摘要供后台日志展示
+    const snapshot = JSON.parse(String(ev.payload_json)) as {
+      data: { from: string; subject: string }
+    }
+    expect(snapshot.data.from).toBe('alice@example.com')
+    expect(snapshot.data.subject).toBe('hello')
+  })
+
+  it('未投递入站事件记录 unrouted 结果与原因', async () => {
+    await deliver(inbound('e_unr', 'pm_unr', 'nobody@t.local'))
+    const ev = (
+      await client.execute('SELECT status, outcome FROM webhook_event')
+    ).rows[0]
+    expect(ev.status).toBe('processed')
+    expect(JSON.parse(String(ev.outcome))).toEqual({
+      status: 'unrouted',
+      reason: 'unknown',
+    })
+  })
+
+  it('出站状态事件记录回写结果；找不到本地邮件时记录 message_not_found 与完成时间', async () => {
+    const deliveredBody = JSON.stringify({
+      eventId: 'e_st1',
+      type: 'email.delivered',
+      kind: 'status',
+      data: { providerMessageId: 'pm_missing_out', status: 'delivered' },
+    })
+    await deliver(deliveredBody)
+    const ev = (
+      await client.execute(
+        "SELECT status, error, outcome, processed_at FROM webhook_event WHERE provider_event_id = 'e_st1'",
+      )
+    ).rows[0]
+    expect(ev.status).toBe('ignored')
+    expect(ev.error).toBe('message_not_found')
+    expect(ev.processed_at).not.toBeNull()
+    expect(JSON.parse(String(ev.outcome))).toEqual({
+      status: 'ignored',
+      reason: 'message_not_found',
+    })
+
+    // 已存在的出站邮件：状态正常回写
+    await client.execute({
+      sql: `INSERT INTO message (id, user_id, mailbox_id, provider_config_id, provider_message_id, direction, from_address, to_json, subject, status, received_at)
+            VALUES ('msg_out1', ?, ?, ?, 'pm_out_ok', 'outbound', 'inbox@t.local', '["to@x.com"]', 'hi', 'sent', unixepoch())`,
+      args: [TEST_USER, MAILBOX, TEST_PROVIDER],
+    })
+    const okBody = JSON.stringify({
+      eventId: 'e_st2',
+      type: 'email.delivered',
+      kind: 'status',
+      data: { providerMessageId: 'pm_out_ok', status: 'delivered' },
+    })
+    await deliver(okBody)
+    const okEv = (
+      await client.execute(
+        "SELECT status, outcome FROM webhook_event WHERE provider_event_id = 'e_st2'",
+      )
+    ).rows[0]
+    expect(okEv.status).toBe('processed')
+    expect(JSON.parse(String(okEv.outcome))).toEqual({
+      status: 'updated',
+      mailStatus: 'delivered',
+    })
+  })
+
+  it('无关事件忽略时记录 event_kind_ignored 结果', async () => {
+    const body = JSON.stringify({
+      eventId: 'e_ign1',
+      type: 'email.opened',
+      kind: 'ignored',
+      data: { email_id: 'x' },
+    })
+    await deliver(body)
+    const ev = (
+      await client.execute('SELECT status, outcome FROM webhook_event')
+    ).rows[0]
+    expect(ev.status).toBe('ignored')
+    expect(JSON.parse(String(ev.outcome))).toEqual({
+      status: 'ignored',
+      reason: 'event_kind_ignored',
+    })
   })
 
   it('同一事件重投只入库一次', async () => {
@@ -341,6 +432,15 @@ describe('Webhook 处理', () => {
       )
     ).rows[0]
     expect(row).toMatchObject({ status: 'ignored', error: 'retry_exhausted' })
+    const outcomeRow = (
+      await client.execute(
+        "SELECT outcome FROM webhook_event WHERE id = 'ev_retry'",
+      )
+    ).rows[0]
+    expect(JSON.parse(String(outcomeRow.outcome))).toEqual({
+      status: 'ignored',
+      reason: 'retry_exhausted',
+    })
   })
 
   it('端点未配置签名密钥 → 401，避免服务商无限重试', async () => {

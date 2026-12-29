@@ -2,13 +2,25 @@ import { createServerFn } from '@tanstack/react-start'
 import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '#/db/client'
-import { auditLog, unroutedMessage, user, webhookEvent } from '#/db/schema'
+import {
+  auditLog,
+  providerConfig,
+  unroutedMessage,
+  user,
+  webhookEndpoint,
+  webhookEvent,
+} from '#/db/schema'
+import { parseWebhookOutcome, parseWebhookPayloadJson } from '#/lib/webhook-log'
 import { requireAdmin } from '#/server/auth/guards'
 import { attempt } from '#/server/errors'
 
 const logQuerySchema = z.object({
   limit: z.number().int().min(1).max(200).optional(),
   offset: z.number().int().min(0).max(100_000).optional(),
+})
+
+const webhookLogQuerySchema = logQuerySchema.extend({
+  status: z.enum(['received', 'processed', 'ignored', 'failed']).optional(),
 })
 
 export const adminListAuditFn = createServerFn({ method: 'POST' })
@@ -44,7 +56,7 @@ export const adminListAuditFn = createServerFn({ method: 'POST' })
   )
 
 export const adminListWebhookEventsFn = createServerFn({ method: 'POST' })
-  .validator((data: unknown) => logQuerySchema.parse(data ?? {}))
+  .validator((data: unknown) => webhookLogQuerySchema.parse(data ?? {}))
   .handler(async ({ data }) =>
     attempt(async () => {
       await requireAdmin()
@@ -56,18 +68,42 @@ export const adminListWebhookEventsFn = createServerFn({ method: 'POST' })
           type: webhookEvent.type,
           status: webhookEvent.status,
           error: webhookEvent.error,
+          outcome: webhookEvent.outcome,
+          payloadJson: webhookEvent.payloadJson,
+          attempts: webhookEvent.attempts,
+          providerEventId: webhookEvent.providerEventId,
           receivedAt: webhookEvent.receivedAt,
+          processedAt: webhookEvent.processedAt,
+          endpointId: webhookEvent.endpointId,
+          endpointLabel: webhookEndpoint.label,
+          providerKind: providerConfig.kind,
+          providerLabel: providerConfig.label,
         })
         .from(webhookEvent)
+        .leftJoin(
+          webhookEndpoint,
+          eq(webhookEndpoint.id, webhookEvent.endpointId),
+        )
+        .leftJoin(
+          providerConfig,
+          eq(providerConfig.id, webhookEvent.providerConfigId),
+        )
+        .where(data.status ? eq(webhookEvent.status, data.status) : undefined)
         .orderBy(desc(webhookEvent.receivedAt))
         .limit(limit + 1)
         .offset(offset)
       const hasMore = rows.length > limit
       return {
-        rows: (hasMore ? rows.slice(0, limit) : rows).map((row) => ({
-          ...row,
-          receivedAt: row.receivedAt.getTime(),
-        })),
+        rows: (hasMore ? rows.slice(0, limit) : rows).map(
+          ({ payloadJson, outcome, ...row }) => ({
+            ...row,
+            payloadJson,
+            receivedAt: row.receivedAt.getTime(),
+            processedAt: row.processedAt ? row.processedAt.getTime() : null,
+            outcome: parseWebhookOutcome(outcome),
+            summary: parseWebhookPayloadJson(payloadJson).summary,
+          }),
+        ),
         hasMore,
       }
     }),

@@ -17,6 +17,7 @@ import { AppError, logError } from '#/server/errors'
 import { publishUserEvent } from '#/server/events/bus'
 import { ingestInbound } from '#/server/mail/ingest'
 import type { BackgroundRunner } from '#/server/mail/ingest'
+import type { WebhookOutcome } from '#/lib/webhook-log'
 import { webhookEventDiagnostic } from '#/server/mail/diagnostic-payload'
 import { getProvider } from '#/server/providers'
 import type {
@@ -188,6 +189,10 @@ async function claimEvent(params: {
       .set({
         status: 'ignored',
         error: 'retry_exhausted',
+        outcome: JSON.stringify({
+          status: 'ignored',
+          reason: 'retry_exhausted',
+        } satisfies WebhookOutcome),
         processedAt: new Date(),
       })
       .where(
@@ -220,6 +225,7 @@ async function claimEvent(params: {
       type: event.type,
       payloadJson,
       error: null,
+      outcome: null,
       processedAt: null,
       // 刷新时间戳，作为本次处理的「心跳」，供下一次判断是否卡死
       receivedAt: new Date(),
@@ -411,11 +417,15 @@ async function handleEvent(params: {
   // 显式再绑一次：闭包里用不到上一层的收窄结果
   const eventRowId = claim.id
 
-  async function markProcessed() {
+  async function markProcessed(outcome?: WebhookOutcome) {
     await db.batch([
       db
         .update(webhookEvent)
-        .set({ status: 'processed', processedAt: new Date() })
+        .set({
+          status: 'processed',
+          outcome: outcome ? JSON.stringify(outcome) : null,
+          processedAt: new Date(),
+        })
         .where(eq(webhookEvent.id, eventRowId)),
       db
         .update(webhookEndpoint)
@@ -436,7 +446,13 @@ async function handleEvent(params: {
         data: event.data,
         background: params.background,
       })
-      await markProcessed()
+      await markProcessed(
+        outcome.status === 'stored'
+          ? { status: 'stored', messageId: outcome.messageId }
+          : outcome.status === 'unrouted'
+            ? { status: 'unrouted', reason: outcome.reason }
+            : { status: 'duplicate' },
+      )
       return { outcome }
     }
 
@@ -457,7 +473,15 @@ async function handleEvent(params: {
         )
         await db
           .update(webhookEvent)
-          .set({ status: 'ignored', error: 'message_not_found' })
+          .set({
+            status: 'ignored',
+            error: 'message_not_found',
+            outcome: JSON.stringify({
+              status: 'ignored',
+              reason: 'message_not_found',
+            } satisfies WebhookOutcome),
+            processedAt: new Date(),
+          })
           .where(eq(webhookEvent.id, eventRowId))
         return { status: 'ignored' }
       }
@@ -471,13 +495,20 @@ async function handleEvent(params: {
           logError('[webhook] complaint handling failed:', error)
         }
       }
-      await markProcessed()
+      await markProcessed({ status: outcome, mailStatus: event.data.status })
       return { status: outcome }
     }
 
     await db
       .update(webhookEvent)
-      .set({ status: 'ignored', processedAt: new Date() })
+      .set({
+        status: 'ignored',
+        outcome: JSON.stringify({
+          status: 'ignored',
+          reason: 'event_kind_ignored',
+        } satisfies WebhookOutcome),
+        processedAt: new Date(),
+      })
       .where(eq(webhookEvent.id, eventRowId))
     return { ignored: true }
   } catch (error) {

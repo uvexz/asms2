@@ -86,7 +86,7 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
 - `apikey(key)`：API Key 校验，避免全表扫描。
 - `session(expires_at)`、`verification(expires_at)`：过期会话与验证记录清理。
 - `daily_usage(user_id, usage_date)` UNIQUE、`(usage_date)`：配额 UPSERT 与历史清理。
-- `webhook_event(endpoint_id, provider_event_id)` UNIQUE：重复事件去重。
+- `webhook_event(endpoint_id, provider_event_id)` UNIQUE：重复事件去重。`outcome` 列存结构化业务处理结果 JSON（`stored`/`unrouted`/`duplicate`/`updated`/`exists`/`ignored` 及对应 messageId、原因或 mailStatus），`payload_json` 存脱敏诊断快照；两者均供「系统日志 → Webhook」展示。
 - `unrouted_message(provider_message_id)`：墓碑查重。
 - `user_level(name)` UNIQUE、`(auto_upgrade_level_id)`：等级名唯一；删等级前清理指向它的自动升级配置。
 - `level_upgrade_code(code)` UNIQUE：兑换按码定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。

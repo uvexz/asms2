@@ -207,7 +207,7 @@ erDiagram
 | 表                 | 关键字段                                                                                                           | 说明                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
 | `daily_usage`      | userId, usageDate, sentCount, receivedCount，UK(userId,usageDate)                                                  | 日发件配额计数                    |
-| `webhook_event`    | endpointId, providerEventId, type, status, payloadJson，UK(endpointId,eventId)                                     | 幂等去重 + 死信                   |
+| `webhook_event`    | endpointId, providerEventId, type, status, payloadJson, outcome, attempts，UK(endpointId,eventId)                  | 幂等去重 + 死信 + 处理结果留痕    |
 | `unrouted_message` | providerMessageId, from, to, subject, reason(`unknown/expired/domain_disabled/mailbox_disabled/provider_mismatch`) | 无法投递的墓碑，默认保留 7 天     |
 | `audit_log`        | actorUserId, action, targetType, targetId, metaJson, ip, ua                                                        | 管理操作审计                      |
 | `user_activity`    | userId, action, detailJson, ip, ua                                                                                 | 用户操作流水，180 天保留          |
@@ -484,7 +484,7 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 ## 7. 安全要点
 
 - **XSS**：三道都得在——入库前 `sanitize-html` 白名单净化、渲染放进 sandbox iframe、再叠一层 CSP。少一道就等着账号被端。净化除了标签/属性白名单，还要给 `style` 加属性白名单（`position` / `z-index` / `transform` / 背景图一律丢），否则能在 iframe 里做全屏遮罩做视觉钓鱼。
-- **原文不落库**：`message_body` 只存净化后的 HTML；`unrouted_message` / `webhook_event` 的 `payload_json` 是只写不读的排查快照，落库前走 `diagnostic-payload.ts` 脱敏（正文只留长度、附件只留元数据）。
+- **原文不落库**：`message_body` 只存净化后的 HTML；`unrouted_message` / `webhook_event` 的 `payload_json` 是落库前经 `diagnostic-payload.ts` 脱敏的排查快照（正文只留长度、附件只留元数据）。`webhook_event.payload_json` 与 `outcome`（业务处理结果：入库 messageId / 未投递原因 / 去重 / 出站状态回写 / 忽略原因）会在管理后台「系统日志 → Webhook」列表与详情抽屉中展示；`unrouted_message.payload_json` 仍只写不读。
 - **管理面**：Better Auth 的 `admin()` 插件权限面清零 —— `/api/auth/admin/*` 全部端点对任何角色 403，管理操作只走 `src/server/fns/admin/*`（带 `requireAdmin` + 审计 + 「不能降级/封禁自己」「至少保留一个未封禁管理员」）。`getFreshSession()` 额外拒绝 `impersonatedBy` 非空的会话。
 - **密钥**：AES-256-GCM，IV 和 tag 跟密文一起存。`SECRET_ENCRYPTION_KEY` 丢了，库里所有服务商 Key、OAuth Secret 都得重录，没有后门。
 - **CSRF**：Better Auth 自带；自己写的写接口要额外校验来源。
