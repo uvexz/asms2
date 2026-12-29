@@ -476,7 +476,8 @@ Better Auth 的 `emailAndPassword` / `socialProviders` / 插件列表在实例�
 
 - 一律优先使用 `src/components/` 下的 BoardUI 组件；缺件先 `npx boardui@latest add <name>`，不手写替代品。
 - 没有现成件的「邮箱列表 / 邮件行 / 阅读器」由 BoardUI 原语组合，只用语义 token 与复合排版类。
-- 正文渲染在 `sandbox` iframe 中，默认禁止远程图片（可手动加载）。
+- 正文渲染在 `sandbox` iframe 中（`sandbox="allow-popups allow-popups-to-escape-sandbox"`，不开 `allow-scripts`），默认禁止远程图片（可手动加载）。
+- **`mailto:` 链接本站内接管**：`/mail` 下普通 DOM 的 `mailto:` 左键点击由 `MailShell` 拦截并直接调 `openCompose`（`⌘/Ctrl` 等修饰键或中键点击仍走系统邮件客户端）；邮件 HTML 沙箱内无法跑脚本，改由 `src/lib/mailto.ts` 的 `rewriteMailtoLinksInHtml` 在 `buildSrcDoc` 时把 `<a href="mailto:...">` 重写到同源静态桥接页 `/mailto-bridge.html`（脚本外置在 `/mailto-bridge.js` 以符合 CSP `script-src 'self'`）。桥接页在弹出的新标签页里用 `BroadcastChannel`（`asms2-mailto`，降级 `localStorage` 事件 + id 去重）把解析好的 `to/cc/bcc/subject/text` 发回已挂载的 `MailShell` 并尝试 `window.close()`；若浏览器拒绝自动关页，页面保留「前往邮箱 / 关闭此页」入口。公开页（`/terms`、`/privacy`）的联系邮箱不拦截。
 - 写信正文默认 Markdown（`src/lib/markdown.ts`）：解析一次同时产出邮件 HTML 与纯文本，预览与发送共用同一份结果；单换行按硬换行、裸链接自动成链、原始 HTML 转义。纯文本模式回落到原来的 `textToHtml`。
 - 写信窗口（`src/components/mail/compose-window.tsx`）的收件人是 `TagGroup` chips，输入逗号/分号/回车即确认；抄送、密送按需展开。格式工具栏收在底栏的字体按钮里，纯文本模式与预览在「更多选项」/眼睛按钮切换。`⌘/Ctrl+Enter` 发送。
 - 本机草稿按写信窗口 id 分别保存在 `localStorage`（`compose/draft-store.ts`），同一个用户可同时存在多份草稿；回复/转发窗口同样会保存，附件内容不落本机。旧版单草稿键会在首次读取时迁移。关闭 / 最小化会立即 flush 当前草稿。

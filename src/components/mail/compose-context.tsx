@@ -4,6 +4,7 @@ export interface ComposeOptions {
   fromMailboxId?: string
   to?: string
   cc?: string
+  bcc?: string
   subject?: string
   /** 预填正文（回复引用 / 转发原文） */
   text?: string

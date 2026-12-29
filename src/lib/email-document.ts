@@ -1,8 +1,12 @@
+import { rewriteMailtoLinksInHtml } from '#/lib/mailto'
+
 /**
  * 邮件 HTML 的沙盒 iframe 文档。阅读页与写信预览共用同一份：
  * 收件人看到的样子和本机预览用同一套排版，预览才不会骗人。
  *
  * 远程图片默认全部拦截（追踪像素），只有用户点「显示图片」才放行。
+ * mailto: 链接重写到同源桥接页，点击后在本站写信窗口预填收件信息，
+ * 不跳转外部邮件客户端；沙箱本身仍不开放 allow-scripts。
  */
 export function buildSrcDoc(html: string, allowRemoteImages: boolean) {
   const imgSrc = allowRemoteImages
@@ -16,5 +20,5 @@ export function buildSrcDoc(html: string, allowRemoteImages: boolean) {
   img{max-width:100%;height:auto;} table{max-width:100%;border-collapse:collapse;}
   a{color:#185fa5;} blockquote{margin:0;padding-left:12px;border-left:3px solid #e5e7eb;color:#4b5563;}
   pre{white-space:pre-wrap;word-break:break-word;}
-</style></head><body>${html}</body></html>`
+</style></head><body>${rewriteMailtoLinksInHtml(html)}</body></html>`
 }

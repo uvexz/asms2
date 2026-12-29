@@ -44,6 +44,11 @@ import { queryKeys } from '#/lib/query-keys'
 import type { MailboxView } from '#/server/mail/mailbox'
 import { removeMailboxFn } from '#/server/fns/mail'
 import { localizeError } from '#/i18n/errors'
+import {
+  MAILTO_BRIDGE_CHANNEL,
+  MAILTO_BRIDGE_STORAGE_KEY,
+  parseMailtoHref,
+} from '#/lib/mailto'
 
 import { ComposeWindow } from './compose-window'
 import type { ComposeSeed } from './compose/compose-types'
@@ -71,6 +76,24 @@ interface ComposeSession {
   seed: ComposeSeed
   minimized: boolean
   fullscreen: boolean
+}
+
+/** 从桥接消息里只挑白名单字符串字段，避免跨标签消息夹带异常结构。 */
+function toBridgeComposeOptions(value: unknown): ComposeOptions | null {
+  if (!value || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  const options: ComposeOptions = {}
+  for (const key of ['to', 'cc', 'bcc', 'subject', 'text'] as const) {
+    const item = record[key]
+    if (typeof item === 'string' && item.trim()) options[key] = item
+  }
+  return options.to ||
+    options.cc ||
+    options.bcc ||
+    options.subject ||
+    options.text
+    ? options
+    : null
 }
 
 const FOLDERS = [
@@ -362,7 +385,12 @@ export function MailShell({ children }: { children: ReactNode }) {
       const value = options ?? {}
       const current = composeSessionsRef.current
       const prefilled = Boolean(
-        value.to || value.cc || value.subject || value.text || value.inReplyTo,
+        value.to ||
+        value.cc ||
+        value.bcc ||
+        value.subject ||
+        value.text ||
+        value.inReplyTo,
       )
       let id: string = crypto.randomUUID()
       let seed: ComposeSeed
@@ -372,6 +400,7 @@ export function MailShell({ children }: { children: ReactNode }) {
           fromId: value.fromMailboxId,
           to: value.to,
           cc: value.cc,
+          bcc: value.bcc,
           subject: value.subject,
           text: value.text,
           inReplyTo: value.inReplyTo,
@@ -476,6 +505,75 @@ export function MailShell({ children }: { children: ReactNode }) {
     const intent = consumeMailIntent()
     if (intent === 'compose') openCompose()
     if (intent === 'create-mailbox') setCreateOpen(true)
+  }, [openCompose])
+
+  // 接管 /mail 下普通 DOM 的 mailto: 左键点击（如公告里的联系方式）。
+  // 带修饰键或中键点击不拦截，仍走系统默认邮件客户端。
+  useEffect(() => {
+    function onDocumentClick(event: MouseEvent) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return
+      }
+      const node = event.target
+      if (!(node instanceof Element)) return
+      const href = node.closest('a[href]')?.getAttribute('href')
+      if (!href || !/^mailto:/i.test(href.trim())) return
+      const options = parseMailtoHref(href)
+      if (!options) return
+      event.preventDefault()
+      openCompose(options)
+    }
+    document.addEventListener('click', onDocumentClick)
+    return () => document.removeEventListener('click', onDocumentClick)
+  }, [openCompose])
+
+  // 邮件正文沙箱 iframe 不开 allow-scripts，无法直接 postMessage 点链接事件；
+  // 链接被重写到同源静态桥接页后，由桥接页通过 BroadcastChannel 把预填参数发回来。
+  useEffect(() => {
+    const seenIds = new Set<string>()
+    function accept(raw: unknown) {
+      if (!raw || typeof raw !== 'object') return
+      const data = raw as Record<string, unknown>
+      if (data.type !== 'compose') return
+      if (typeof data.id === 'string') {
+        if (seenIds.has(data.id)) return
+        seenIds.add(data.id)
+        if (seenIds.size > 200) {
+          const oldest = seenIds.values().next().value
+          if (oldest) seenIds.delete(oldest)
+        }
+      }
+      const options = toBridgeComposeOptions(data.options)
+      if (options) openCompose(options)
+    }
+
+    let channel: BroadcastChannel | null = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel(MAILTO_BRIDGE_CHANNEL)
+      channel.onmessage = (event) => accept(event.data)
+    }
+
+    function onStorage(event: StorageEvent) {
+      if (event.key !== MAILTO_BRIDGE_STORAGE_KEY || !event.newValue) return
+      try {
+        accept(JSON.parse(event.newValue))
+      } catch {
+        // 忽略非本站桥接写入的脏数据
+      }
+    }
+    window.addEventListener('storage', onStorage)
+
+    return () => {
+      channel?.close()
+      window.removeEventListener('storage', onStorage)
+    }
   }, [openCompose])
   const [q, setQ] = useState('')
   const search = mailRoute.useSearch()

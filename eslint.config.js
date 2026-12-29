@@ -28,6 +28,8 @@ export default [
       '.tanstack/**',
       '.vinxi/**',
       '.wrangler/**',
+      // public 下的纯静态浏览器脚本不在 tsconfig 的 project 内，不走类型感知 lint。
+      'public/**',
     ],
   },
 ]
