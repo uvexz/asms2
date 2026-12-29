@@ -228,7 +228,7 @@ mail-api.example.com {
 - 头：`webhook-id`（`evt_<32hex>`，重试不变）、`webhook-timestamp`（每次尝试当前秒级时间戳）、`webhook-signature`（`v1,<base64 HMAC-SHA256>`，签名串 `${webhook-id}.${webhook-timestamp}.${rawBody}`，密钥为端点 `signingSecret` 原文 UTF-8）。
 - `inbound` body：`{"version":1,"type":"inbound","from":"...","to":["..."],"raw":"<base64 MIME>","receivedAt":"...RFC3339..."}`。主程序 `verifyWebhook` 验签后用 `postal-mime` 解析，HTML 入库前 `sanitizeEmailHtml()`，附件转 `inlineBase64` 交 `storeInlineAttachments`。
 - `status` body：`{"version":1,"type":"status","providerMessageId":"vps_...","status":"delivered|bounced|failed","reason":"..."}`（`reason` 按 rune 截断到最多 1000 字符，不切坏 UTF-8）。主程序按 `(providerConfigId, providerMessageId)` 匹配出站消息并按单向 rank（`delivered` 2、`bounced/failed` 3）推进状态。
-- `inbound` 的 `providerMessageId` 优先取 MIME `Message-ID`，缺失时取原始 MIME 字节 SHA-256 前 40 位（`vps_<40hex>`），跨重试稳定；Webhook 事件按 `(endpointId, webhook-id)` 去重；邮件按 `(providerConfigId, providerMessageId)` 幂等去重。
+- `inbound` 的 `providerMessageId` 取 `sha256(信封From小写 + '\0' + 排序去重后信封To小写以'\0'连接 + '\0' + 原始MIME字节)` 前 40 位（`vps_<40hex>`）。**不能只用 MIME `Message-ID`**：同一封群发邮件在不同 SMTP 会话分别投递给不同本站收件人（或发件方重发/伪造同 `Message-ID` 不同正文的邮件）时 `Message-ID` 相同，会撞 `(providerConfigId, providerMessageId)` 幂等唯一键导致后到的邮件被当重复丢弃。改为信封+正文字节哈希后：同一 spool 重投或发件 MTA 未收到 250 后的原样重发哈希一致（幂等去重），而收件人集合或正文任一不同即为不同投递。Webhook 事件仍按 `(endpointId, webhook-id)` 去重。
 
 ### 6.5 Webhook 重试分级与死信策略（避免磁盘无限膨胀）
 

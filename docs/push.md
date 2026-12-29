@@ -71,7 +71,8 @@ Token 只以 AES-256-GCM 密文（`encryptSecret()`）存库，接口只回末�
 
 ## 5. 安全与限制
 
-- **SSRF 防护**：`webhook` 与 URL 形态的 `bark` / `ntfy` / `discord` 只允许公网 http(s) 地址，拒绝本机、回环、内网、链路本地与保留地址以及带账号密码的 URL；`webhook` 只发 POST。
+- **SSRF 防护**：`webhook` 与 URL 形态的 `bark` / `ntfy` / `discord` 只允许公网 http(s) 地址，拒绝本机、回环、内网、链路本地与保留地址以及带账号密码的 URL（私网判定与服务商 `baseUrl` 共用 `isPrivateHost` 的完整 IPv6 分组解析，覆盖 WHATWG URL 归一后的 `::ffff:7f00:1` 十六进制映射、`::/96`、`fec0::/10`、`ff00::/8`、嵌入私网 IPv4 的 NAT64 `64:ff9b::/96` 与 6to4 `2002::/16` 等）。
+- `webhook` 通道只发 POST，发送时**不走 pushoo 包装层**，改用原生 `fetch` 并强制 `redirect: 'error'`（拒绝跟随 301/302 跳转到内网地址）+ `AbortController` 在 10s 超时真正中断底层连接，且发送前二次调用 `assertPublicHttpUrl` 校验 URL（拦截历史遗留或绕过保存入口写入的内网地址）。请求体保持 pushoo 兼容格式 JSON `{ title?, content }`。
 - **出站超时**：单次 pushoo 调用最多等待 10 秒，失败归一为 `lastError`；入站通知的多个通道并行发送。
 - **测试限流**：同一用户测试推送每分钟最多 5 次，超过返回 `rate_limited`。
 - **服务端守卫**：查看/更新/删除使用 `requireUser()`，新增与测试使用 `requireVerifiedUser()`；所有数据库操作都按 `userId` 过滤。

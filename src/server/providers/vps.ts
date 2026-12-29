@@ -392,12 +392,22 @@ export const vpsProvider: MailProvider = {
       attachments,
     }
 
-    // Go 的原始 MIME 一旦落 spool 就不会变，缺 Message-ID 时直接对原始字节取哈希即可跨重试稳定
-    const declared =
-      asString(parsed.messageId) ?? asString(headerMap['message-id'])
-    const providerMessageId =
-      declared ??
-      `vps_${createHash('sha256').update(rawBuffer).digest('hex').slice(0, 40)}`
+    // 去重键不能只用 MIME Message-ID：不同 SMTP 会话分别投递给 alice 与 bob 的同一封邮件 Message-ID 相同，
+    // 伪造/重发同一 Message-ID 但正文不同的邮件也会撞 message_provider_uidx 被当成重复丢弃。
+    // 改为对「信封 From + 排序去重后的信封收件人 + 原始 MIME 字节」取哈希：
+    // - 同一 spool 重投或发件 MTA 未收到 250 后的原样重发：字节与信封收件人完全一致 → 同一哈希，幂等去重；
+    // - 信封收件人集合或正文任一不同：就是不同投递，哈希不同，绝不互相覆盖或误判重复。
+    const canonicalRecipients = Array.from(
+      new Set(envelopeTo.map((item) => item.toLowerCase())),
+    ).sort()
+    const providerMessageId = `vps_${createHash('sha256')
+      .update(envelopeFrom.toLowerCase())
+      .update('\0')
+      .update(canonicalRecipients.join('\0'))
+      .update('\0')
+      .update(rawBuffer)
+      .digest('hex')
+      .slice(0, 40)}`
 
     return {
       eventId,

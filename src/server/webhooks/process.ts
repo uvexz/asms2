@@ -117,17 +117,22 @@ export interface ProcessWebhookInput {
 type EndpointRow = typeof webhookEndpoint.$inferSelect
 type ConfigRow = typeof providerConfig.$inferSelect
 
+type ClaimEventResult =
+  { kind: 'claimed'; id: string } | { kind: 'duplicate' } | { kind: 'busy' }
+
 /**
  * 抢占事件的处理权。
- * 新事件直接插入；已存在的行只有上次处理失败、或停在 received 超过
- * STALE_RECEIVED_MS（上次处理中途崩溃）时才允许服务商重投重跑（`attempts` 递增），
- * processed / ignored 与仍在处理中的 received 一律按重复丢弃，避免重复入库。
+ * - claimed：本次抢到处理权（新插入、上次 failed 重投或卡死超时重新抢占）；
+ * - duplicate：终态重复（processed / ignored / 重试耗尽已转 ignored），可安全返回 200；
+ * - busy：事件仍被另一个请求处理中（未超 STALE_RECEIVED_MS 的 received）或并发抢占失败，
+ *   必须返回非 2xx（503 + Retry-After）让发送方稍后重试。绝不能返回 200：Go spool 等发送方
+ *   收到 2xx 会删除队列副本，若原请求随后处理失败，这封邮件就永久丢失。
  */
 async function claimEvent(params: {
   event: VerifiedWebhookEvent
   endpoint: EndpointRow
   config: ConfigRow
-}): Promise<string | null> {
+}): Promise<ClaimEventResult> {
   const { event, endpoint, config } = params
   // 诊断快照必须脱敏：ignored 事件带的是服务商原始载荷，inbound 事件可能带
   // 未净化 HTML 与附件 base64，都不该原样落库（见 diagnostic-payload.ts）
@@ -151,7 +156,7 @@ async function claimEvent(params: {
     .onConflictDoNothing()
     .returning({ id: webhookEvent.id })
 
-  if (inserted.length > 0) return inserted[0].id
+  if (inserted.length > 0) return { kind: 'claimed', id: inserted[0].id }
 
   const existingRows = await db
     .select({
@@ -174,7 +179,8 @@ async function claimEvent(params: {
         'id' | 'status' | 'receivedAt' | 'attempts'
       >
     | undefined
-  if (!existing) return null
+  // 刚 onConflictDoNothing 却查不到行：多半是并发事务未提交或边界情况，按 busy 让对方重试
+  if (!existing) return { kind: 'busy' }
 
   if (existing.status === 'failed' && existing.attempts >= MAX_EVENT_ATTEMPTS) {
     await db
@@ -190,15 +196,21 @@ async function claimEvent(params: {
           eq(webhookEvent.status, 'failed'),
         ),
       )
-    return null
+    return { kind: 'duplicate' }
+  }
+
+  // 已终态的事件才是真重复：可以返回 2xx 确认
+  if (existing.status === 'processed' || existing.status === 'ignored') {
+    return { kind: 'duplicate' }
   }
 
   const staleCutoff = new Date(Date.now() - STALE_RECEIVED_MS)
+  // 此处状态只剩 failed 或 received：failed 可重投；received 只有超过卡死阈值才可重抢
   const reclaimable =
     existing.status === 'failed' ||
-    (existing.status === 'received' &&
-      existing.receivedAt.getTime() < staleCutoff.getTime())
-  if (!reclaimable) return null
+    existing.receivedAt.getTime() < staleCutoff.getTime()
+  // 仍停在未过期的 received：另一个请求正在处理，返回 busy（503）促使重试
+  if (!reclaimable) return { kind: 'busy' }
 
   // 条件更新：两次重投并发到达时只有一个能抢到
   const reclaimed = await db
@@ -227,7 +239,9 @@ async function claimEvent(params: {
     )
     .returning({ id: webhookEvent.id })
 
-  return reclaimed[0]?.id ?? null
+  // 两个重投同时争抢同一行失败/超时事件时只有一个 UPDATE 命中；输家按 busy 让服务商稍后重试
+  if (reclaimed.length === 0) return { kind: 'busy' }
+  return { kind: 'claimed', id: reclaimed[0].id }
 }
 
 function sleep(ms: number) {
@@ -384,11 +398,18 @@ async function handleEvent(params: {
 }) {
   const { event, endpoint, config, runtime, provider } = params
 
-  const claimedId = await claimEvent({ event, endpoint, config })
-  if (!claimedId) return { duplicate: true }
+  const claim = await claimEvent({ event, endpoint, config })
+  if (claim.kind === 'duplicate') return { duplicate: true }
+  if (claim.kind === 'busy') {
+    throw new AppError(
+      'webhook_in_progress',
+      'Webhook 事件正在处理中，请稍后重试',
+      503,
+    )
+  }
 
   // 显式再绑一次：闭包里用不到上一层的收窄结果
-  const eventRowId = claimedId
+  const eventRowId = claim.id
 
   async function markProcessed() {
     await db.batch([

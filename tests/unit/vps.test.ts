@@ -253,7 +253,7 @@ describe('VPS 自建（Go Agent）适配器', () => {
       throw new Error('expected inbound event')
     }
     expect(event.eventId).toBe('evt_in_1')
-    expect(event.data.providerMessageId).toContain('vps-msg-1@outside.test')
+    expect(event.data.providerMessageId).toMatch(/^vps_[0-9a-f]{40}$/)
     // 信封收件人在前并去重，MIME To 不重复混入
     expect(event.data.to).toEqual(['second@example.com', 'first@example.com'])
     expect(event.data.cc).toEqual(['cc@example.com'])
@@ -264,6 +264,86 @@ describe('VPS 自建（Go Agent）适配器', () => {
       filename: 'note.txt',
       inlineBase64: 'aGVsbG8=',
     })
+  })
+
+  it('providerMessageId：跨收件人或不同正文复用同 Message-ID 不碰撞，同一封重试幂等稳定', async () => {
+    const baseRaw = (bodyText: string) =>
+      [
+        'From: Alice <alice@outside.test>',
+        'To: list@example.com',
+        'Subject: Shared message id',
+        'Message-ID: <shared-id@outside.test>',
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=utf-8',
+        '',
+        bodyText,
+      ].join('\r\n')
+
+    const getId = async (params: {
+      to: string[]
+      raw: string
+      eventId: string
+    }): Promise<string> => {
+      const body = JSON.stringify({
+        version: 1,
+        type: 'inbound',
+        from: 'alice@outside.test',
+        to: params.to,
+        raw: Buffer.from(params.raw).toString('base64'),
+        receivedAt: '2026-12-29T00:00:00Z',
+      })
+      const event = await vpsProvider.verifyWebhook(
+        body,
+        signedHeaders(params.eventId, body),
+        runtime(),
+      )
+      if (Array.isArray(event) || event.kind !== 'inbound') {
+        throw new Error('expected inbound event')
+      }
+      return event.data.providerMessageId
+    }
+
+    const raw = baseRaw('hello')
+    // 1. 同 Message-ID 分别投递给不同信封收件人 → 必须生成不同去重键，不能互相吞信
+    const idAlice = await getId({
+      to: ['alice@example.com'],
+      raw,
+      eventId: 'evt_spool_a',
+    })
+    const idBob = await getId({
+      to: ['bob@example.com'],
+      raw,
+      eventId: 'evt_spool_b',
+    })
+    expect(idAlice).not.toBe(idBob)
+
+    // 2. 同一封邮件（正文与信封收件人集合一致）不同 spool 任务 / 重投 → 同一去重键，幂等防重
+    const idRetryReordered = await getId({
+      to: ['bob@example.com'],
+      raw,
+      eventId: 'evt_spool_b_retry',
+    })
+    expect(idRetryReordered).toBe(idBob)
+
+    const multiTo1 = await getId({
+      to: ['a@example.com', 'b@example.com'],
+      raw,
+      eventId: 'evt_multi_1',
+    })
+    const multiTo2 = await getId({
+      to: ['b@example.com', 'a@example.com'],
+      raw,
+      eventId: 'evt_multi_2',
+    })
+    expect(multiTo1).toBe(multiTo2)
+
+    // 3. 同信封收件人 + 同 Message-ID 但正文不同 → 不同投递，不能撞键丢信
+    const idDifferentBody = await getId({
+      to: ['alice@example.com'],
+      raw: baseRaw('different body content'),
+      eventId: 'evt_spool_c',
+    })
+    expect(idDifferentBody).not.toBe(idAlice)
   })
 
   it('支持投递状态事件（delivered / bounced）', async () => {

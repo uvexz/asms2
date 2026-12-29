@@ -35,13 +35,16 @@
 
 `parseDomainWhitelist()` 把两种情况严格分开：
 
-| 存储值                                | 判定     | 执行侧行为            |
-| ------------------------------------- | -------- | --------------------- |
-| `null` / 空串 / `[]`                  | 未配置   | 不限制域名            |
-| 合法字符串数组                        | 正常     | 仅限列表内域名        |
-| JSON 非法 / 非数组 / 含非字符串或空串 | **损坏** | **空名单 = 拒绝全部** |
+| 存储值                                | 判定     | 执行侧行为                                                     |
+| ------------------------------------- | -------- | -------------------------------------------------------------- |
+| `null` / 空串                         | 未配置   | 不限制域名（`ids: null`）                                      |
+| 非空合法字符串数组                    | 正常     | 仅限列表内域名                                                 |
+| `'[]'`（显式空数组）                  | 空名单   | **空名单 = 拒绝全部**（`ids: []`，SQL `inArray` 生成 `false`） |
+| JSON 非法 / 非数组 / 含非字符串或空串 | **损坏** | **空名单 = 拒绝全部**                                          |
 
-损坏不能回落成「不限制」，否则一条脏数据就能把整个域名面放开。管理端列表会带 `permanentDomainIdsCorrupted` / `tempDomainIdsCorrupted` / `agentDomainIdsCorrupted`；管理员在编辑弹窗里重新选好域名之前禁止保存，否则一次保存就把「拒绝全部」写成了「不限制」。
+- 管理员在等级编辑页主动清空白名单并保存时，`serializeDomainIds` 统一写入 `null`（明确表达「不限制」），不会存 `'[]'`。
+- **删除域名时同步清理三类白名单**（`permanentDomainIdsJson` / `tempDomainIdsJson` / `agentDomainIdsJson`）中的该域名 id（与删域名同一 `db.batch` 并 `bumpLevelsVersion()`）。若某等级原本受限的白名单被删空，写入 `'[]'` 而非 `null`，因此解析为空名单拒绝全部域名，**绝不会把受限等级意外放宽到全部域名**。此时卡片显示「限 0 个域名」，管理员可在编辑页重新勾选域名（或清空保存为不限制）恢复。
+- 损坏不能回落成「不限制」，否则一条脏数据就能把整个域名面放开。管理端列表会带 `permanentDomainIdsCorrupted` / `tempDomainIdsCorrupted` / `agentDomainIdsCorrupted`；管理员在编辑弹窗里重新选好域名之前禁止保存，否则一次保存就把「拒绝全部」写成了「不限制」。
 
 ### 1.2 缓存与失效
 
@@ -61,7 +64,7 @@
 | `temp_prefix_min`           | 别名邮箱前缀最短长度，1–32，管理员自由设置                                                                    |
 | `allow_send`                | 是否允许该等级发信；关闭后 `sendMail` 一律 403                                                                |
 | `allow_send_attachments`    | 是否允许发送附件；关闭后带附件的发信一律 403                                                                  |
-| `permanent_domain_ids_json` | 主邮箱可用域名 id；`null` / `[]` = 不限，最多 200 项                                                          |
+| `permanent_domain_ids_json` | 主邮箱可用域名 id；`null` = 不限（`[]` 为空名单拒绝全部，最多 200 项）                                        |
 | `temp_domain_ids_json`      | 别名邮箱可用域名 id；同上                                                                                     |
 | `agent_domain_ids_json`     | Agent 邮箱可用域名 id；同上（还要求域名开启 `allow_agent_create`、已验证且开启接收）                          |
 | `allow_attachments`         | 关闭后收件正文照常入库，附件元数据不落库、不转存                                                              |

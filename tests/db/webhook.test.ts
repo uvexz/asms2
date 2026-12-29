@@ -251,6 +251,81 @@ describe('Webhook 处理', () => {
     expect(await count('webhook_event')).toBe(0)
   })
 
+  it('处理中（未过期 received）的事件重投抛 503 而非返回 duplicate 200', async () => {
+    await client.execute({
+      sql: `INSERT INTO webhook_event
+            (id, endpoint_id, provider_config_id, provider_event_id, type, status, attempts, received_at)
+            VALUES ('ev_busy', ?, ?, 'e-busy', 'inbound', 'received', 1, ?)`,
+      args: [ENDPOINT, TEST_PROVIDER, Math.floor(Date.now() / 1000)],
+    })
+    await expect(deliver(inbound('e-busy', 'pm-busy'))).rejects.toMatchObject({
+      status: 503,
+      code: 'webhook_in_progress',
+    })
+    const row = (
+      await client.execute(
+        "SELECT status FROM webhook_event WHERE id = 'ev_busy'",
+      )
+    ).rows[0]
+    expect(row.status).toBe('received')
+    expect(await count('message')).toBe(0)
+  })
+
+  it('真实并发在途竞态：原请求仍在 ingest 时重投抛 503；原请求成功后重投才返回 duplicate', async () => {
+    let releaseGate!: () => void
+    let markStarted!: () => void
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve
+    })
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve
+    })
+
+    fake.current!.getInbound.mockImplementationOnce(async () => {
+      markStarted()
+      await gate
+      return { html: '<p>slow</p>', text: 'slow', headers: {} }
+    })
+
+    const firstPromise = deliver(inbound('e_live', 'pm_live'))
+    await started
+    try {
+      // 原请求仍在处理中：并发重投必须拿到可重试的 503，绝不能拿到 2xx 让发送方删除 spool
+      await expect(deliver(inbound('e_live', 'pm_live'))).rejects.toMatchObject(
+        { status: 503 },
+      )
+      expect(await count('message')).toBe(0)
+    } finally {
+      releaseGate()
+    }
+
+    const first = await firstPromise
+    expect(first.results[0]).toMatchObject({ outcome: { status: 'stored' } })
+
+    // 原请求已落库并 processed：后续重投可以安全返回 200 duplicate
+    const afterDone = await deliver(inbound('e_live', 'pm_live'))
+    expect(afterDone.results[0]).toMatchObject({ duplicate: true })
+    expect(await count('message')).toBe(1)
+  })
+
+  it('超过 5 分钟卡死的 received 事件允许重投重新抢占并处理成功', async () => {
+    await client.execute({
+      sql: `INSERT INTO webhook_event
+            (id, endpoint_id, provider_config_id, provider_event_id, type, status, attempts, received_at)
+            VALUES ('ev_stale', ?, ?, 'e-stale', 'inbound', 'received', 1, ?)`,
+      args: [ENDPOINT, TEST_PROVIDER, Math.floor(Date.now() / 1000) - 400],
+    })
+    const res = await deliver(inbound('e-stale', 'pm-stale'))
+    expect(res.results[0]).toMatchObject({ outcome: { status: 'stored' } })
+    const row = (
+      await client.execute(
+        "SELECT status, attempts FROM webhook_event WHERE id = 'ev_stale'",
+      )
+    ).rows[0]
+    expect(Number(row.attempts)).toBe(2)
+    expect(row.status).toBe('processed')
+  })
+
   it('失败事件达到重投上限后转 ignored，不再无限 5xx', async () => {
     await client.execute({
       sql: `INSERT INTO webhook_event

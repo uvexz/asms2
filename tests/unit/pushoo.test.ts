@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   isBlockedHost,
@@ -6,7 +6,7 @@ import {
   parsePushChannelId,
 } from '#/server/push/catalog'
 import { renderInboundPush, renderPushTest } from '#/server/push/format'
-import { classifyPushResult } from '#/server/push/send'
+import { classifyPushResult, sendPush } from '#/server/push/send'
 
 describe('pushoo token 校验', () => {
   it('通道名只接受目录内的值', () => {
@@ -177,5 +177,150 @@ describe('pushoo 推送正文', () => {
     })
     expect(en.title).toBe('Acme Mail push test')
     expect(en.content).toContain('Acme Mail')
+  })
+})
+
+describe('Webhook SSRF 防护回归（IPv6 归一与特殊段）', () => {
+  it('拦截十六进制 IPv4-mapped、IPv4-compatible、站点本地、组播与 NAT64/6to4 内嵌私网地址', () => {
+    const blockedUrls = [
+      'http://[::ffff:7f00:1]/admin',
+      'http://[::FFFF:7F00:1]/admin',
+      'http://[::ffff:a9fe:a9fe]/latest/meta-data',
+      'http://[::ffff:c0a8:1]/',
+      'http://[::7f00:1]/',
+      'http://[::]/',
+      'http://[fec0::1]/',
+      'http://[ff02::1]/',
+      'http://[64:ff9b::7f00:1]/',
+      'http://[64:ff9b:1::7f00:1]/',
+      'http://[2002:7f00:1::]/',
+      'http://[fe80::1]/',
+      'http://2130706433/',
+      'http://0x7f000001/',
+      'http://metadata.google.internal/',
+      'http://foo.local/',
+      'http://foo.internal/',
+      'http://224.0.0.1/',
+    ]
+    for (const url of blockedUrls) {
+      expect(isBlockedHost(new URL(url).hostname)).toBe(true)
+      expect(() => normalizePushChannelToken('webhook', url)).toThrow()
+    }
+  })
+
+  it('不误伤公网 IPv4 / IPv6 与公网 NAT64 地址', () => {
+    expect(isBlockedHost('example.com')).toBe(false)
+    expect(isBlockedHost('8.8.8.8')).toBe(false)
+    expect(isBlockedHost('[2606:4700:4700::1111]')).toBe(false)
+    expect(isBlockedHost('64:ff9b::808:808')).toBe(false)
+  })
+
+  describe('sendPush webhook 原生 fetch 安全行为', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    })
+
+    it('POST JSON 载荷与 pushoo webhook 兼容，且设置 redirect:error 与 AbortSignal', async () => {
+      const fetchMock = vi.fn(
+        async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      const res = await sendPush('webhook', 'https://hooks.example.com/abc', {
+        title: '标题',
+        content: '正文',
+      })
+      expect(res).toEqual({ ok: true })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [
+        string,
+        RequestInit,
+      ]
+      expect(url).toBe('https://hooks.example.com/abc')
+      expect(init.method).toBe('POST')
+      expect(init.redirect).toBe('error')
+      expect(init.signal).toBeInstanceOf(AbortSignal)
+      expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' })
+      expect(JSON.parse(String(init.body))).toEqual({
+        title: '标题',
+        content: '正文',
+      })
+    })
+
+    it('发送时二次校验 URL：内网地址直接拒绝且不发起网络请求', async () => {
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+      for (const token of [
+        'http://[::ffff:7f00:1]/hook',
+        'http://127.0.0.1:8080/hook',
+        'http://169.254.169.254/latest/meta-data',
+      ]) {
+        const res = await sendPush('webhook', token, {
+          title: 't',
+          content: 'c',
+        })
+        expect(res.ok).toBe(false)
+      }
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('HTTP 非 2xx 返回可读错误，响应体业务失败字段仍被识别', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response('denied', { status: 403 })),
+      )
+      expect(
+        await sendPush('webhook', 'https://hooks.example.com/x', {
+          title: 't',
+          content: 'c',
+        }),
+      ).toEqual({ ok: false, error: 'Webhook 返回 HTTP 403' })
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({ ok: false, description: 'bad hook' }),
+              {
+                status: 200,
+              },
+            ),
+        ),
+      )
+      expect(
+        await sendPush('webhook', 'https://hooks.example.com/x', {
+          title: 't',
+          content: 'c',
+        }),
+      ).toEqual({ ok: false, error: 'bad hook' })
+    })
+
+    it('超时会真正 abort 底层 fetch 信号，而非只放弃 Promise 等待', async () => {
+      vi.useFakeTimers()
+      const signals: AbortSignal[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          (_url: string, init?: RequestInit) =>
+            new Promise<Response>((_resolve, reject) => {
+              const signal = init?.signal as AbortSignal
+              signals.push(signal)
+              signal.addEventListener('abort', () =>
+                reject(signal.reason ?? new Error('aborted')),
+              )
+            }),
+        ),
+      )
+      const pending = sendPush('webhook', 'https://slow.example.com/hook', {
+        title: 't',
+        content: 'c',
+      })
+      await vi.advanceTimersByTimeAsync(10_100)
+      const result = await pending
+      expect(signals[0]?.aborted).toBe(true)
+      expect(result).toEqual({ ok: false, error: '推送请求超时' })
+    })
   })
 })

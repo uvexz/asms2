@@ -10,6 +10,7 @@ import { decryptSecret } from '#/server/crypto/secret-box'
 import { isValidMailHostname } from '#/server/mail/address'
 import { getProviderById } from '#/server/mail/provider-config'
 import { bumpLevelsVersion } from '#/server/levels-cache'
+import { removeDomainFromWhitelistJson } from '#/server/levels'
 import { getProvider, ProviderError } from '#/server/providers'
 import type { DnsRecord, ProviderRuntimeConfig } from '#/server/providers'
 
@@ -374,37 +375,33 @@ export const adminDeleteDomainFn = createServerFn({ method: 'POST' })
           providerDeleteDomain(providerDomainId, resolved.runtime),
         )
       }
-      // 清理等级域名白名单里的引用，避免删除后该等级一个可用域名都没有
+      // 清理等级三类域名白名单（主邮箱/别名/Agent）里的引用。
+      // 若原白名单被删到空，写 '[]' 表示「空名单拒绝全部域名」，绝不写 null（null = 不限制，会把受限等级放宽到全部域名）。
       const levelRows = await db
         .select({
           id: userLevel.id,
           permanent: userLevel.permanentDomainIdsJson,
           temp: userLevel.tempDomainIdsJson,
+          agent: userLevel.agentDomainIdsJson,
         })
         .from(userLevel)
       const levelUpdates = []
       for (const row of levelRows) {
-        const strip = (raw: string | null) => {
-          if (!raw) return raw
-          try {
-            const value = JSON.parse(raw) as unknown
-            if (!Array.isArray(value)) return raw
-            const next = value.filter((item) => item !== data.id)
-            if (next.length === value.length) return raw
-            return JSON.stringify(next)
-          } catch {
-            return raw
-          }
-        }
-        const permanent = strip(row.permanent)
-        const temp = strip(row.temp)
-        if (permanent !== row.permanent || temp !== row.temp) {
+        const permanent = removeDomainFromWhitelistJson(row.permanent, data.id)
+        const temp = removeDomainFromWhitelistJson(row.temp, data.id)
+        const agent = removeDomainFromWhitelistJson(row.agent, data.id)
+        if (
+          permanent !== row.permanent ||
+          temp !== row.temp ||
+          agent !== row.agent
+        ) {
           levelUpdates.push(
             db
               .update(userLevel)
               .set({
                 permanentDomainIdsJson: permanent,
                 tempDomainIdsJson: temp,
+                agentDomainIdsJson: agent,
               })
               .where(eq(userLevel.id, row.id)),
           )

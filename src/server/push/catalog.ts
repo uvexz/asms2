@@ -1,55 +1,31 @@
 import { AppError } from '#/server/errors'
 import { isPushChannelId } from '#/lib/push-channels'
+import { isPrivateHost } from '#/server/mail/provider-url'
 import type { PushChannelId } from '#/lib/push-channels'
 
 /** pushoo token 的最大长度：足够容纳企业微信/Webhook 组合串，又避免异常大输入 */
 const MAX_TOKEN_LENGTH = 1024
 
-/** 判断 IPv4 是否属于内网 / 回环 / 保留地址，避免用户用 Webhook 探测内网 */
-function isPrivateIpv4(host: string): boolean {
-  const parts = host.split('.')
-  if (parts.length !== 4) return false
-  const nums = parts.map((part) => Number(part))
-  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false
-  const [a, b] = nums
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    a >= 224
-  )
-}
-
-function isPrivateIpv6(host: string): boolean {
-  const normalized = host.toLowerCase()
-  if (normalized === '::' || normalized === '::1') return true
-  const mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
-  if (mapped?.[1]) return isPrivateIpv4(mapped[1])
-  // fc00::/7 唯一本地地址，fe80::/10 链路本地地址
-  return (
-    /^f[cd][0-9a-f]{0,2}:/.test(normalized) ||
-    /^fe[89ab][0-9a-f]?:/.test(normalized)
-  )
-}
-
+/**
+ * 拦截本机、内网、链路本地与特殊 IPv6 段，避免用户用 Webhook/Bark/ntfy 探测内网。
+ * 复用 provider-url 的完整 IPv6 分组解析：WHATWG URL 会把 ::ffff:127.0.0.1 归一成
+ * 十六进制压缩形式 ::ffff:7f00:1，自写正则无法可靠识别，还会漏掉 fec0::/10、
+ * ff00::/8、嵌入私网 IPv4 的 NAT64(64:ff9b::/96) 与 6to4(2002::/16)。
+ */
 export function isBlockedHost(hostname: string): boolean {
+  if (!hostname || isPrivateHost(hostname)) return true
+  // isPrivateHost 已覆盖主要 IPv4 私网段；额外拦截组播与保留段（224.0.0.0/3）
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
-  if (!host) return true
-  if (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host === 'metadata.google.internal'
-  ) {
-    return true
+  const parts = host.split('.')
+  if (parts.length === 4) {
+    const nums = parts.map((part) =>
+      /^\d{1,3}$/.test(part) ? Number(part) : NaN,
+    )
+    if (nums.every((n) => Number.isInteger(n) && n <= 255) && nums[0] >= 224) {
+      return true
+    }
   }
-  if (host.includes(':')) return isPrivateIpv6(host)
-  return isPrivateIpv4(host)
+  return false
 }
 
 /** 只允许公网 http/https URL，并拒绝携带账号密码的 URL */

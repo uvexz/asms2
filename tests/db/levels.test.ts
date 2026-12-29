@@ -1,6 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { TEST_USER, client, insertFixture, setupTestDb } from '../setup/db'
+import {
+  TEST_PROVIDER,
+  TEST_USER,
+  client,
+  insertFixture,
+  setupTestDb,
+} from '../setup/db'
 
 import {
   bumpLevelsVersion,
@@ -8,9 +14,11 @@ import {
   getLevelsCache,
   listUpgradePaths,
   parseDomainWhitelist,
+  removeDomainFromWhitelistJson,
   resolveUserCapabilities,
   resolveUserCapabilitiesById,
 } from '#/server/levels'
+import { listSelectableDomains } from '#/server/mail/mailbox'
 
 beforeAll(setupTestDb)
 beforeEach(async () => {
@@ -109,7 +117,7 @@ describe('等级能力解析', () => {
     expect(caps.tempPrefixMin).toBe(8)
   })
 
-  it('域名白名单：具体 id 解析为数组，空数组视为不限制', async () => {
+  it('域名白名单：具体 id 解析为数组，显式空数组解析为空名单（拒绝全部）', async () => {
     await makeLevel('scoped', {
       permanent_domain_ids_json: JSON.stringify(['d_test', 'd_other']),
       temp_domain_ids_json: JSON.stringify([]),
@@ -117,7 +125,7 @@ describe('等级能力解析', () => {
     await getLevelsCache(true)
     const caps = await resolveUserCapabilities({ levelId: 'scoped' })
     expect(caps.permanentDomainIds).toEqual(['d_test', 'd_other'])
-    expect(caps.tempDomainIds).toBeNull()
+    expect(caps.tempDomainIds).toEqual([])
   })
 
   it('默认等级 id 可用于注册注入', async () => {
@@ -221,10 +229,67 @@ describe('等级能力解析', () => {
 })
 
 describe('域名白名单解析', () => {
-  it('null / 空串 / 空数组视为未配置', () => {
+  it('null / 空串视为未配置（不限制），显式空数组视为空名单（拒绝全部）', () => {
     expect(parseDomainWhitelist(null)).toEqual({ ok: true, ids: null })
     expect(parseDomainWhitelist('')).toEqual({ ok: true, ids: null })
-    expect(parseDomainWhitelist('[]')).toEqual({ ok: true, ids: null })
+    expect(parseDomainWhitelist('[]')).toEqual({ ok: true, ids: [] })
+  })
+
+  it('删除域名清理白名单：三类字段口径一致，删空后绝不放宽为不限制', async () => {
+    // 纯函数行为
+    expect(removeDomainFromWhitelistJson(null, 'd_a')).toBeNull()
+    expect(removeDomainFromWhitelistJson('["d_a"]', 'd_a')).toBe('[]')
+    expect(removeDomainFromWhitelistJson('["d_a","d_b"]', 'd_a')).toBe(
+      '["d_b"]',
+    )
+    expect(removeDomainFromWhitelistJson('["d_b"]', 'd_a')).toBe('["d_b"]')
+    expect(removeDomainFromWhitelistJson('bad-json', 'd_a')).toBe('bad-json')
+
+    // 模拟等级三类白名单都只允许 d_wl_del；删除该域名后清空为 '[]'，能力解析与可选域名都必须 fail-closed
+    await insertFixture('domain', {
+      id: 'd_wl_del',
+      hostname: 'wl-del.example',
+      provider_config_id: TEST_PROVIDER,
+    })
+    await client.execute({
+      sql: `UPDATE domain SET status = 'verified', receiving_enabled = 1,
+            allow_permanent_create = 1, allow_temp_create = 1, allow_agent_create = 1
+            WHERE id = 'd_wl_del'`,
+      args: [],
+    })
+    await client.execute({
+      sql: 'UPDATE user SET level_id = ? WHERE id = ?',
+      args: ['default', TEST_USER],
+    })
+
+    const removedPermanent = removeDomainFromWhitelistJson(
+      '["d_wl_del"]',
+      'd_wl_del',
+    )
+    expect(removedPermanent).toBe('[]')
+    await client.execute({
+      sql: `UPDATE user_level SET permanent_domain_ids_json = ?, temp_domain_ids_json = ?, agent_domain_ids_json = ? WHERE id = 'default'`,
+      args: [removedPermanent, removedPermanent, removedPermanent],
+    })
+    await getLevelsCache(true)
+    try {
+      const caps = await resolveUserCapabilitiesById(TEST_USER)
+      expect(caps.permanentDomainIds).toEqual([])
+      expect(caps.tempDomainIds).toEqual([])
+      expect(caps.agentDomainIds).toEqual([])
+      expect(await listSelectableDomains('permanent', TEST_USER)).toEqual([])
+      expect(await listSelectableDomains('temp', TEST_USER)).toEqual([])
+      expect(await listSelectableDomains('agent', TEST_USER)).toEqual([])
+    } finally {
+      await client.execute({
+        sql: "DELETE FROM domain WHERE id = 'd_wl_del'",
+        args: [],
+      })
+      await client.execute(
+        "UPDATE user_level SET permanent_domain_ids_json = NULL, temp_domain_ids_json = NULL, agent_domain_ids_json = NULL WHERE id = 'default'",
+      )
+      await getLevelsCache(true)
+    }
   })
 
   it('合法数组去重并去空白', () => {

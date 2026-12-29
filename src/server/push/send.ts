@@ -1,7 +1,7 @@
 import pushoo from 'pushoo'
-import type { NoticeOptions } from 'pushoo'
 
 import type { PushChannelId } from '#/lib/push-channels'
+import { assertPublicHttpUrl } from './catalog'
 
 const PUSH_TIMEOUT_MS = 10_000
 
@@ -165,35 +165,55 @@ export function classifyPushResult(
   }
 }
 
-function buildPushooOptions(
-  channel: PushChannelId,
+/**
+ * 自定义 Webhook 不走 pushoo 包装层，直接用原生 fetch：
+ * 1. 发送前再校验一次 URL（防御历史遗留或绕过保存入口写入的内网地址）；
+ * 2. `redirect: 'error'` 禁止跟随 301/302 跳转到内网地址（pushoo 默认跟随重定向）；
+ * 3. AbortController 真正中断底层连接，而非旧 `withTimeout` 只在 Promise 层 reject、后台请求继续跑。
+ * 请求体保持 pushoo webhook 兼容格式：JSON `{ title?, content }`。
+ */
+async function sendWebhookFetch(
   token: string,
-): { token: string; options?: NoticeOptions } {
-  // pushoo 的 webhook 通道从 options.webhook.url 取地址，token 本身可为空
-  if (channel === 'webhook') {
-    return { token: '', options: { webhook: { url: token, method: 'POST' } } }
+  payload: PushPayload,
+): Promise<PushSendResult> {
+  const url = assertPublicHttpUrl(token).toString()
+  const controller = new AbortController()
+  const timer = setTimeout(
+    () => controller.abort(new Error('推送请求超时')),
+    PUSH_TIMEOUT_MS,
+  )
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(payload.title ? { title: payload.title } : {}),
+        content: payload.content,
+      }),
+      redirect: 'error',
+      signal: controller.signal,
+    })
+    if (!response.ok) {
+      // 消费并丢弃响应体，释放底层连接资源
+      await response.body?.cancel().catch(() => undefined)
+      return { ok: false, error: `Webhook 返回 HTTP ${response.status}` }
+    }
+    const text = (await response.text()).slice(0, 65_536)
+    let raw: unknown = text
+    try {
+      raw = text ? JSON.parse(text) : text
+    } catch {
+      // 非 JSON 响应当纯文本处理，与 pushoo 一致
+    }
+    const failure = classifyPushResult('webhook', raw)
+    return failure ? { ok: false, error: failure } : { ok: true }
+  } finally {
+    clearTimeout(timer)
   }
-  return { token }
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('推送请求超时')), ms)
-    promise.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (error: unknown) => {
-        clearTimeout(timer)
-        reject(error)
-      },
-    )
-  })
 }
 
 /**
- * 通过 pushoo 发送一条消息。任何异常都收敛为 `{ ok: false, error }`，
+ * 发送一条推送。任何异常都收敛为 `{ ok: false, error }`，
  * 由调用方决定是记 lastError 还是返回给用户。
  */
 export async function sendPush(
@@ -202,18 +222,14 @@ export async function sendPush(
   payload: PushPayload,
 ): Promise<PushSendResult> {
   try {
-    const { token: pushooToken, options } = buildPushooOptions(channel, token)
-    const raw = await withTimeout(
-      Promise.resolve(
-        pushoo(channel, {
-          token: pushooToken,
-          title: payload.title,
-          content: payload.content,
-          ...(options ? { options } : {}),
-        }),
-      ),
-      PUSH_TIMEOUT_MS,
-    )
+    if (channel === 'webhook') {
+      return await sendWebhookFetch(token, payload)
+    }
+    const raw = await pushoo(channel, {
+      token,
+      title: payload.title,
+      content: payload.content,
+    })
     const failure = classifyPushResult(channel, raw)
     return failure ? { ok: false, error: failure } : { ok: true }
   } catch (error) {

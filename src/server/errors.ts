@@ -10,6 +10,7 @@ export type ErrorCode =
   | 'rate_limited'
   | 'provider_error'
   | 'provider_retryable'
+  | 'webhook_in_progress'
   | 'send_uncertain'
   | 'not_implemented'
   | 'internal'

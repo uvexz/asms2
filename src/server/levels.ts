@@ -22,8 +22,8 @@ export type { LevelsCache, UserLevel } from '#/server/levels-cache'
 /**
  * 解析等级域名白名单 JSON。
  *
- * - null / 空串 / 空数组 = 未配置 → `{ ok: true, ids: null }`（不限制）
- * - 合法字符串数组 → `{ ok: true, ids }`（仅限列表内域名）
+ * - null / 空串 = 未配置 → `{ ok: true, ids: null }`（不限制）
+ * - 合法字符串数组 → `{ ok: true, ids }`（仅限列表内域名；显式空数组 `'[]'` 是空名单 `ids: []`，拒绝全部域名）
  * - JSON 非法、不是数组、含非字符串或空串元素 = 配置损坏 → `{ ok: false }`
  *
  * 损坏必须与「未配置」区分开：调用方对损坏一律按空名单（拒绝全部域名）处理，
@@ -42,8 +42,10 @@ export function parseDomainWhitelist(raw: string | null): DomainWhitelistParse {
     return { ok: false }
   }
   if (!Array.isArray(parsed)) return { ok: false }
-  // 显式空数组按「未配置」处理，与管理端写入时把空数组归一成 null 保持一致
-  if (parsed.length === 0) return { ok: true, ids: null }
+  // 显式空数组必须保持空名单（拒绝全部域名），绝不能回落为「不限制」：
+  // 删除域名把等级原有白名单清空后会写成 '[]'，若解析成 null 会把受限等级意外放宽到全部域名。
+  // 管理员在编辑页主动清空白名单时前端/serializeDomainIds 会写入 null，仍表示「不限制」。
+  if (parsed.length === 0) return { ok: true, ids: [] }
 
   const ids: string[] = []
   for (const value of parsed) {
@@ -53,6 +55,28 @@ export function parseDomainWhitelist(raw: string | null): DomainWhitelistParse {
     ids.push(trimmed)
   }
   return { ok: true, ids: Array.from(new Set(ids)) }
+}
+
+/**
+ * 从等级域名白名单 JSON 中剔除被删除的域名 id（删除域名清理等级引用专用纯函数）。
+ * - 原本未配置（null / 空串）保持原值（不限制）；
+ * - 未引用该域名或 JSON 非法/非数组时原样返回（损坏数据由解析层按空名单 fail-closed）；
+ * - 剔除后返回 `JSON.stringify(next)`：若清空则得到 `'[]'`，由 parseDomainWhitelist 解析为空名单而非不限制。
+ */
+export function removeDomainFromWhitelistJson(
+  raw: string | null,
+  domainId: string,
+): string | null {
+  if (!raw) return raw
+  try {
+    const value = JSON.parse(raw) as unknown
+    if (!Array.isArray(value)) return raw
+    const next = value.filter((item) => item !== domainId)
+    if (next.length === value.length) return raw
+    return JSON.stringify(next)
+  } catch {
+    return raw
+  }
 }
 
 /** 能力解析用：损坏的白名单按空名单（拒绝全部域名）处理，并记录日志 */

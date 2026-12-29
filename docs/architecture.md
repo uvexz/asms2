@@ -223,7 +223,7 @@ erDiagram
 - `user_activity(user_id, created_at)`：用户详情按用户分页倒序读；`created_at` 给保留期清理扫描。
 - `mailbox(user_id, kind, created_at, id)`（0038 起）：别名限流与邮箱列表 keyset 分页共用，游标为 base64url 编码的 `createdAt秒:id`。
 - `spam_decision(user_id, created_at, id)`（0038 起）：个人设置按用户倒序 keyset 分页（base64url 游标，前端用游标栈支持前进/后退，兼容旧 `offset`）；`(created_at)` 给 30 天保留期清理扫描。
-- `webhook_event(endpoint_id, provider_event_id)` UNIQUE：重复投递直接忽略；唯一例外是上次处理失败（`status='failed'`），此时允许服务商重投重跑并递增 `attempts`，其余状态一律按重复丢弃。
+- `webhook_event(endpoint_id, provider_event_id)` UNIQUE：抢占去重分三种结果：新插入或上次 `failed` / 卡死超 `STALE_RECEIVED_MS`（5 分钟）的 `received` 条件更新成功 → 本次获得处理权（`attempts` 递增）；`processed` / `ignored` / 重试耗尽 → 终态重复返回 `{ duplicate: true }`（HTTP 200）；**未过期的 `received`（另一个请求正在处理）或并发 UPDATE 抢占失败 → 返回 HTTP 503 并带 `Retry-After: 15`**，促使服务商/Go spool 保留副本稍后重投（绝不能返回 200 让发送方删掉队列副本，否则原请求随后失败就会丢信）。
 - `user_level(name)` UNIQUE；`user_level(auto_upgrade_level_id)`：删除等级前清理指向它的自动升级配置。
 - `level_upgrade_code(code)` UNIQUE：兑换按码 O(1) 定位；`level_upgrade_redemption(code_id, user_id)` UNIQUE：同一用户对同一升级码只能兑换一次。
 
@@ -286,9 +286,9 @@ erDiagram
 服务商代收（域名 MX 指向它）
   → POST /api/webhooks/{kind}/{endpointId}
   → 查端点 → 取密钥 → 按 kind 验签（±5 分钟）
-  → 插入 webhook_event（endpointId + eventId 唯一）→ 冲突即 200
+  → 插入 webhook_event（endpointId + eventId 唯一）→ 冲突时：终态 processed/ignored 返回 200 duplicate；处理中或并发抢占中抛 503（Retry-After: 15）触发稍后重投；failed 或超时 received 条件重抢
   → 按归一事件分发：inbound 入库；status 更新出站状态；ignored 记日志
-  → 200（处理失败才 5xx 触发重试）
+  → 200（处理失败或事件仍在处理中返回 5xx/503 触发重试）
 ```
 
 入库细节：

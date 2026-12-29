@@ -93,7 +93,13 @@ export const Route = createFileRoute('/api/webhooks/$provider/$endpointId')({
             }
             return Response.json(
               { ok: false, error: error.message },
-              { status: error.status },
+              {
+                status: error.status,
+                // 503（事件仍在处理中）带 Retry-After，Go spool 与服务商均按此或退避稍后重投
+                ...(error.status === 503
+                  ? { headers: { 'retry-after': '15' } }
+                  : {}),
+              },
             )
           }
           if (error instanceof ProviderError) {
