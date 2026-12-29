@@ -116,7 +116,6 @@ export const mail = {
     imagesHidden: '为防止追踪你的阅读行为，邮件中的外部图片已默认隐藏',
     showImages: '显示图片',
     bodyTitle: '邮件正文',
-    announcementTitle: '站点公告',
     selectMessage: '选择一封邮件开始阅读',
     selectHint:
       '当前默认展示全部邮箱的邮件；点击左侧边栏的「搜索邮箱」可切换指定邮箱，按 C 键可快速写信。',

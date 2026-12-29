@@ -87,6 +87,9 @@ export const common = {
     backToMail: 'Back to mail',
   },
   notifications: 'Notifications',
+  siteAnnouncement: 'Site announcement',
+  siteAnnouncementContent: 'Announcement content',
+  closeSiteAnnouncement: 'Close site announcement',
   verificationCode: 'Verification code',
   language: {
     label: 'Language',

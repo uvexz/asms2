@@ -659,7 +659,7 @@ export const admin = {
     footer: 'Footer text',
     announcementTitle: 'Site announcement',
     announcementDesc:
-      'Supports Markdown and appears above the icon and prompt in the right-hand reading pane when no message is selected. Leave blank to hide it.',
+      'Supports Markdown and appears in a dismissible floating card at the bottom-right of every page. Editing the content makes it reappear after users close it. Leave blank to hide it.',
     announcementLabel: 'Announcement content (Markdown)',
     announcementHint: 'Maximum 10,000 characters; saved with the page.',
     announcementPlaceholder:

@@ -179,7 +179,9 @@ erDiagram
 
 - 管理员在「管理后台 → 站点信息 → 全站公告」编辑 Markdown 源码（上限 10,000 字符，支持标题、列表、引用、代码、表格、链接等），表单内可预览，点击本页「保存」后生效；留空即隐藏。
 - 写入复用 `adminUpdateSettingsFn`（`requireAdmin()` + zod 长度校验、审计与配置版本 bump），读取由 `getPublicSiteConfig()` 下发 `announcementMarkdown`（属公开站点配置字段，不写入邮件或用户私有数据）。保存后管理端会使 `publicSite` 缓存与根路由失效。
-- 仅在 `/mail` 未选择邮件时，右侧空态区「选择一封邮件开始阅读」及信封图标的**上方**渲染；空串或纯空白不渲染卡片，超长公告所在空态区可滚动并带顶部渐隐。
+- 在根布局 `RootDocument` 全局挂载 `SiteAnnouncement`（`src/components/application/ui/site-announcement.tsx`），因此全站所有页面（含未登录公开页）都以固定定位显示在**右下角**（`right-3 bottom-3 sm:right-6 sm:bottom-6`，`max-w-sm`）；邮箱未选邮件空态不再嵌入公告。
+- 卡片使用 BoardUI `Announcement`（`bunx boardui@latest add announcement` 安装至 `src/components/base/announcement/announcement.tsx`），传 `icon={RiMegaphoneLine}`、`dismissible` 与本地化关闭文案；本地源码将 `description` 外层由 `<p>` 调整为 `<div>`，避免块级 Markdown 节点嵌套在段落标签中。外层容器 `pointer-events-none`，卡片自身 `pointer-events-auto`，`z-50` 低于模态框（`z-100`）与 Toast（`z-130`）。
+- 关闭状态由 `Announcement` 内部管理：SPA 路由切换不重复弹出；公告 `markdown` 变化时以 `key={markdown}` 重挂载并重新显示；刷新页面会恢复显示。空串或纯空白不渲染卡片；Markdown 正文区限制 `max-h-80` 独立滚动（可键盘聚焦滚动并带 `ScrollFade` 顶部渐隐），标题、图标与关闭按钮始终可见。
 - 展示与预览共用 `MarkdownContent`（`src/components/application/ui/markdown-content.tsx`）：基于 `@tanstack/markdown/react` 直接输出 React 节点，`allowHtml={false}`、`headingIds={false}`，不使用 `dangerouslySetInnerHTML`；链接协议由解析器过滤，http(s) 外链以新窗口打开并带 `rel="noopener noreferrer"`，不使用邮件正文的 sandbox iframe 路径。
 
 **等级与升级（3 张）**

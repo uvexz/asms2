@@ -89,6 +89,9 @@ export const common = {
     backToMail: '返回郵箱',
   },
   notifications: '通知',
+  siteAnnouncement: '站點公告',
+  siteAnnouncementContent: '公告內容',
+  closeSiteAnnouncement: '關閉站點公告',
   verificationCode: '驗證碼',
   language: {
     label: '語言',

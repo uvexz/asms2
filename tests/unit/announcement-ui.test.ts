@@ -1,32 +1,14 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownContent } from '#/components/application/ui/markdown-content'
+import { SiteAnnouncement } from '#/components/application/ui/site-announcement'
 import { ReaderPlaceholder } from '#/components/mail/message-reader'
-
-let currentAnnouncement = ''
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
-
-vi.mock('@tanstack/react-router', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>()
-  return {
-    ...actual,
-    getRouteApi: () => ({
-      useLoaderData: () => ({
-        site: { announcementMarkdown: currentAnnouncement },
-      }),
-      useNavigate: () => () => undefined,
-    }),
-  }
-})
-
-beforeEach(() => {
-  currentAnnouncement = ''
-})
 
 function renderMarkdown(source: string): string {
   return renderToStaticMarkup(createElement(MarkdownContent, { source }))
@@ -84,27 +66,41 @@ describe('公告 Markdown 渲染', () => {
   })
 })
 
-describe('邮箱未选邮件空态公告位置', () => {
-  it('公告展示在图标和“选择一封邮件开始阅读”上方', () => {
-    currentAnnouncement = '**重要**：今晚维护'
-    const html = renderToStaticMarkup(createElement(ReaderPlaceholder))
+describe('全局右下角公告', () => {
+  it('使用 BoardUI Announcement 固定在右下角并渲染 Markdown', () => {
+    const html = renderToStaticMarkup(
+      createElement(SiteAnnouncement, {
+        markdown: '**重要**：今晚维护',
+      }),
+    )
 
-    const announcementIndex = html.indexOf('reader.announcementTitle')
-    const svgIndex = html.indexOf('<svg')
-    const promptIndex = html.indexOf('reader.selectMessage')
-
-    expect(announcementIndex).toBeGreaterThan(-1)
-    expect(svgIndex).toBeGreaterThan(announcementIndex)
-    expect(promptIndex).toBeGreaterThan(svgIndex)
+    expect(html).toContain('fixed')
+    expect(html).toContain('right-3')
+    expect(html).toContain('bottom-3')
+    expect(html).toContain('sm:right-6')
+    expect(html).toContain('sm:bottom-6')
+    expect(html).toContain('aria-label="siteAnnouncement"')
+    expect(html).toContain('aria-label="closeSiteAnnouncement"')
     expect(html).toContain('<strong>重要</strong>')
+    // 富文本 description 放在 div 中，避免块级 Markdown 嵌进 <p>
+    expect(html).not.toMatch(/<p[^>]*><div/)
   })
 
-  it('公告留空时不渲染公告卡片，保留原空态', () => {
-    currentAnnouncement = '  \n '
-    const html = renderToStaticMarkup(createElement(ReaderPlaceholder))
+  it('公告留空或纯空白时不渲染', () => {
+    expect(
+      renderToStaticMarkup(createElement(SiteAnnouncement, { markdown: '' })),
+    ).toBe('')
+    expect(
+      renderToStaticMarkup(
+        createElement(SiteAnnouncement, { markdown: '  \n ' }),
+      ),
+    ).toBe('')
+  })
 
-    expect(html).not.toContain('reader.announcementTitle')
-    expect(html).not.toContain('<aside')
+  it('邮箱未选邮件空态恢复为原占位内容', () => {
+    const html = renderToStaticMarkup(createElement(ReaderPlaceholder))
     expect(html).toContain('reader.selectMessage')
+    expect(html).toContain('reader.selectHint')
+    expect(html).not.toContain('<aside')
   })
 })

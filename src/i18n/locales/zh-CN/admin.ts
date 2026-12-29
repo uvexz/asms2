@@ -633,7 +633,7 @@ export const admin = {
     footer: '页脚文案',
     announcementTitle: '全站公告',
     announcementDesc:
-      '支持 Markdown 格式，展示在邮箱界面未选择邮件时右侧「选择一封邮件开始阅读」及图标的上方；留空则不显示。',
+      '支持 Markdown 格式，展示在全站所有页面右下角的悬浮公告卡片中，用户可手动关闭；公告内容变更后会重新显示。留空则不显示。',
     announcementLabel: '公告内容（Markdown）',
     announcementHint: '最多 10,000 个字符，随本页配置一起保存。',
     announcementPlaceholder:

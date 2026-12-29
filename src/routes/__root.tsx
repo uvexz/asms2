@@ -12,6 +12,7 @@ import { I18nextProvider } from 'react-i18next'
 import { DirectionProvider } from '#/components/foundations/direction/direction'
 import { Toaster } from '#/components/base/toast/toast'
 import { RouteErrorState } from '#/components/application/errors/error-state'
+import { SiteAnnouncement } from '#/components/application/ui/site-announcement'
 import { THEME_INIT_SCRIPT } from '#/components/application/theme/theme-init'
 import { localeQuery, publicSiteQuery, sessionQuery } from '#/lib/api'
 import { DEFAULT_LOCALE } from '#/i18n/config'
@@ -104,7 +105,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 function RootDocument({ children }: { children: React.ReactNode }) {
   // 生产环境有 nonce 版 CSP，内联脚本必须带上本次请求的 nonce 才会执行
   const nonce = useRouter().options.ssr?.nonce
-  const { locale } = rootApi.useLoaderData()
+  const { locale, site } = rootApi.useLoaderData()
   const i18n = getI18n(locale)
   return (
     <html lang={locale}>
@@ -122,6 +123,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <I18nextProvider i18n={i18n}>
           <DirectionProvider locale={locale}>
             {children}
+            <SiteAnnouncement markdown={site.announcementMarkdown} />
             <Toaster position="bottom-end" />
           </DirectionProvider>
         </I18nextProvider>
