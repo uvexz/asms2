@@ -25,14 +25,14 @@ import { cx, sortCx } from "#/utils/cx";
  *
  * Height math: 12 + 20 + 4 + (20 + 2 + 36) + 12 + 32 + 12 = 150 (matches frame).
  *
- * Everything after the title is optional:
+ * `title` and everything after it are optional:
  *   - `description` omitted → text block is title-only.
  *   - `actionLabel` omitted → no CTA button.
  *   - `dismissible` false → no close button.
  *
- * Dismissal is self-managed: clicking the close button plays a soft blur +
- * scale-down (0.85) exit via `motion/react`, then unmounts and fires the
- * optional `onClose` callback. The leading `icon` defaults to the shield used
+ * Dismissal is self-managed: clicking the close button fires `onDismiss`
+ * immediately (persist state here), then plays a soft blur + scale-down (0.85)
+ * exit via `motion/react`, then unmounts and fires the optional `onClose` callback. The leading `icon` defaults to the shield used
  * in the frame; pass any Remix Icon component reference (`RiSparklingFill`,
  * not `<RiSparklingFill />`).
  *
@@ -53,7 +53,8 @@ export interface AnnouncementProps
     HTMLAttributes<HTMLDivElement>,
     "title" | "onDrag" | "onDragStart" | "onDragEnd" | "onAnimationStart" | "onAnimationEnd"
   > {
-  title: ReactNode;
+  /** Optional heading; omit to show icon + body without a title line. */
+  title?: ReactNode;
   description?: ReactNode;
   /** Leading icon. Defaults to the shield-star from the Figma frame. */
   icon?: IconComponent;
@@ -62,8 +63,12 @@ export interface AnnouncementProps
   onAction?: () => void;
   /** Show a dismiss button in the top-right corner. */
   dismissible?: boolean;
+  /** Called immediately when dismiss is pressed, before exit animation. */
+  onDismiss?: () => void;
   /** Called once the dismiss exit animation finishes. */
   onClose?: () => void;
+  /** Extra classes for the dismiss button position. */
+  closeClassName?: string;
   /** Accessible name for the dismiss button. */
   closeLabel?: string;
   /**
@@ -94,7 +99,9 @@ export function Announcement({
   actionLabel,
   onAction,
   dismissible = false,
+  onDismiss,
   onClose,
+  closeClassName,
   closeLabel = "Dismiss",
   introDelay,
   className,
@@ -137,13 +144,16 @@ export function Announcement({
               <CloseButton
                 size="xs"
                 aria-label={closeLabel}
-                onClick={() => setDismissed(true)}
-                className={styles.close}
+                onClick={() => {
+                  onDismiss?.();
+                  setDismissed(true);
+                }}
+                className={cx(styles.close, closeClassName)}
               />
             ) : null}
 
             <div className={styles.text}>
-              <p className={styles.title}>{title}</p>
+              {title ? <p className={styles.title}>{title}</p> : null}
               {/* Block wrapper allows rich descriptions such as Markdown without nesting blocks in <p>. */}
               {description ? <div className={styles.description}>{description}</div> : null}
             </div>

@@ -633,7 +633,7 @@ export const admin = {
     footer: '页脚文案',
     announcementTitle: '全站公告',
     announcementDesc:
-      '支持 Markdown 格式，展示在全站所有页面右下角的悬浮公告卡片中，用户可手动关闭；公告内容变更后会重新显示。留空则不显示。',
+      '支持 Markdown 格式，以图标加正文的悬浮卡片展示在全站所有页面右下角；用户关闭同一公告后 24 小时内不再显示，修改内容或到期后会重新出现。留空则不显示。',
     announcementLabel: '公告内容（Markdown）',
     announcementHint: '最多 10,000 个字符，随本页配置一起保存。',
     announcementPlaceholder:

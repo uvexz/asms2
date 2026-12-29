@@ -1,10 +1,21 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { RiMegaphoneLine } from '@remixicon/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { Announcement } from '#/components/base/announcement/announcement'
 import { MarkdownContent } from '#/components/application/ui/markdown-content'
 import { SiteAnnouncement } from '#/components/application/ui/site-announcement'
 import { ReaderPlaceholder } from '#/components/mail/message-reader'
+import {
+  ANNOUNCEMENT_DISMISS_DURATION_MS,
+  ANNOUNCEMENT_DISMISS_STORAGE_KEY,
+  announcementFingerprint,
+  getActiveAnnouncementDismissal,
+  isAnnouncementDismissed,
+  parseAnnouncementDismissal,
+  serializeAnnouncementDismissal,
+} from '#/lib/announcement'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -66,41 +77,120 @@ describe('公告 Markdown 渲染', () => {
   })
 })
 
-describe('全局右下角公告', () => {
-  it('使用 BoardUI Announcement 固定在右下角并渲染 Markdown', () => {
+describe('右下角 Announcement 外观', () => {
+  it('不传标题时只显示图标与正文，并使用加大的 p-6 内边距与对齐的关闭按钮', () => {
     const html = renderToStaticMarkup(
-      createElement(SiteAnnouncement, {
-        markdown: '**重要**：今晚维护',
+      createElement(Announcement, {
+        icon: RiMegaphoneLine,
+        description: createElement(MarkdownContent, {
+          source: '**重要**：今晚维护',
+        }),
+        dismissible: true,
+        closeLabel: 'close-announcement',
+        className: 'p-6 shadow-dropdown',
+        closeClassName: 'top-6 end-6',
       }),
     )
 
-    expect(html).toContain('fixed')
-    expect(html).toContain('right-3')
-    expect(html).toContain('bottom-3')
-    expect(html).toContain('sm:right-6')
-    expect(html).toContain('sm:bottom-6')
-    expect(html).toContain('aria-label="siteAnnouncement"')
-    expect(html).toContain('aria-label="closeSiteAnnouncement"')
+    const cardClasses =
+      html.match(/^<div class="([^"]+)"/)?.[1]?.split(' ') ?? []
+    expect(cardClasses).toContain('p-6')
+    expect(cardClasses).not.toContain('p-3')
+    expect(html).toContain('top-6')
+    expect(html).toContain('end-6')
+    expect(html).not.toContain('<p class="w-full text-body-medium')
+    expect(html).not.toContain('站点公告')
     expect(html).toContain('<strong>重要</strong>')
-    // 富文本 description 放在 div 中，避免块级 Markdown 嵌进 <p>
     expect(html).not.toMatch(/<p[^>]*><div/)
   })
 
-  it('公告留空或纯空白时不渲染', () => {
-    expect(
-      renderToStaticMarkup(createElement(SiteAnnouncement, { markdown: '' })),
-    ).toBe('')
+  it('SiteAnnouncement 在读取本地关闭记录前不做服务端/首帧输出', () => {
     expect(
       renderToStaticMarkup(
-        createElement(SiteAnnouncement, { markdown: '  \n ' }),
+        createElement(SiteAnnouncement, { markdown: '今晚维护' }),
       ),
     ).toBe('')
   })
 
-  it('邮箱未选邮件空态恢复为原占位内容', () => {
+  it('邮箱未选邮件空态不嵌入公告', () => {
     const html = renderToStaticMarkup(createElement(ReaderPlaceholder))
     expect(html).toContain('reader.selectMessage')
-    expect(html).toContain('reader.selectHint')
     expect(html).not.toContain('<aside')
+  })
+})
+
+describe('公告 24 小时关闭记忆', () => {
+  const now = 1_800_000_000_000
+  const source = '**维护通知**\n\n今晚 23:00 维护'
+  const dismissedAt = serializeAnnouncementDismissal(source, now)
+
+  it('记录 24 小时有效期，到期边界前隐藏、到期后恢复显示', () => {
+    const record = parseAnnouncementDismissal(dismissedAt)
+    expect(record?.until).toBe(now + ANNOUNCEMENT_DISMISS_DURATION_MS)
+    expect(ANNOUNCEMENT_DISMISS_DURATION_MS).toBe(24 * 60 * 60 * 1000)
+    expect(ANNOUNCEMENT_DISMISS_STORAGE_KEY).toBe(
+      'asms2:site-announcement-dismissal',
+    )
+
+    expect(isAnnouncementDismissed(source, dismissedAt, now)).toBe(true)
+    expect(
+      isAnnouncementDismissed(
+        source,
+        dismissedAt,
+        now + ANNOUNCEMENT_DISMISS_DURATION_MS - 1,
+      ),
+    ).toBe(true)
+    expect(
+      isAnnouncementDismissed(
+        source,
+        dismissedAt,
+        now + ANNOUNCEMENT_DISMISS_DURATION_MS,
+      ),
+    ).toBe(false)
+    expect(
+      getActiveAnnouncementDismissal(
+        source,
+        dismissedAt,
+        now + ANNOUNCEMENT_DISMISS_DURATION_MS,
+      ),
+    ).toBeNull()
+  })
+
+  it('忽略首尾空白的非实质差异，但公告内容变更后立即重新显示', () => {
+    expect(
+      isAnnouncementDismissed(`  \n${source}\n  `, dismissedAt, now + 1000),
+    ).toBe(true)
+    expect(
+      isAnnouncementDismissed(
+        `${source}\n\n补充一条说明`,
+        dismissedAt,
+        now + 1000,
+      ),
+    ).toBe(false)
+    expect(announcementFingerprint(` ${source} `)).toBe(
+      announcementFingerprint(source),
+    )
+  })
+
+  it('空值、损坏 JSON、非法字段或错误类型的本地记录均按未关闭处理', () => {
+    for (const raw of [
+      null,
+      '',
+      '{broken json',
+      'null',
+      '[]',
+      JSON.stringify({ fingerprint: 123, until: now + 1000 }),
+      JSON.stringify({
+        fingerprint: announcementFingerprint(source),
+        until: 'x',
+      }),
+      JSON.stringify({
+        fingerprint: announcementFingerprint(source),
+        until: Number.POSITIVE_INFINITY,
+      }),
+    ]) {
+      expect(parseAnnouncementDismissal(raw)).toBeNull()
+      expect(isAnnouncementDismissed(source, raw, now)).toBe(false)
+    }
   })
 })

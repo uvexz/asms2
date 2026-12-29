@@ -634,7 +634,7 @@ export const admin = {
     footer: '頁尾文案',
     announcementTitle: '全站公告',
     announcementDesc:
-      '支援 Markdown 格式，顯示在全站所有頁面右下角的懸浮公告卡片中，使用者可手動關閉；公告內容變更後會重新顯示。留空則不顯示。',
+      '支援 Markdown 格式，以圖示加正文的懸浮卡片顯示在全站所有頁面右下角；使用者關閉同一公告後 24 小時內不再顯示，修改內容或到期後會重新出現。留空則不顯示。',
     announcementLabel: '公告內容（Markdown）',
     announcementHint: '最多 10,000 個字元，隨本頁設定一起儲存。',
     announcementPlaceholder:
