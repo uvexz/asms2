@@ -6,6 +6,7 @@ import { db } from '#/db/client'
 import { appMeta, siteSettings } from '#/db/schema'
 import { parseStoredEmailDomains } from '#/lib/email-domain'
 import { AppError } from '#/server/errors'
+import { isSseEnabled } from '#/server/events/config'
 
 export type SiteSettings = typeof siteSettings.$inferSelect
 
@@ -144,6 +145,7 @@ export async function getPublicSiteConfig() {
     trashRetentionDays: s.trashRetentionDays,
     orphanRetentionDays: s.orphanRetentionDays,
     deletedMailboxRetentionDays: s.deletedMailboxRetentionDays,
+    sseEnabled: isSseEnabled(),
   }
 }
 

@@ -33,7 +33,6 @@ import {
   unwrap,
 } from '#/lib/api'
 import { useEventConnection } from '#/lib/events'
-import { queryKeys } from '#/lib/query-keys'
 import { updateMessageFn } from '#/server/fns/mail'
 
 import { subscribeMailRefresh } from './refresh-bus'
@@ -71,8 +70,8 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
     lastRefreshRef.current = now
     try {
       await refreshMessageFirstPage(queryClient, filters)
-      // 列表与侧栏未读数同源刷新，避免新信已出现、徽标却晚 40 秒
-      void queryClient.invalidateQueries({ queryKey: queryKeys.mailboxes })
+      // 侧栏未读徽标由侧栏自身的 60s 定时器、SSE mail.received 事件和本地写操作维护。
+      // 这里不再 invalidate mailboxes：它会串行重取无限列表的所有已加载分页。
     } catch {
       // 轮询失败不打扰用户；列表自身的错误态与重试按钮负责显式失败
     }
@@ -84,17 +83,25 @@ export function MessageList({ selectedId }: { selectedId?: string }) {
   )
 
   useEffect(() => {
-    // 失败后仍继续轮询：否则一次网络抖动会让自动刷新永久停摆，只能手动重试
-    const timer = setInterval(
-      () => {
-        if (document.visibilityState === 'hidden') return
-        void refreshFirstPage()
-      },
-      // SSE 是进程内总线，多实例部署时可能不是同一实例；保留 60 秒兜底，
-      // 而不是把刷新间隔拉到 5 分钟。
-      sseConnected ? 60_000 : POLL_INTERVAL,
-    )
-    return () => clearInterval(timer)
+    // 失败后仍继续轮询：否则一次网络抖动会让自动刷新永久停摆，只能手动重试。
+    // ±15% 抖动打散多标签页节拍，避免每轮同时打向 Turso；SSE 是进程内总线，
+    // 多实例部署时保留 60 秒兜底而不是拉到几分钟。
+    const baseMs = sseConnected ? 60_000 : POLL_INTERVAL
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let stopped = false
+    const scheduleNext = () => {
+      const delay = Math.round(baseMs * (0.85 + Math.random() * 0.3))
+      timer = setTimeout(() => {
+        if (stopped) return
+        if (document.visibilityState !== 'hidden') void refreshFirstPage()
+        scheduleNext()
+      }, delay)
+    }
+    scheduleNext()
+    return () => {
+      stopped = true
+      if (timer) clearTimeout(timer)
+    }
   }, [refreshFirstPage, sseConnected])
 
   // 首次进入某个筛选条件时，若缓存已经过期就先补一次首页：

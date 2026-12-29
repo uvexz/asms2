@@ -65,6 +65,7 @@ function scheduleReconnect() {
 }
 
 function connect() {
+  if (listeners.size === 0) return
   if (typeof window === 'undefined' || !('EventSource' in window)) return
   if (source || document.visibilityState === 'hidden') return
 
@@ -119,7 +120,12 @@ function bindVisibility() {
   })
 }
 
-export function subscribeServerEvents(listener: Listener): () => void {
+export function subscribeServerEvents(
+  listener: Listener,
+  enabled = true,
+): () => void {
+  // SSE 关闭时完全不构造 EventSource，也就不会触发 onerror 重连循环。
+  if (!enabled) return () => undefined
   listeners.add(listener)
   bindVisibility()
   connect()

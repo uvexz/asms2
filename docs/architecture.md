@@ -48,15 +48,15 @@ routes / components → server/fns → server/{mail,webhooks,jobs,telegram,push}
 
 进得来的一共七种请求，鉴权各不相同，别串了：
 
-| 入口          | 路径                                    | 鉴权                              | 用途                            |
-| ------------- | --------------------------------------- | --------------------------------- | ------------------------------- |
-| 面板 RPC      | `createServerFn`                        | session cookie                    | 面板全部读写                    |
-| 对外 REST     | `/api/v1/*`                             | `x-api-key`                       | 脚本/第三方集成                 |
-| 收件回调      | `/api/webhooks/{provider}/{endpointId}` | Svix / Standard Webhooks 验签     | 服务商或 Cloudflare Worker 推送 |
-| Telegram 回调 | `/api/telegram/webhook`                 | `X-Telegram-Bot-Api-Secret-Token` | Bot 更新                        |
-| 定时任务      | `/api/cron/sweep`                       | `CRON_SECRET`                     | 过期与清理                      |
-| 健康检查      | `/api/health`                           | 无（公开只读）                    | 进程/DB 与 sweep 状态           |
-| 实时事件      | `/api/events`                           | session cookie                    | 收件/发件/邮箱变更通知          |
+| 入口          | 路径                                    | 鉴权                              | 用途                                                                    |
+| ------------- | --------------------------------------- | --------------------------------- | ----------------------------------------------------------------------- |
+| 面板 RPC      | `createServerFn`                        | session cookie                    | 面板全部读写                                                            |
+| 对外 REST     | `/api/v1/*`                             | `x-api-key`                       | 脚本/第三方集成                                                         |
+| 收件回调      | `/api/webhooks/{provider}/{endpointId}` | Svix / Standard Webhooks 验签     | 服务商或 Cloudflare Worker 推送                                         |
+| Telegram 回调 | `/api/telegram/webhook`                 | `X-Telegram-Bot-Api-Secret-Token` | Bot 更新                                                                |
+| 定时任务      | `/api/cron/sweep`                       | `CRON_SECRET`                     | 过期与清理                                                              |
+| 健康检查      | `/api/health`                           | 无（公开只读）                    | 进程/DB 与 sweep 状态                                                   |
+| 实时事件      | `/api/events`                           | session cookie                    | 收件/发件/邮箱变更通知（自托管默认开、Vercel 默认关，关闭时前端不请求） |
 
 ### 2.2 适配层契约
 

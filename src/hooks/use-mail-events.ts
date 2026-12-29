@@ -6,7 +6,7 @@ import { subscribeServerEvents } from '#/lib/events'
 import { queryKeys } from '#/lib/query-keys'
 
 /** 把 SSE 事件映射到现有的 query 失效/首页刷新，不把事件当数据源。 */
-export function useMailEvents() {
+export function useMailEvents(enabled = true) {
   const queryClient = useQueryClient()
 
   useEffect(() => {
@@ -44,6 +44,6 @@ export function useMailEvents() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.uncertainSends,
       })
-    })
-  }, [queryClient])
+    }, enabled)
+  }, [queryClient, enabled])
 }

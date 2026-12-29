@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   acquireSseSlot,
@@ -11,7 +11,13 @@ import {
 } from '#/server/events/bus'
 import type { UserEvent } from '#/server/events/types'
 
-beforeEach(() => resetEventBusForTests())
+beforeEach(() => {
+  resetEventBusForTests()
+  vi.stubEnv('VERCEL', '')
+  vi.stubEnv('SSE_ENABLED', '1')
+})
+
+afterEach(() => vi.unstubAllEnvs())
 
 describe('用户事件总线', () => {
   it('按 userId 隔离，事件只到订阅者', () => {
@@ -55,6 +61,16 @@ describe('用户事件总线', () => {
     const replayed = replayUserEvents('u_a', seen[0].id)
     expect(replayed.map((event) => event.id)).toEqual([seen[1].id, seen[2].id])
     expect(replayUserEvents('u_a', 'unknown')).toEqual([])
+  })
+
+  it('SSE 关闭时 publishUserEvent 直接短路，不通知本地订阅者', () => {
+    const seen: UserEvent[] = []
+    const unsub = subscribeUserEvents('u_a', (event) => seen.push(event))
+
+    vi.stubEnv('SSE_ENABLED', '0')
+    publishUserEvent('u_a', { type: 'mail.changed', messageId: 'm1' })
+    expect(seen).toHaveLength(0)
+    unsub()
   })
 
   it('连接槽位按用户和全局上限回收', () => {

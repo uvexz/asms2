@@ -4,21 +4,21 @@
 
 本地写到 `.env.local`，生产写到部署平台的环境变量里。`.env.local` 已被 `.gitignore` 忽略；模板看根目录的 [`.env.example`](../.env.example)。
 
-| 变量                    | 必填     | 说明                                                             |
-| ----------------------- | -------- | ---------------------------------------------------------------- |
-| `DATABASE_URL`          | ✅       | 本地 `file:./data/asms2.db`；远程 `libsql://<db>-<org>.turso.io` |
-| `DATABASE_AUTH_TOKEN`   | 远程必填 | Turso token                                                      |
-| `BETTER_AUTH_SECRET`    | ✅       | ≥32 字节随机串                                                   |
-| `BETTER_AUTH_URL`       | ✅       | 对外地址，如 `https://mail.example.com`；影响 OAuth 回调         |
-| `SECRET_ENCRYPTION_KEY` | ✅       | **32 字节 base64**；丢失后所有服务商/OAuth/Webhook 密钥需重录    |
-| `CRON_SECRET`           | ✅       | `/api/cron/sweep` 的 Bearer Token（≥16 字符）                    |
-| `TRUSTED_PROXIES`       | 反代必填 | 可信反代/CDN 回源网段；缺失会退化成全站共享限流桶                |
-| `CLIENT_IP_HEADERS`     | 可选     | 客户端 IP 请求头，默认 `x-forwarded-for`                         |
-| `WEBHOOK_RATE_LIMIT`    | 可选     | 单 IP Webhook 每分钟上限，默认 600                               |
-| `CSP_MODE`              | 可选     | `enforce`（默认）/ `report-only` / `off`                         |
-| `POW_MAX_NUMBER`        | 可选     | 工作量证明难度上限，默认 100000                                  |
-| `SSE_ENABLED`           | 可选     | 默认开启；不支持长连接的平台设为 0                               |
-| `BOOTSTRAP_ADMIN_EMAIL` | 建议     | 首个管理员邮箱，仅在站内无管理员时自动提权                       |
+| 变量                    | 必填     | 说明                                                                                |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | ✅       | 本地 `file:./data/asms2.db`；远程 `libsql://<db>-<org>.turso.io`                    |
+| `DATABASE_AUTH_TOKEN`   | 远程必填 | Turso token                                                                         |
+| `BETTER_AUTH_SECRET`    | ✅       | ≥32 字节随机串                                                                      |
+| `BETTER_AUTH_URL`       | ✅       | 对外地址，如 `https://mail.example.com`；影响 OAuth 回调                            |
+| `SECRET_ENCRYPTION_KEY` | ✅       | **32 字节 base64**；丢失后所有服务商/OAuth/Webhook 密钥需重录                       |
+| `CRON_SECRET`           | ✅       | `/api/cron/sweep` 的 Bearer Token（≥16 字符）                                       |
+| `TRUSTED_PROXIES`       | 反代必填 | 可信反代/CDN 回源网段；缺失会退化成全站共享限流桶                                   |
+| `CLIENT_IP_HEADERS`     | 可选     | 客户端 IP 请求头，默认 `x-forwarded-for`                                            |
+| `WEBHOOK_RATE_LIMIT`    | 可选     | 单 IP Webhook 每分钟上限，默认 600                                                  |
+| `CSP_MODE`              | 可选     | `enforce`（默认）/ `report-only` / `off`                                            |
+| `POW_MAX_NUMBER`        | 可选     | 工作量证明难度上限，默认 100000                                                     |
+| `SSE_ENABLED`           | 可选     | 自托管默认开、Vercel 默认关；`0` 强制关，`1` 强制开；关闭时前端不请求 `/api/events` |
+| `BOOTSTRAP_ADMIN_EMAIL` | 建议     | 首个管理员邮箱，仅在站内无管理员时自动提权                                          |
 
 ```bash
 openssl rand -base64 32   # BETTER_AUTH_SECRET
@@ -130,7 +130,7 @@ server {
 
 ### 4.1 实时事件（SSE）
 
-面板默认通过 `GET /api/events` 接收事件。SSE 连上后，列表/邮箱轮询降为 60s/120s；断线后在 20s/60s 自动恢复，重连会带 `Last-Event-ID`。
+面板在 SSE 开启时通过 `GET /api/events` 接收事件；SSE 关闭时前端从公共站点配置的 `sseEnabled=false` 得知，**完全不创建 `EventSource`**，不会周期性打 `/api/events`。SSE 连上后，列表/邮箱轮询降为 60s/120s；SSE 关闭或断线后，列表回到约 20s（±15% 随机抖动）、邮箱列表保持自身 60s 定时器，SSE 重连会带 `Last-Event-ID`。列表定时轮询只刷邮件首页，不再顺带失效并重取侧栏无限分页。
 
 - **自托管单实例**：默认开启，无需额外配置。
 - **Nginx**：给 `/api/events` 单独关闭缓冲，否则事件会被攒住：
@@ -147,8 +147,8 @@ server {
   }
   ```
 
-- **Vercel / Amplify / EdgeOne**：函数有执行时长限制，长连接会被截断，请设置 `SSE_ENABLED=0`；客户端会自动回退到轮询。
-- **Cloudflare Workers**：可以流式返回，但受 CPU 和连接时长限制；建议先设 `SSE_ENABLED=0`，实测后再开。
+- **Vercel**：默认自动关闭（检测运行时 `VERCEL` 环境变量），无需手工配置 `SSE_ENABLED=0`。若显式设 `SSE_ENABLED=1` 强制开启，无限 SSE 会顶满函数 `maxDuration`（如 300s）报 `Vercel Runtime Timeout Error`，且客户端因 `onopen` 重置退避计数会在 1–1.5s 后立刻重连，形成持续的 300s 占用；**不要通过调高 `maxDuration` 解决**。
+- **Amplify / EdgeOne / Cloudflare Workers**：函数有执行时长或连接限制，请设置 `SSE_ENABLED=0`（Cloudflare 实测确认可稳定流式传输后再考虑开启）。关闭后前端走兜底轮询，不再请求 `/api/events`。
 - **多实例**：进程内事件只到达处理该请求的实例，其他实例上的客户端最多晚 1–2 分钟（轮询兜底）；需要严格实时请再加 `user_event` outbox。
 
 ## 5. 备份与回滚

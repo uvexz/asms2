@@ -11,8 +11,12 @@ export const Route = createFileRoute('/mail/$messageId')({
 
 function MessageDetail() {
   const { messageId } = Route.useParams()
-  // 复用 loader 预取的 mailboxesInfiniteQuery 缓存，不再发起多余的 mailboxesQuery RPC
-  const mailboxQuery = useInfiniteQuery(mailboxesInfiniteQuery())
+  // 复用 MailShell 与 loader 预取的 mailboxesInfiniteQuery 缓存；refetchInterval 按
+  // observer 各自计时，副 observer 必须关掉，否则详情页会多出一套全分页重取定时器。
+  const mailboxQuery = useInfiniteQuery({
+    ...mailboxesInfiniteQuery(),
+    refetchInterval: false,
+  })
   const mailboxes = mailboxQuery.data?.pages.flat() ?? []
 
   return (

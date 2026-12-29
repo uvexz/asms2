@@ -3,7 +3,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { requireVerifiedUser } from '#/server/auth/guards'
 import {
   acquireSseSlot,
-  getSseConnectionStats,
   releaseSseSlot,
   replayUserEvents,
   subscribeUserEvents,
@@ -71,7 +70,6 @@ export const Route = createFileRoute('/api/events')({
               send(
                 `event: ready\ndata: ${JSON.stringify({
                   userId: user.id,
-                  connections: getSseConnectionStats(),
                 })}\n\n`,
               )
 

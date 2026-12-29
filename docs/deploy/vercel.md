@@ -53,6 +53,8 @@ bun run db:migrate
 
 函数区域建议选离 Turso 主库近的，比如 `hkg1` 或 `sin1`。跨洋访问会让每次 SSR 多出几百毫秒。
 
+**实时事件（SSE）在 Vercel 上默认关闭**：代码检测到 `process.env.VERCEL` 时，`SSE_ENABLED` 未设置即视为关闭。公共站点配置会下发 `sseEnabled: false`，浏览器面板不会请求 `GET /api/events`，而是走兜底轮询（列表约 20s±15% 抖动、邮箱列表 60s）。**不要设置 `SSE_ENABLED=1` 或在报错时调高 `maxDuration`**：SSE 流不会自己结束，会顶满 300s 触发 `Vercel Runtime Timeout Error` 并立即重连。直接访问 `/api/events` 在关闭时返回 503 `{ "ok": false, "error": "SSE 已关闭" }`（在会话鉴权前返回，不查数据库）。
+
 ## 4. 定时任务
 
 Vercel 的 Cron Jobs 只发 **GET**，而 `/api/cron/sweep` 只接受 POST（GET 返回 405），所以不能直接把 Vercel Cron 指过去。
@@ -116,13 +118,15 @@ Vercel 会自动带上 `Authorization: Bearer $CRON_SECRET`，不用自己拼头
 
 ## 8. 常见问题
 
-| 现象                           | 排查                                                                  |
-| ------------------------------ | --------------------------------------------------------------------- |
-| 发信 413                       | 附件过大,见第 5 节                                                    |
-| 登录后立刻掉线                 | `BETTER_AUTH_URL` 与当前访问域名不一致,预览环境最常见                 |
-| 启动报 `SECRET_ENCRYPTION_KEY` | 环境变量没配到当前环境(Production / Preview 是分开的)                 |
-| 收不到邮件                     | Webhook 地址、服务商签名、后台 Webhook 日志;最后看 `unrouted_message` |
-| 首次请求很慢                   | 函数冷启动 + Turso 跨区;调整函数区域                                  |
-| 数据看起来是空的               | `DATABASE_URL` 还指向 `file:`,没有换成 Turso                          |
+| 现象                           | 排查                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 发信 413                       | 附件过大,见第 5 节                                                                                        |
+| 登录后立刻掉线                 | `BETTER_AUTH_URL` 与当前访问域名不一致,预览环境最常见                                                     |
+| 启动报 `SECRET_ENCRYPTION_KEY` | 环境变量没配到当前环境(Production / Preview 是分开的)                                                     |
+| 收不到邮件                     | Webhook 地址、服务商签名、后台 Webhook 日志;最后看 `unrouted_message`                                     |
+| 首次请求很慢                   | 函数冷启动 + Turso 跨区;调整函数区域                                                                      |
+| 数据看起来是空的               | `DATABASE_URL` 还指向 `file:`,没有换成 Turso                                                              |
+| `/api/events` 300s 超时        | SSE 长连接顶满 `maxDuration`；Vercel 默认已关闭 SSE，确认没有误设 `SSE_ENABLED=1`，不要调高 `maxDuration` |
+| `/api/events` 持续 503         | 只在旧版前端（没拿到 `sseEnabled=false` 的旧页面）会出现，刷新页面即停止；新代码关闭时不会发请求          |
 
 更完整的排障入口见 [deployment.md](../deployment.md) 的「观测与排障」。

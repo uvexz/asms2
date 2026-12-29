@@ -1,5 +1,6 @@
 import { logError } from '#/server/errors'
 
+import { isSseEnabled } from './config'
 import type { UserEvent, UserEventInput } from './types'
 
 type Listener = (event: UserEvent) => void
@@ -32,6 +33,8 @@ function bufferFor(userId: string): UserEvent[] {
 
 /** 只做「有新数据了」的通知，失败绝不影响业务主流程。 */
 export function publishUserEvent(userId: string, input: UserEventInput): void {
+  // SSE 关闭时没人能消费实时推送或重放缓冲，直接短路，避免白留内存与事件分配。
+  if (!isSseEnabled()) return
   const event = { ...input, id: nextId(), at: Date.now() }
   const buffer = bufferFor(userId)
   buffer.push(event)

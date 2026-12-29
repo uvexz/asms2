@@ -348,9 +348,9 @@ function RailContent({
 }
 
 export function MailShell({ children }: { children: ReactNode }) {
-  const sseConnected = useEventConnection()
-  useMailEvents()
   const { site } = rootApi.useLoaderData()
+  useMailEvents(site.sseEnabled)
+  const sseConnected = useEventConnection()
   const { session } = rootApi.useRouteContext()
   const ownerId = session?.id
   const [composeSessions, setComposeSessions] = useState<ComposeSession[]>([])
