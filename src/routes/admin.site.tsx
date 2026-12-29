@@ -6,15 +6,18 @@ import { RiSaveLine } from '@remixicon/react'
 
 import { Button } from '#/components/base/buttons/button'
 import { Input } from '#/components/base/input/input'
+import { Textarea } from '#/components/base/textarea/textarea'
 import { Switch } from '#/components/base/switch/switch'
 import { Spinner } from '#/components/base/spinner/spinner'
 import { toast } from '#/components/base/toast/toast'
 import { ErrorState } from '#/components/application/errors/error-state'
+import { MarkdownContent } from '#/components/application/ui/markdown-content'
 import { PageSection } from '#/components/admin/ui'
 import { adminGetSettingsFn, adminUpdateSettingsFn } from '#/server/fns/admin'
 import { unwrap } from '#/lib/api'
 import { queryKeys } from '#/lib/query-keys'
 import { isValidTimeZone } from '#/lib/timezone'
+import { MAX_ANNOUNCEMENT_CHARS } from '#/lib/announcement'
 import type { SiteSettings } from '#/server/settings'
 import { pageHead } from '#/lib/page-title'
 import { localizeError } from '#/i18n/errors'
@@ -137,6 +140,7 @@ function AdminSite() {
           contactEmail: form.contactEmail,
           icpRecord: form.icpRecord,
           footerText: form.footerText,
+          announcementMarkdown: form.announcementMarkdown,
           registrationEnabled: form.registrationEnabled,
           captchaEnabled: form.captchaEnabled,
           tempTtlMinutes: form.tempTtlMinutes,
@@ -230,6 +234,32 @@ function AdminSite() {
             value={form.footerText ?? ''}
             onChange={(value) => set('footerText', value || null)}
           />
+        </div>
+      </PageSection>
+
+      <PageSection
+        title={t('site.announcementTitle')}
+        description={t('site.announcementDesc')}
+      >
+        <div className="flex flex-col gap-4">
+          <Textarea
+            label={t('site.announcementLabel')}
+            hint={t('site.announcementHint')}
+            value={form.announcementMarkdown}
+            onChange={(value) => set('announcementMarkdown', value)}
+            placeholder={t('site.announcementPlaceholder')}
+            rows={8}
+            maxLength={MAX_ANNOUNCEMENT_CHARS}
+            showCount
+          />
+          {form.announcementMarkdown.trim() ? (
+            <div className="rounded-3xl border border-border-button-default bg-background-secondary-default p-4">
+              <p className="mb-3 text-caption-1-semibold text-text-tertiary">
+                {t('site.announcementPreview')}
+              </p>
+              <MarkdownContent source={form.announcementMarkdown} />
+            </div>
+          ) : null}
         </div>
       </PageSection>
 

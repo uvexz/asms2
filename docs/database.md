@@ -48,6 +48,8 @@ WHERE kind = 'temp' AND last_received_at IS NOT NULL
 
 0037 为 Agent 邮箱加列：`user_level.agent_create_per_hour`（默认 10）、`user_level.agent_domain_ids_json`（可空）、`domain.allow_agent_create`（默认 1）；同时把 `mailbox.kind` 与 `mailbox_quota.kind` 的 TS 枚举扩为 `'permanent' | 'temp' | 'agent'`，纯加列、不重建表。`mailbox_quota` 中 `kind='agent'` 与 `'temp'` 一样按 `hour_bucket` 记录每小时创建次数，软删不归还，跨桶由 `sweepMailboxQuota` 清理；已软删 Agent 邮箱墓碑按主邮箱保留期/冷却期由 sweep 最终硬删。
 
+0040 为 `site_settings` 增加 `announcement_markdown`（`text NOT NULL DEFAULT ''`），存全站 Markdown 公告源码；空串表示未启用，纯加列、不回填历史数据。
+
 ### 2.3 迁移前
 
 - 本地：`cp data/asms2.db data/backup-$(date +%F).db`

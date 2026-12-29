@@ -657,6 +657,14 @@ export const admin = {
     favicon: 'Favicon URL',
     icp: 'ICP record',
     footer: 'Footer text',
+    announcementTitle: 'Site announcement',
+    announcementDesc:
+      'Supports Markdown and appears above the icon and prompt in the right-hand reading pane when no message is selected. Leave blank to hide it.',
+    announcementLabel: 'Announcement content (Markdown)',
+    announcementHint: 'Maximum 10,000 characters; saved with the page.',
+    announcementPlaceholder:
+      '## Maintenance notice\n\nScheduled maintenance tonight from **23:00–23:30**. Mail receiving will not be affected.',
+    announcementPreview: 'Preview',
     validityTitle: 'Validity & cleanup',
     validityDesc:
       'Quotas, prefix minimums, sending, and attachment permissions are now configured per user level; only site-level validity and cleanup policies remain here.',

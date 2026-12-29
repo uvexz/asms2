@@ -18,6 +18,8 @@ export const siteSettings = sqliteTable('site_settings', {
   contactEmail: text('contact_email'),
   icpRecord: text('icp_record'),
   footerText: text('footer_text'),
+  /** 全站 Markdown 公告；空串表示关闭，在邮箱未选邮件时展示 */
+  announcementMarkdown: text('announcement_markdown').notNull().default(''),
 
   registrationEnabled: integer('registration_enabled', { mode: 'boolean' })
     .notNull()

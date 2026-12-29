@@ -137,6 +137,7 @@ export async function getPublicSiteConfig() {
     faviconUrl: s.faviconUrl,
     contactEmail: s.contactEmail,
     footerText: s.footerText,
+    announcementMarkdown: s.announcementMarkdown,
     registrationEnabled: s.registrationEnabled,
     // 前缀长度按账号等级解析（见 levels.ts），公开配置不再下发
     allowTempSend: s.allowTempSend,

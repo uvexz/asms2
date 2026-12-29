@@ -632,6 +632,14 @@ export const admin = {
     favicon: 'Favicon 地址',
     icp: 'ICP 備案號',
     footer: '頁尾文案',
+    announcementTitle: '全站公告',
+    announcementDesc:
+      '支援 Markdown 格式，顯示在郵箱介面未選擇郵件時右側「選擇一封郵件開始閱讀」及圖示的上方；留空則不顯示。',
+    announcementLabel: '公告內容（Markdown）',
+    announcementHint: '最多 10,000 個字元，隨本頁設定一起儲存。',
+    announcementPlaceholder:
+      '## 維護通知\n\n今晚 **23:00–23:30** 進行系統維護，期間郵件接收不受影響。',
+    announcementPreview: '預覽',
     validityTitle: '有效期與清理',
     validityDesc:
       '配額、前綴最短長度、寄件與附件權限已全部改為按使用者等級設定；這裡只保留站點級有效期與清理策略',

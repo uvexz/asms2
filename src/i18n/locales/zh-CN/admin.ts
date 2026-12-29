@@ -631,6 +631,14 @@ export const admin = {
     favicon: 'Favicon 地址',
     icp: 'ICP 备案号',
     footer: '页脚文案',
+    announcementTitle: '全站公告',
+    announcementDesc:
+      '支持 Markdown 格式，展示在邮箱界面未选择邮件时右侧「选择一封邮件开始阅读」及图标的上方；留空则不显示。',
+    announcementLabel: '公告内容（Markdown）',
+    announcementHint: '最多 10,000 个字符，随本页配置一起保存。',
+    announcementPlaceholder:
+      '## 维护通知\n\n今晚 **23:00–23:30** 进行系统维护，期间邮件收取不受影响。',
+    announcementPreview: '预览',
     validityTitle: '有效期与清理',
     validityDesc:
       '配额、前缀最短长度、发件与附件权限已全部改为按用户等级配置；这里只保留站点级有效期与清理策略',

@@ -8,6 +8,7 @@ import { invalidatePublicLoginConfig } from '#/server/auth/public-providers'
 import { attempt } from '#/server/errors'
 import { bumpSiteSettingsVersion, getSiteSettings } from '#/server/settings'
 import { isValidTimeZone } from '#/lib/timezone'
+import { MAX_ANNOUNCEMENT_CHARS } from '#/lib/announcement'
 
 import { audit } from './shared'
 
@@ -28,6 +29,7 @@ const settingsPatchSchema = z.object({
   contactEmail: z.string().max(200).nullable().optional(),
   icpRecord: z.string().max(200).nullable().optional(),
   footerText: z.string().max(200).nullable().optional(),
+  announcementMarkdown: z.string().max(MAX_ANNOUNCEMENT_CHARS).optional(),
   registrationEnabled: z.boolean().optional(),
   captchaEnabled: z.boolean().optional(),
   // 配额、前缀最短长度、发件与附件权限统一由用户等级管理，不再接受站点侧写入。

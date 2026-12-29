@@ -7,6 +7,7 @@ import {
   RiDownloadLine,
   RiForbidLine,
   RiMailOpenLine,
+  RiMegaphoneLine,
   RiReplyAllLine,
   RiShareForwardLine,
 } from '@remixicon/react'
@@ -43,6 +44,7 @@ import { MessageHeader } from './reader/message-header'
 import { ReaderToolbar } from './reader/reader-toolbar'
 import { ThreadPanel } from './reader/thread-panel'
 import { ErrorState } from '#/components/application/errors/error-state'
+import { MarkdownContent } from '#/components/application/ui/markdown-content'
 import {
   ScrollFade,
   useScrollFade,
@@ -511,18 +513,45 @@ export function MessageReader({
 
 export function ReaderPlaceholder() {
   const { t } = useTranslation('mail')
+  const { site } = rootApi.useLoaderData()
+  const { progress, onScroll } = useScrollFade()
+  const hasAnnouncement = site.announcementMarkdown.trim().length > 0
+
   return (
-    <section className="hidden min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-background-secondary-default p-8 text-center md:flex">
-      <RiMailOpenLine
-        className="size-12 text-foreground-icon-quaternary"
-        aria-hidden
+    <section className="relative hidden min-w-0 flex-1 flex-col bg-background-secondary-default md:flex">
+      <div onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center">
+          {hasAnnouncement ? (
+            <aside
+              aria-label={t('reader.announcementTitle')}
+              className="mb-4 w-full max-w-lg rounded-3xl border border-border-button-default bg-background-primary-default p-5 text-start"
+            >
+              <div className="mb-3 flex items-center gap-2 text-body-medium text-text-primary">
+                <RiMegaphoneLine
+                  className="size-4 text-foreground-icon-secondary"
+                  aria-hidden
+                />
+                <span>{t('reader.announcementTitle')}</span>
+              </div>
+              <MarkdownContent source={site.announcementMarkdown} />
+            </aside>
+          ) : null}
+          <RiMailOpenLine
+            className="size-12 text-foreground-icon-quaternary"
+            aria-hidden
+          />
+          <p className="text-body-medium text-text-secondary">
+            {t('reader.selectMessage')}
+          </p>
+          <p className="max-w-xs text-caption-1-regular text-text-tertiary">
+            {t('reader.selectHint')}
+          </p>
+        </div>
+      </div>
+      <ScrollFade
+        progress={progress}
+        surfaceClassName="from-background-secondary-default"
       />
-      <p className="text-body-medium text-text-secondary">
-        {t('reader.selectMessage')}
-      </p>
-      <p className="max-w-xs text-caption-1-regular text-text-tertiary">
-        {t('reader.selectHint')}
-      </p>
     </section>
   )
 }

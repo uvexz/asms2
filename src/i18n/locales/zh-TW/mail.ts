@@ -116,6 +116,7 @@ export const mail = {
     imagesHidden: '為防止追蹤你的閱讀行為，郵件中的外部圖片已預設隱藏',
     showImages: '顯示圖片',
     bodyTitle: '郵件內文',
+    announcementTitle: '站點公告',
     selectMessage: '選擇一封郵件開始閱讀',
     selectHint:
       '目前預設顯示全部郵箱的郵件；點擊左側邊欄的「搜尋郵箱」可切換指定郵箱，按 C 鍵可快速寫信。',

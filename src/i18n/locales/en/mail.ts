@@ -118,6 +118,7 @@ export const mail = {
       'External images are hidden by default to prevent read tracking.',
     showImages: 'Show images',
     bodyTitle: 'Message body',
+    announcementTitle: 'Site announcement',
     selectMessage: 'Select a message to start reading',
     selectHint:
       'All mailboxes are shown by default. Click “Search mailboxes” in the sidebar to switch; press C to compose.',

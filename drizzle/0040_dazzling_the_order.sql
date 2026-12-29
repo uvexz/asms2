@@ -1,0 +1,1 @@
+ALTER TABLE `site_settings` ADD `announcement_markdown` text DEFAULT '' NOT NULL;
