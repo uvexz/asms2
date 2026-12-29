@@ -182,7 +182,7 @@ export const marketing = {
     heroLine2: '也支援別名郵箱',
     heroLine3: '以及 AI Agent 專用郵箱。',
     heroDesc:
-      '開啟 {{site}} 就能在網頁裡收發郵件，不用裝用戶端。日常通信用主郵箱，數量按帳號配額來；臨時註冊或收驗證碼可以開別名郵箱，不佔主郵箱名額，建立後 {{ttl}} 內收到任意一封郵件就永久保留，沒收到就到期自動失效。如果是給 AI Agent 用，還可以給它配專屬的 Agent 郵箱：固定 agent- 開頭、長期有效，讓 Agent 用專用 API Key 透過介面自己建立、收信和發件。',
+      '無需安裝用戶端，開啟網頁即可收發。主郵箱按帳號配額使用；別名郵箱在 {{ttl}} 內收到任意一封郵件即永久保留，逾期自動失效；Agent 郵箱固定 agent- 前綴、長期有效，支援透過專用 API Key 自助建立與收發。',
     heroCaption:
       '網頁端收發 · 別名郵箱 {{ttl}} 內收信即保留 · Agent 郵箱僅限 API 建立與發件',
     agentTitle: '給 AI Agent 一個自己的郵箱。',

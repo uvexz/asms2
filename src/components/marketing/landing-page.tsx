@@ -215,7 +215,7 @@ export function LandingPage({ site, signedIn }: LandingPageProps) {
             </h1>
 
             <p
-              className="landing-enter mt-6 max-w-[34rem] text-balance text-title-3-regular leading-relaxed text-text-primary"
+              className="landing-enter mt-6 w-full text-balance text-title-3-regular leading-relaxed text-text-primary"
               style={{ animationDelay: '120ms' }}
             >
               {t('landing.heroDesc', { site: siteName, ttl })}

@@ -182,7 +182,7 @@ export const marketing = {
     heroLine2: '也支持别名邮箱',
     heroLine3: '以及 AI Agent 专用邮箱。',
     heroDesc:
-      '打开 {{site}} 就能在网页里收发邮件，不用装客户端。日常通信用主邮箱，数量按账号配额来；临时注册或收验证码可以开别名邮箱，不占主邮箱名额，创建后 {{ttl}} 内收到任意一封邮件就永久保留，没收到就到期自动失效。如果是给 AI Agent 用，还可以给它配专属的 Agent 邮箱：固定 agent- 开头、长期有效，让 Agent 用专用 API Key 通过接口自己创建、收信和发件。',
+      '无需安装客户端，打开网页即可收发。主邮箱按账号配额使用；别名邮箱在 {{ttl}} 内收到任意一封邮件即永久保留，逾期自动失效；Agent 邮箱固定 agent- 前缀、长期有效，支持通过专用 API Key 自助创建和收发。',
     heroCaption:
       '网页端收发 · 别名邮箱 {{ttl}} 内收信即保留 · Agent 邮箱仅限 API 创建与发件',
     agentTitle: '给 AI Agent 一个自己的邮箱。',

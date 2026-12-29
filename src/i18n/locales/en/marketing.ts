@@ -184,7 +184,7 @@ export const marketing = {
     heroLine2: 'with alias mailboxes',
     heroLine3: 'and AI Agent mailboxes too.',
     heroDesc:
-      'Open {{site}} to send and receive in the browser, with no client to install. Everyday mail uses permanent mailboxes within your quota; temporary sign-ups and verification codes use alias mailboxes that do not count against it—any email within {{ttl}} keeps them, otherwise they expire. For AI Agents, dedicated Agent mailboxes give them long-lived agent-* addresses they create, read, and send from through an API key.',
+      'Send and receive in your browser—no client required. Primary mailboxes follow your account quota; alias mailboxes last forever once they receive any email within {{ttl}}, and expire otherwise. Agent mailboxes use long-lived agent- addresses that AI can create and use via a dedicated API key.',
     heroCaption:
       'Web inbox · Alias trial {{ttl}} · Agent mailboxes via API only',
     agentTitle: 'A mailbox of its own for your AI Agent.',
