@@ -21,7 +21,7 @@ export const admin = {
   overview: {
     pageTitle: '管理概覽 · 管理後台',
     heading: '管理概覽',
-    description: '檢視站點目前營運資料與待處理異常',
+    description: '查看站點運作資料、近 14 天收發趨勢與待處理的回呼異常。',
     users: '使用者',
     mailboxes: '郵箱',
     mailboxesHint: '目前有效郵箱（不含已刪除）',
@@ -37,13 +37,13 @@ export const admin = {
     trendsFailed: '趨勢資料載入失敗',
     guideTitle: '初始化指引',
     guide1:
-      '1. 在「寄信服務」中新增 Resend / UnitPost / AhaSend 等郵件服務商的金鑰，打通基礎收發能力。',
+      '1. 在「發信服務」新增郵件服務商金鑰（如 Resend、UnitPost、AhaSend），打通基礎寄信通道。',
     guide2:
-      '2. 在「網域管理」中新增用於收發的網域，按提示在 DNS 服務商處設定解析記錄並完成驗證。',
+      '2. 在「網域管理」新增收發網域，在 DNS 解析商處設定系統給出的記錄並點擊「驗證」直至通過。',
     guide3:
-      '3. 在「寄信服務」中建立收件 Webhook 端點，將產生的地址與簽章金鑰設定到服務商後台以接收來信。',
+      '3. 在「發信服務 → 收信 Webhook」新建端點，將回呼地址與簽章金鑰設定到服務商控制台以接收來信。',
     guide4:
-      '4. 在「站點資訊」中確認新使用者註冊與別名郵箱有效期，在「使用者等級」中設定配額與能力。',
+      '4. 在「站點資訊」確認開放註冊與別名郵箱考察期，在「使用者等級」設定配額與權限，並將一個等級設為註冊預設。',
   },
   charts: {
     inbound: '收件',
@@ -63,9 +63,10 @@ export const admin = {
     testFailed: '測試失敗',
     downloadTitle: '附件下載',
     downloadDesc:
-      '附件首次下載時從服務商拉取並轉存到 S3 相容儲存，之後透過 5 分鐘有效的簽章連結下載。未開啟時使用者只能看到附件名稱。',
+      '開啟後，收信附件在首次下載時從服務商拉取並轉存到 S3 相容儲存，之後透過 5 分鐘有效的簽章連結下載。未開啟時使用者只能看到附件名與大小；寄件附件因不儲存內容無法下載。',
     enableDownload: '開啟附件下載',
-    enableDesc: '儲存時會先做一次寫入、讀取、刪除測試，失敗則不會開啟',
+    enableDesc:
+      '儲存設定時會先做一次寫入、讀取、刪除測試；測試失敗則不會開啟附件下載。',
     s3Title: 'S3 設定',
     s3Desc: '支援 AWS S3、Cloudflare R2、MinIO、阿里雲 OSS 等 S3 相容服務',
     keyPrefix: '物件鍵前綴',
@@ -87,7 +88,7 @@ export const admin = {
     pageTitle: '網域管理 · 管理後台',
     title: '網域管理',
     description:
-      '新增並完成網域驗證後，使用者即可使用該網域建立郵箱並收發郵件。卡片預設收合，拖曳左側握把可調整網域順序，排序會同步到所有網域選擇列表',
+      '新增網域並完成驗證後，使用者才能使用該網域建立郵箱和收發郵件。網域卡片預設折疊；拖曳手柄或按上下方向鍵可調整順序，順序會同步到所有網域選擇列表。',
     addDomain: '新增網域',
     loadFailed: '網域列表載入失敗',
     empty:
@@ -96,7 +97,7 @@ export const admin = {
     verifyStatus: '驗證狀態：{{status}}',
     deleteTitle: '刪除網域',
     deleteConfirm:
-      '確定刪除「{{hostname}}」嗎？若該網域下仍存在郵箱記錄（包括已刪除但仍在保留期的郵箱），系統將阻止刪除以防資料遺失。',
+      '確定刪除「{{hostname}}」嗎？若該網域下仍存在郵箱記錄（包括已刪除但仍在保留期內的郵箱），系統將阻止刪除以防資料遺失。',
     delete: '刪除',
     cancel: '取消',
     deleting: '刪除中…',
@@ -130,7 +131,7 @@ export const admin = {
     provider: '服務商',
     selectProvider: '選擇服務商',
     togglesHint:
-      '上述開關僅控制能否使用該網域建立新郵箱，不影響既有郵箱正常收發。儲存後將取得所需 DNS 記錄，請前往你的網域解析商處新增記錄，再回到此處點擊「驗證」。',
+      '新增權限開關只控制能否用該網域建立新郵箱，不影響已有郵箱的收發。儲存後請到網域解析商處新增 DNS 記錄，再回到此處點擊「驗證」。',
     create: '建立',
     creating: '建立中…',
     errDomain: '請填寫網域',
@@ -141,15 +142,15 @@ export const admin = {
     markVerified: '標記已驗證',
     markingVerified: '標記中…',
     manualHint:
-      '此服務商不支援自動建立網域或回傳 DNS 記錄；儲存後請在網域卡片裡點「標記已驗證」並開啟「接收郵件」。',
+      '該服務商不支援自動建立網域或回傳 DNS 記錄。儲存後請在網域卡片中點擊「標記已驗證」，並開啟「接收郵件」。',
     manualProviderHint:
-      '此服務商無法透過 API 驗證網域：請先在服務商側完成網域接入，再回來點「標記已驗證」並開啟「接收郵件」。',
+      '該服務商不支援透過 API 驗證網域。請先在服務商側完成網域接入與 DNS 設定，再回來點擊「標記已驗證」並開啟「接收郵件」。',
   },
   providers: {
     pageTitle: '寄信服務 · 管理後台',
     title: '寄信服務',
     description:
-      '接入第三方郵件服務商以提供寄信與收信能力。金鑰加密儲存，介面僅顯示末四位用於核對',
+      '接入郵件服務商以提供寄信、網域管理或收信能力。一個網域綁定一家服務商；金鑰加密儲存，介面只顯示末四位用於核對。',
     addProvider: '新增服務商',
     listLoadFailed: '服務商列表載入失敗',
     empty:
@@ -171,7 +172,7 @@ export const admin = {
     deleteProviderAria: '刪除服務商 {{label}}',
     webhookTitle: '收件 Webhook',
     webhookDescription:
-      '設定收件回呼以接收服務商代收的郵件。建立端點時會先預產生回呼地址，先在服務商後台建立 Webhook，再回來填寫簽章金鑰儲存',
+      '設定收信回呼以接收服務商代收的郵件與投遞狀態。新建端點會預產生回呼地址：先複製到服務商控制台建立 Webhook，再回來貼上簽章金鑰並儲存，兩步都完成後才能正常收信。',
     newEndpoint: '新增端點',
     webhookLoadFailed: 'Webhook 列表載入失敗',
     webhookEmpty:
@@ -184,7 +185,8 @@ export const admin = {
     copyUrlSuccess: 'Webhook URL 已複製',
     deleteWebhookAria: '刪除 Webhook {{label}}',
     deleteProviderTitle: '刪除服務商',
-    deleteProviderConfirm: '確定刪除「{{label}}」嗎？仍有網域綁定時會被拒絕。',
+    deleteProviderConfirm:
+      '確定刪除「{{label}}」嗎？關聯的 Webhook 端點設定會一併刪除；若仍有網域綁定該服務商，系統將拒絕刪除。',
     deleteWebhookTitle: '刪除 Webhook 端點',
     deleteWebhookConfirm:
       '確定刪除「{{label}}」嗎？刪除後該地址立即停止接收事件。',
@@ -233,7 +235,7 @@ export const admin = {
     createFailedNetwork: '建立失敗，請檢查網路後重試',
     newWebhookTitle: '新增 Webhook 端點',
     newWebhookDesc:
-      '開啟視窗時會預產生專屬回呼地址；先複製到服務商後台建立 Webhook，再把拿到的簽章金鑰填回這裡儲存。關閉視窗後未儲存的地址不會保留',
+      '開啟視窗時會預產生專屬回呼地址。請先複製到服務商控制台建立 Webhook，再把拿到的簽章金鑰貼回這裡儲存。未儲存就關閉視窗時，預產生的地址不會保留，下次開啟會重新產生。',
     newWebhookDescCloudflare:
       'Cloudflare 端點用於 Worker 推送：儲存後到「產生 Worker 程式碼」複製程式碼部署；這裡填寫的簽章金鑰要同步設定到 Worker 的 ASMS_WEBHOOK_SECRET',
     provider: '服務商',
@@ -247,7 +249,7 @@ export const admin = {
     retry: '重試',
     signingSecret: '簽章金鑰',
     eventsHint:
-      '建議在服務商後台僅勾選郵件接收與投遞狀態事件，以減少無效請求干擾。',
+      '建議在服務商控制台只勾選郵件接收與投遞狀態相關事件，減少無效請求。',
     creating2: '建立中…',
     close: '關閉',
     guideButton: '配置文檔',
@@ -297,7 +299,7 @@ export const admin = {
       '填至少 8 碼的隨機字串。點「同步設定到 VPS」時會自動推送給 Agent，無需在 VPS 上手動設定該金鑰。',
     cloudflareTitle: '{{provider}} · Worker 程式碼',
     cloudflareDesc:
-      'Cloudflare Email Routing 現階段僅支援收件。把下方的 Worker 程式碼部署到 Cloudflare，並讓網域來信轉給這個 Worker，即可把郵件推送到本站。',
+      'Cloudflare Email Routing 現階段僅支援收信。把產生的 Worker 程式碼部署到 Cloudflare，並讓網域來信轉給這個 Worker，即可把郵件推送到本站。',
     cloudflareNoEndpoint:
       '此服務商還沒有收件 Webhook 端點。先建立端點並填寫簽章金鑰，隨後即可產生 Worker 程式碼。',
     cloudflareEndpointLabel: '端點名稱',
@@ -373,7 +375,7 @@ export const admin = {
     testSent: '已寄送 {{count}} 則測試訊息',
     botTitle: 'Telegram 機器人',
     botDesc:
-      '設定 Telegram 機器人以啟用郵件推送與快速管理；儲存憑據後，請點擊下方「註冊 / 更新」完成回呼綁定',
+      '設定 Telegram 機器人以啟用郵件推送與快捷管理。儲存憑據並開啟「啟用 Telegram 機器人」開關後，請點擊下方 Webhook 卡片的「註冊 / 更新」完成回呼綁定。',
     saveConfig: '儲存設定',
     saving: '儲存中…',
     enableBot: '啟用 Telegram 機器人',
@@ -385,7 +387,7 @@ export const admin = {
     lastError: '最近錯誤',
     webhookTitle: 'Webhook',
     webhookDesc:
-      '用於接收機器人訊息互動；若更換站點網域或重設簽章金鑰，請務必重新點擊「註冊 / 更新」',
+      '用於接收機器人訊息與按鈕互動。若更換了站點網域或重設了簽章金鑰，請務必重新點擊「註冊 / 更新」。',
     register: '註冊 / 更新',
     registering: '註冊中…',
     sendTest: '寄送測試訊息',
@@ -406,12 +408,13 @@ export const admin = {
     stepsDesc:
       '按以下步驟即可完成機器人設定並啟用通知（進階排障可參閱專案 docs/telegram.md）',
     step1: '在 Telegram 找 @BotFather，傳送 /newbot 取得 Bot Token。',
-    step2: '把 Token 填到上面並儲存，開啟「啟用」開關。',
+    step2:
+      '把 Token 填到上方，打開「啟用 Telegram 機器人」開關，然後點擊「儲存設定」。',
     step3:
       '確認「站點資訊」中的站點地址為可公網存取的 HTTPS 網址（Telegram 不支援 HTTP）。',
     step4: '點「註冊 / 更新」，看到已註冊地址即成功。',
     step5:
-      '使用者到「個人設定 → Telegram 通知」產生綁定碼，在機器人裡傳送 /bind 綁定碼 完成綁定。',
+      '使用者到「個人設定 → 個人資料」頁的「Telegram 通知」區塊產生綁定碼，在機器人私訊裡傳送 /bind 綁定碼 完成綁定。',
     step6: '用「寄送測試訊息」驗證管理員自己已綁定的會話能收到。',
     copyPath: '複製 Webhook 路徑',
     resetTitle: '重設 Webhook Secret',
@@ -429,7 +432,7 @@ export const admin = {
     statusDeleted: '已刪除',
     title: '郵箱管理',
     description:
-      '檢視本站所有郵箱。停用後該地址不再收信，使用者端不能繼續使用收發；刪除會墓碑化地址並進入保留期。',
+      '檢視全站郵箱的中繼資料與狀態。停用後該地址停止收信也不能寄信，但使用者仍可檢視、匯出和刪除；刪除會立即隱藏地址並進入保留期。管理員無法在此查看郵件正文。',
     searchAria: '搜尋郵箱',
     searchPlaceholder: '搜尋郵箱或使用者',
     search: '搜尋',
@@ -460,11 +463,11 @@ export const admin = {
     deleteAria: '刪除郵箱 {{address}}',
     deleteTitle: '刪除郵箱',
     deleteConfirm:
-      '確定刪除「{{address}}」嗎？刪除後該地址立即停止收發，使用者端也會隱藏；郵件會隨已刪除郵箱的保留期一併清理。',
+      '確定刪除「{{address}}」嗎？刪除後該地址會立即停止收發並在使用者側隱藏；郵件隨「已刪除郵箱保留期」到期一併清理，地址冷卻期內不能被重新註冊。',
     deleting: '刪除中…',
     disableTitle: '停用郵箱',
     disableConfirm:
-      '確定停用「{{address}}」嗎？停用後該郵箱立即停止收信；使用者仍可檢視、匯出並刪除該郵箱。',
+      '確定停用「{{address}}」嗎？停用後該郵箱立即停止收信，也不能作為寄件郵箱寄信；使用者仍可檢視歷史郵件、匯出 MBOX 和刪除該郵箱。',
     cancel: '取消',
     processing: '處理中…',
     unit: '個郵箱',
@@ -473,7 +476,7 @@ export const admin = {
     pageTitle: '使用者管理 · 管理後台',
     title: '使用者管理',
     description:
-      '管理使用者角色、封鎖狀態與個人覆蓋配額（留空即沿用使用者等級，再回落到程式預設值）',
+      '管理使用者角色、封禁狀態、使用者等級與個人配額覆寫。覆寫配額留空時沿用等級設定，等級未設值時回落到系統預設配額。展開修改後需點擊「儲存」生效。',
     searchAria: '搜尋使用者',
     searchPlaceholder: '按郵箱搜尋',
     search: '搜尋',
@@ -518,7 +521,7 @@ export const admin = {
     pageTitle: '系統日誌 · 管理後台',
     title: '系統日誌',
     description:
-      '檢視管理員操作審計、收發回呼事件記錄，以及未能投遞成功的來信排查日誌',
+      '查看管理員操作稽核、服務商回呼事件的處理結果，以及未能投遞到郵箱的來信排查記錄。',
     tabAria: '日誌類型',
     tabAudit: '審計',
     tabWebhook: 'Webhook',
@@ -590,7 +593,7 @@ export const admin = {
     webhookSectionSummary: '業務摘要',
     webhookSectionPayload: '脫敏診斷快照',
     webhookPayloadHint:
-      '診斷快照已脫敏：正文僅保留字元長度，附件僅保留檔名、類型與大小。',
+      '診斷快照已去識別化：正文僅保留字元長度，附件僅保留檔案名稱、類型與大小，不顯示郵件正文原文。',
     webhookClose: '關閉',
     webhookFrom: '寄件人',
     webhookTo: '收件人',
@@ -623,7 +626,8 @@ export const admin = {
     save: '儲存',
     saving: '儲存中…',
     title: '站點資訊',
-    description: '顯示在登入頁、頁面標題與頁尾',
+    description:
+      '設定站點名稱、對外地址與品牌資訊，以及全站公告、別名郵箱有效期、資料清理策略和註冊功能開關。',
     name: '站點名稱',
     siteDescription: '站點描述',
     url: '站點地址',
@@ -642,7 +646,7 @@ export const admin = {
     announcementPreview: '預覽',
     validityTitle: '有效期與清理',
     validityDesc:
-      '配額、前綴最短長度、寄件與附件權限已全部改為按使用者等級設定；這裡只保留站點級有效期與清理策略',
+      '郵箱數量、前綴長度、寄信與附件權限均在「使用者等級」中設定。此處僅設定站點級的考察期、寬限期、冷卻時間與資料保留期限。',
     ttlLabel: '別名郵箱考察期（分鐘）',
     ttlHint: '考察期內收到郵件即永久保留，否則失效',
     graceLabel: '失效後保留（分鐘）',
@@ -654,17 +658,17 @@ export const admin = {
     orphanHint: '收件地址不存在或已失效時，來信記錄的保留天數，用於異常排查',
     deletedMailboxLabel: '已刪除郵箱保留（天）',
     deletedMailboxHint:
-      '保留期滿後將徹底清除郵件及刪除記錄；地址冷卻期未結束前仍不可被他人重新註冊',
+      '保留期滿後將徹底清除郵件與刪除記錄；若地址冷卻期尚未結束，仍不能被他人重新註冊。',
     timezone: '站點時區',
     timezoneHint:
-      '標準時區識別（如 Asia/Shanghai），用於確定每日寄件額度的零點重設時間',
+      '填寫標準 IANA 時區識別碼（如 Asia/Shanghai），用於決定每日寄信配額的零點重設時間與後台統計分日。',
     togglesTitle: '功能權限開關',
     togglesDesc: '控制站點的註冊開放狀態、安全校驗與郵箱使用權限',
     registrationLabel: '開放註冊',
     registrationHint: '關閉後將暫停新使用者自助註冊',
     captchaLabel: '內建防刷校驗',
     captchaHint:
-      '在註冊、密碼登入、找回密碼及重寄驗證郵件時自動啟用防刷驗證，無需第三方驗證碼服務',
+      '在註冊、密碼登入、找回密碼及重發驗證郵件時自動執行工作量證明（PoW）驗證，不依賴第三方驗證碼服務。',
     tempSendLabel: '允許別名郵箱寄信',
     tempSendHint: '開啟後允許使用者使用別名郵箱對外寄信（預設僅支援接收郵件）',
     domainChoice: '允許使用者選擇網域',
@@ -673,7 +677,7 @@ export const admin = {
     pageTitle: '登入設定 · 管理後台',
     title: '登入設定',
     description:
-      '管理使用者可用的登入與註冊方式（至少保留一種）。新增或編輯第三方登入時，面板會顯示完整回呼地址，可直接複製到服務商後台',
+      '管理使用者可用的登入與註冊方式（至少保留一種啟用方式）。新增或編輯第三方登入時，彈窗會顯示完整回呼地址，可複製到對應平台的 OAuth 控制台。',
     saved: '白名單設定已儲存',
     addMethod: '新增登入方式',
     loadFailed: '登入方式載入失敗',
@@ -691,14 +695,14 @@ export const admin = {
     enable: '啟用',
     deleteMethodTitle: '刪除登入方式',
     deleteMethodConfirm:
-      '確定刪除「{{name}}」嗎？此方式的憑據會保留，重新新增後可繼續登入。',
+      '確定刪除「{{name}}」嗎？已儲存的使用者憑證會保留，之後重新新增同類型登入方式時可繼續使用。',
     delete: '刪除',
     cancel: '取消',
     deleting: '刪除中…',
     processing: '處理中…',
     disableMethodTitle: '停用登入方式',
     disableMethodConfirm:
-      '確定停用「{{name}}」嗎？停用後使用者不能再透過此方式登入。',
+      '確定停用「{{name}}」嗎？停用後使用者不能再透過該方式登入，已綁定的使用者憑證會保留。',
     disable: '停用',
     verificationLabel: '開啟郵箱驗證',
     verificationHintOn:
@@ -824,7 +828,7 @@ export const admin = {
     saveFailed: '儲存失敗，請檢查網路後重試',
     editTitle: '編輯等級',
     newTitle: '新增等級',
-    desc: '留空網域 = 不限制該類型郵箱的可用網域',
+    desc: '網域白名單不選擇任何網域時表示不限（實際建立仍需網域自身開啟對應類型的新增開關）。',
     name: '等級名稱',
     namePlaceholder: '如：基本版 / 專業版',
     sort: '排序（越大等級越高）',
@@ -845,11 +849,12 @@ export const admin = {
     aliasDomains: '別名郵箱可用網域（不選 = 不限）',
     agentDomains: 'Agent 郵箱可用網域（不選 = 不限）',
     allowSend: '允許寄信',
-    allowSendHint: '關閉後此等級不能寄送郵件；別名郵箱仍受站點開關限制',
+    allowSendHint:
+      '關閉後該等級不能寄送任何郵件；別名郵箱寄信仍需站點開啟「允許別名郵箱寄信」。',
     allowSendAttach: '支援寄送附件',
     allowSendAttachHint: '關閉後寫信不能攜帶附件',
     allowReceiveAttach: '支援接收附件',
-    allowReceiveAttachHint: '關閉後收件不落庫附件中繼資料',
+    allowReceiveAttachHint: '關閉後收信不記錄附件中繼資料，僅儲存正文內容。',
     upgradeHintLabel: '升級引導文案',
     upgradeHintPlaceholder: '額度用盡時顯示，如：聯絡管理員升級到專業版',
     autoUpgrade: '自動升級',
@@ -868,7 +873,7 @@ export const admin = {
     pageTitle: '升級碼 · 管理後台',
     title: '升級碼',
     description:
-      '使用者填入升級碼後升到指定等級；同一使用者對同一升級碼只能兌換一次，且只會升到比目前更高的等級',
+      '使用者兌換升級碼後會升到指定等級。同一使用者對同一個碼只能兌換一次，且只能升到比目前更高的等級；兌換受生效時間與使用次數限制。',
     newCode: '新增升級碼',
     loadFailed: '升級碼列表載入失敗',
     empty: '還沒有升級碼。新增一個並把碼發給使用者即可。',
@@ -878,7 +883,7 @@ export const admin = {
     deleted: '升級碼已刪除',
     deleteTitle: '刪除升級碼',
     deleteConfirm:
-      '確定刪除升級碼「{{code}}」嗎？已兌換 {{count}} 次，兌換記錄會一併刪除，已升級的使用者等級不變。',
+      '確定刪除升級碼「{{code}}」嗎？該碼已兌換 {{count}} 次，兌換記錄會一併刪除；已升級使用者的等級保持不變。',
     delete: '刪除',
     cancel: '取消',
     deleting: '刪除中…',
@@ -939,7 +944,7 @@ export const admin = {
     filterMail: '收發',
     filterSecurity: '安全',
     activityEmpty:
-      '暫無活動記錄。日誌從現在開始記錄，較早的行為可檢視下方會話與郵箱。',
+      '暫無活動記錄。日誌從功能啟用後開始累計，更早的狀態可參考下方工作階段與郵箱列表。',
     categoryEmpty: '此分類下暫無記錄',
     loadMore: '載入更多',
     loadingMore: '載入中…',

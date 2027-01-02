@@ -21,10 +21,10 @@ export const auth = {
     join: '加入 {{site}}',
     closedTitle: '註冊已關閉',
     closedDescription:
-      '站點暫未開放自助註冊，如需使用請聯絡管理員為你開通帳號。',
+      '本站暫未開放自助註冊。如需使用，請聯絡管理員為你開通帳號。',
     whitelistBlocksAll: '郵箱註冊暫不可用，請聯絡站點管理員',
     whitelistActive:
-      '目前僅支援使用指定網域的郵箱註冊：請填寫郵箱前綴並在右側選擇可用後綴',
+      '目前僅支援使用指定網域的郵箱註冊：請填寫郵箱前綴，並在右側選擇可用尾碼。',
     prefixRequired: '請輸入郵箱前綴',
     domainNotAllowed:
       '此郵箱網域不在允許註冊的範圍內，僅支援 {{domains}} 的郵箱',
@@ -53,9 +53,9 @@ export const auth = {
     title: '找回密碼',
     checkInbox: '查看你的郵箱',
     ifRegistered:
-      '如果 {{email}} 已註冊，我們會寄送一封重設密碼郵件。點擊郵件裡的連結即可設定新密碼。',
+      '如果 {{email}} 已註冊，我們會寄送一封重設密碼郵件。點擊郵件中的連結即可設定新密碼。',
     notReceived:
-      '沒收到？請檢查垃圾郵件，或確認郵箱地址是否輸入正確。連結 1 小時內有效，只能使用一次。',
+      '沒收到？請檢查垃圾郵件匣，並確認郵箱地址輸入無誤。連結 1 小時內有效，且只能使用一次。',
     retryOther: '使用其他郵箱重試',
     backToLogin: '返回登入',
     disabledTitle: '暫不支援找回密碼',
@@ -80,7 +80,7 @@ export const auth = {
     resend: '重新寄送重設郵件',
     newPasswordTitle: '設定新密碼',
     newPasswordDescription:
-      '請設定新的登入密碼。儲存後，你在其他已登入裝置上的工作階段將自動登出，需使用新密碼重新登入。',
+      '請設定新的登入密碼（至少 8 位）。儲存後，其他已登入裝置上的工作階段將自動登出，需使用新密碼重新登入。',
     newPassword: '新密碼',
     newPasswordPlaceholder: '至少 8 位字元',
     confirmNewPassword: '確認新密碼',
@@ -95,12 +95,12 @@ export const auth = {
   verify: {
     title: '驗證你的郵箱',
     sentTo:
-      '我們已向 {{email}} 寄送了一封驗證郵件，請點擊郵件中的連結完成驗證，之後即可進入郵箱收發郵件。',
+      '我們已向 {{email}} 寄送了一封驗證郵件。點擊郵件中的連結完成驗證後，即可進入郵箱收發郵件。',
     resendHint:
-      '未收到郵件？請先檢查垃圾郵件匣，或點擊下方按鈕重新寄送（連結 1 小時內有效）。',
+      '未收到郵件？請先檢查垃圾郵件匣，或重新寄送驗證郵件（連結 1 小時內有效）。',
     resend: '重新寄送驗證郵件',
     sending: '寄送中…',
-    resendIn: '{{seconds}}s 後可重新寄送',
+    resendIn: '{{seconds}} 秒後可重新寄送',
     signOut: '登出',
     resendSuccess: '驗證郵件已寄送，請檢查收件匣',
     sendFailed: '寄送失敗，請稍後再試',

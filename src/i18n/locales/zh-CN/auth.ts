@@ -21,10 +21,10 @@ export const auth = {
     join: '加入 {{site}}',
     closedTitle: '注册已关闭',
     closedDescription:
-      '站点暂未开放自助注册，如需使用请联系管理员为你开通账号。',
+      '本站暂未开放自助注册。如需使用，请联系管理员为你开通账号。',
     whitelistBlocksAll: '邮箱注册暂不可用，请联系站点管理员',
     whitelistActive:
-      '当前仅支持使用指定域名的邮箱注册：请填写邮箱前缀并在右侧选择可用后缀',
+      '当前仅支持使用指定域名的邮箱注册：请填写邮箱前缀，并在右侧选择可用后缀。',
     prefixRequired: '请输入邮箱前缀',
     domainNotAllowed:
       '该邮箱域名不在允许注册的范围内，仅支持 {{domains}} 的邮箱',
@@ -53,9 +53,9 @@ export const auth = {
     title: '找回密码',
     checkInbox: '查看你的邮箱',
     ifRegistered:
-      '如果 {{email}} 已注册，我们会发送一封重置密码邮件。点击邮件里的链接即可设置新密码。',
+      '如果 {{email}} 已注册，我们会发送一封重置密码邮件。点击邮件中的链接即可设置新密码。',
     notReceived:
-      '没收到？检查一下垃圾邮件，或确认邮箱地址是否输入正确。链接 1 小时内有效，只能使用一次。',
+      '没收到？请检查垃圾邮件文件夹，并确认邮箱地址输入无误。链接 1 小时内有效，且只能使用一次。',
     retryOther: '使用其他邮箱重试',
     backToLogin: '返回登录',
     disabledTitle: '暂不支持找回密码',
@@ -80,7 +80,7 @@ export const auth = {
     resend: '重新发送重置邮件',
     newPasswordTitle: '设置新密码',
     newPasswordDescription:
-      '请设置新的登录密码。保存后，你在其他已登录设备上的会话将自动退出，需使用新密码重新登录。',
+      '请设置新的登录密码（至少 8 位）。保存后，其他已登录设备上的会话将自动退出，需使用新密码重新登录。',
     newPassword: '新密码',
     newPasswordPlaceholder: '至少 8 位字符',
     confirmNewPassword: '确认新密码',
@@ -95,12 +95,12 @@ export const auth = {
   verify: {
     title: '验证你的邮箱',
     sentTo:
-      '我们已向 {{email}} 发送了一封验证邮件，请点击邮件中的链接完成验证，之后即可进入邮箱收发邮件。',
+      '我们已向 {{email}} 发送了一封验证邮件。点击邮件中的链接完成验证后，即可进入邮箱收发邮件。',
     resendHint:
-      '未收到邮件？请先检查垃圾邮件箱，或点击下方按钮重新发送（链接 1 小时内有效）。',
+      '未收到邮件？请先检查垃圾邮件箱，或重新发送验证邮件（链接 1 小时内有效）。',
     resend: '重新发送验证邮件',
     sending: '发送中…',
-    resendIn: '{{seconds}}s 后可重新发送',
+    resendIn: '{{seconds}} 秒后可重新发送',
     signOut: '退出登录',
     resendSuccess: '验证邮件已发送，请检查收件箱',
     sendFailed: '发送失败，请稍后再试',

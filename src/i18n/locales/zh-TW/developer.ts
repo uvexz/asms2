@@ -9,7 +9,7 @@ export const developer = {
   agentAccess: {
     title: 'AI Agent 郵箱接入',
     description:
-      '為 AI Agent 建立專用 API Key，並一鍵複製可直接交給 Agent 的接入 Prompt。Agent 郵箱固定 agent- 前綴、長期有效，建立與發件僅透過 API 進行（網頁面板不能發件）。',
+      '為 AI Agent 建立專用 API Key，並產生可直接交給 Agent 的接入 Prompt。該 Key 只能操作 Agent 郵箱（建立、收信、回信、刪除），無法存取你的主郵箱或一般別名郵箱。',
     copyTemplate: '複製 Prompt 範本（不含 Key）',
     chipLongLived: '長期有效',
     chipScoped: '專用 Key 僅限 Agent 郵箱',
@@ -23,7 +23,7 @@ export const developer = {
     copyFailed: '複製失敗，請手動選擇文字複製',
     readyTitle: '完整 Prompt 已就緒（含本次 Key 明文）',
     readyHint:
-      '關閉或重新整理本頁後將不再顯示內嵌真實 Key 的版本，請現在複製完整 Prompt 或直接複製上方 Key。',
+      '關閉提示或重新整理頁面後，將不再顯示內嵌真實 Key 的版本。請立即複製完整 Prompt，或單獨保存上方 Key。',
     copyFullWithKey: '複製完整 Prompt（含 Key）',
     dismissKeyAria: '清除本次 Key 明文顯示',
     previewWithKey: 'Prompt 預覽（已內嵌本次 Key，僅本次可見）',
@@ -41,13 +41,13 @@ export const developer = {
     deleteFailed: '刪除失敗',
     revoked: '已撤銷',
     description:
-      '用於指令碼、第三方程式或 Bitwarden 等用戶端呼叫本站介面。金鑰只在建立時顯示一次，請妥善保存',
+      '用於腳本、第三方程式或 Bitwarden 呼叫本站介面。預設每個 Key 限流 120 次/分鐘；金鑰只在建立時完整顯示一次，請立即妥善保存。',
     name: '名稱',
     namePlaceholder: '例如：Bitwarden / 自動化指令碼',
     create: '建立 Key',
     creating: '建立中…',
     saveNow:
-      '請立即複製並保存此 API Key，關閉或重新整理頁面後將無法再次檢視完整內容：',
+      '請立即複製並保存此 API Key。關閉提示或重新整理頁面後，將無法再次檢視完整內容：',
     copy: '複製',
     closeAria: '關閉金鑰提示',
     loading: '載入 API Key…',
@@ -62,7 +62,7 @@ export const developer = {
     revokeAria: '撤銷 {{name}}',
     revokeTitle: '撤銷 API Key',
     revokeConfirm:
-      '確定撤銷「{{name}}」嗎？撤銷後所有使用此金鑰的程式將立即失去存取權限，且無法復原。',
+      '確定撤銷「{{name}}」嗎？撤銷後，所有使用該金鑰的程式會立即失去存取權限，且無法復原。',
     revoke: '撤銷',
     cancel: '取消',
     revoking: '撤銷中…',
@@ -78,7 +78,7 @@ export const developer = {
       '在 Bitwarden 的「產生器 → 使用者名稱 → 轉寄郵箱別名」中選擇 Addy.io，即可直接建立本站別名郵箱，無需離開密碼管理器',
     compatible: '相容 addy.io 的建立別名介面',
     noForwarding:
-      '本站不做郵件轉寄：Bitwarden 建立的是別名郵箱，收到的郵件會出現在本站郵箱列表裡。建立後 {{ttl}} 考察期內收到任意一封郵件即永久保留；逾時未收到來信則自動失效。',
+      '注意：本站不做郵件轉寄。Bitwarden 產生的是本站真實的別名郵箱，收到的郵件會出現在本站郵箱列表中，不會轉寄到其他郵箱。建立後 {{ttl}} 考察期內收到任意一封郵件即永久保留，逾時未收到則自動失效。',
     step1Title: '在 Bitwarden 開啟產生器',
     step1Body:
       '進入任意登入項的「產生器」，使用者名稱類型選擇轉寄郵箱別名，服務選擇 Addy.io。',
@@ -89,7 +89,7 @@ export const developer = {
     copy: '複製',
     step3Title: '填入 API Key',
     step3Body:
-      '使用上方建立的 API Key。若 Key 綁定到單一郵箱，則不能再建立新郵箱，請建立一個未綁定郵箱的 Key。',
+      '使用上方建立的通用 API Key。若 Key 綁定了單一郵箱，則不能再建立新郵箱，請改用未綁定郵箱的 Key。',
     bearerHint: 'Bitwarden 會以 Authorization: Bearer <key> 呼叫',
     step4Title: '填寫郵箱網域',
     step4Body:
@@ -106,12 +106,12 @@ export const developer = {
   docs: {
     title: 'API 文件',
     description:
-      '面向脚本与第三方集成的 REST 介面。面板自身走 server function，不经过这里',
+      '面向腳本與第三方整合的 REST 介面。網頁端自身的操作透過伺服器函式完成，不經過這組介面。',
     baseUrl: '基础地址',
     apiPrefix: '所有介面都以 /api/v1 开头',
     auth: '驗證',
     authDesc:
-      '請求標頭二选一。每个 Key 預設限流 120 次/分钟；Key 存哈希，服务端不回显明文。',
+      '請求標頭支援 Bearer Token 或 API Key 標頭二選一。每個 Key 預設限流 120 次/分鐘；Key 以雜湊儲存，伺服器不回傳完整明文。',
     authHeaderNote:
       'Key 绑定 metadata.mailboxId 后，只能操作该郵箱：列邮件、列郵箱都只看得到它，并且不能再新建郵箱或别名。',
     endpoints: '介面一览',
@@ -157,7 +157,7 @@ export const developer = {
     fieldIdempotency: 'idempotencyKey',
     fieldIdempotencyDesc: '重试同一封邮件时必须复用',
     quotaNote:
-      '别名郵箱預設不能发信。每日发件配额按站点时区零点重置，超额返回 429。',
+      '別名郵箱預設不能寄信。每日寄信配額按站點時區零點重設，超出上限後介面回傳 429。',
     sendStatus: '查询寄送状态',
     fieldIdemKey: 'idempotencyKey',
     fieldIdemKeyDesc: '发信时使用的幂等鍵',
@@ -180,7 +180,7 @@ export const developer = {
     scenario: '場景',
     webhook: '收件 Webhook',
     webhookDesc:
-      '由服務商呼叫，不使用 API Key。驗簽失败返回 401，可恢复錯誤返回 5xx 让服務商重试。',
+      '由郵件服務商呼叫，不使用使用者 API Key。驗簽失敗回傳 401；可恢復的處理失敗回傳 5xx，讓服務商重試。',
     field: '欄位',
     type: '類型',
     colDescription: '說明',

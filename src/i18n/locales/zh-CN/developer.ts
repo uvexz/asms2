@@ -9,7 +9,7 @@ export const developer = {
   agentAccess: {
     title: 'AI Agent 邮箱接入',
     description:
-      '为 AI Agent 创建专用 API Key，并一键复制可直接交给 Agent 的接入 Prompt。Agent 邮箱固定 agent- 前缀、长期有效，创建与发件仅通过 API 进行（网页面板不能发件）。',
+      '为 AI Agent 创建专用 API Key，并生成可直接交给 Agent 的接入 Prompt。该 Key 只能操作 Agent 邮箱（创建、收信、回信、删除），无法访问你的主邮箱或普通别名邮箱。',
     copyTemplate: '复制 Prompt 模板（不含 Key）',
     chipLongLived: '长期有效',
     chipScoped: '专用 Key 仅限 Agent 邮箱',
@@ -23,7 +23,7 @@ export const developer = {
     copyFailed: '复制失败，请手动选择文本复制',
     readyTitle: '完整 Prompt 已就绪（含本次 Key 明文）',
     readyHint:
-      '关闭或刷新本页后将不再显示内嵌真实 Key 的版本，请现在复制完整 Prompt 或直接复制上方 Key。',
+      '关闭提示或刷新页面后，将不再显示内嵌真实 Key 的版本。请立即复制完整 Prompt，或单独保存上方 Key。',
     copyFullWithKey: '复制完整 Prompt（含 Key）',
     dismissKeyAria: '清除本次 Key 明文展示',
     previewWithKey: 'Prompt 预览（已内嵌本次 Key，仅本次可见）',
@@ -41,13 +41,13 @@ export const developer = {
     deleteFailed: '删除失败',
     revoked: '已吊销',
     description:
-      '用于脚本、第三方程序或 Bitwarden 等客户端调用本站接口。密钥只在创建时显示一次，请妥善保存',
+      '用于脚本、第三方程序或 Bitwarden 调用本站接口。默认每个 Key 限流 120 次/分钟；密钥只在创建时完整显示一次，请立即妥善保存。',
     name: '名称',
     namePlaceholder: '例如：Bitwarden / 自动化脚本',
     create: '创建 Key',
     creating: '创建中…',
     saveNow:
-      '请立即复制并保存此 API Key，关闭或刷新页面后将无法再次查看完整内容：',
+      '请立即复制并保存此 API Key。关闭提示或刷新页面后，将无法再次查看完整内容：',
     copy: '复制',
     closeAria: '关闭密钥提示',
     loading: '加载 API Key…',
@@ -62,7 +62,7 @@ export const developer = {
     revokeAria: '吊销 {{name}}',
     revokeTitle: '吊销 API Key',
     revokeConfirm:
-      '确定吊销「{{name}}」吗？吊销后所有使用此密钥的程序将立即失去访问权限，且无法恢复。',
+      '确定吊销「{{name}}」吗？吊销后，所有使用该密钥的程序会立即失去访问权限，且无法恢复。',
     revoke: '吊销',
     cancel: '取消',
     revoking: '吊销中…',
@@ -78,7 +78,7 @@ export const developer = {
       '在 Bitwarden 的「生成器 → 用户名 → 转发邮箱别名」中选择 Addy.io，即可直接创建本站别名邮箱，无需离开密码管理器',
     compatible: '兼容 addy.io 的创建别名接口',
     noForwarding:
-      '本站不做邮件转发：Bitwarden 生成的是别名邮箱，收到的邮件会出现在本站邮箱列表里。创建后 {{ttl}} 考察期内收到任意一封邮件即永久保留；超时未收到来信则自动失效。',
+      '注意：本站不做邮件转发。Bitwarden 生成的是本站真实的别名邮箱，收到的邮件会出现在本站邮箱列表中，不会转发到其他邮箱。创建后 {{ttl}} 考察期内收到任意一封邮件即永久保留，超时未收到则自动失效。',
     step1Title: '在 Bitwarden 打开生成器',
     step1Body:
       '进入任意登录项的「生成器」，用户名类型选择转发邮箱别名，服务选择 Addy.io。',
@@ -89,7 +89,7 @@ export const developer = {
     copy: '复制',
     step3Title: '填入 API Key',
     step3Body:
-      '使用上方创建的 API Key。若 Key 绑定到单个邮箱，则不能再创建新邮箱，请创建一个未绑定邮箱的 Key。',
+      '使用上方创建的通用 API Key。若 Key 绑定了单个邮箱，则不能再创建新邮箱，请改用未绑定邮箱的 Key。',
     bearerHint: 'Bitwarden 会以 Authorization: Bearer <key> 调用',
     step4Title: '填写邮箱域名',
     step4Body:
@@ -106,12 +106,12 @@ export const developer = {
   docs: {
     title: 'API 文档',
     description:
-      '面向脚本与第三方集成的 REST 接口。面板自身走 server function，不经过这里',
+      '面向脚本与第三方集成的 REST 接口。网页端自身的操作通过服务端函数完成，不经过这组接口。',
     baseUrl: '基础地址',
     apiPrefix: '所有接口都以 /api/v1 开头',
     auth: '鉴权',
     authDesc:
-      '请求头二选一。每个 Key 默认限流 120 次/分钟；Key 存哈希，服务端不回显明文。',
+      '请求头支持 Bearer Token 或 API Key 头二选一。每个 Key 默认限流 120 次/分钟；Key 以哈希存储，服务端不回显完整明文。',
     authHeaderNote:
       'Key 绑定 metadata.mailboxId 后，只能操作该邮箱：列邮件、列邮箱都只看得到它，并且不能再新建邮箱或别名。',
     endpoints: '接口一览',
@@ -157,7 +157,7 @@ export const developer = {
     fieldIdempotency: 'idempotencyKey',
     fieldIdempotencyDesc: '重试同一封邮件时必须复用',
     quotaNote:
-      '别名邮箱默认不能发信。每日发件配额按站点时区零点重置，超额返回 429。',
+      '别名邮箱默认不能发信。每日发件配额按站点时区零点重置，超出上限后接口返回 429。',
     sendStatus: '查询发送状态',
     fieldIdemKey: 'idempotencyKey',
     fieldIdemKeyDesc: '发信时使用的幂等键',
@@ -180,7 +180,7 @@ export const developer = {
     scenario: '场景',
     webhook: '收件 Webhook',
     webhookDesc:
-      '由服务商调用，不使用 API Key。验签失败返回 401，可恢复错误返回 5xx 让服务商重试。',
+      '由邮件服务商调用，不使用用户 API Key。验签失败返回 401；可恢复的处理失败返回 5xx，让服务商重试。',
     field: '字段',
     type: '类型',
     colDescription: '说明',

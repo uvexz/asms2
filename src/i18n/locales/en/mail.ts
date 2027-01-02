@@ -30,11 +30,11 @@ export const mail = {
   quotaFailed: 'Failed to load send quota',
   deleteMailboxTitle: 'Delete mailbox',
   deleteMailboxConfirm:
-    'Delete “{{address}}”? You will no longer be able to view or receive mail there, and the address cannot be re-registered during the cooldown period.',
+    'Delete {{address}}? The mailbox will immediately stop receiving mail and you will no longer be able to view its messages. The address enters a cooldown period and cannot be registered again until it ends.',
   addressCopied: 'Address copied',
   mailboxDeleted: 'Mailbox deleted',
   searchMail: 'Search mail',
-  searchPlaceholder: 'Search by subject or sender',
+  searchPlaceholder: 'Search subject, sender, or body',
   refresh: 'Refresh',
   retained: 'Kept permanently',
   expired: 'Expired',
@@ -46,10 +46,11 @@ export const mail = {
     emptyInbox: 'Your inbox is empty',
     emptySent: 'No sent messages yet',
     empty: 'No messages',
-    searchHint: 'Try a different subject keyword or sender address',
+    searchHint:
+      'Try different subject or sender keywords, or check the selected mailbox and folder filters.',
     inboxHint: 'New mail to your mailbox will appear here',
     sentHint: 'Click “Compose” on the left to send your first message',
-    folderHint: 'Messages moved to this folder will appear here',
+    folderHint: 'Messages moved to this folder will appear here.',
     to: 'To {{name}}',
     noRecipient: '(no recipient)',
     noSubject: '(no subject)',
@@ -100,7 +101,8 @@ export const mail = {
     blockAddress: 'Block sender address {{address}}',
     blockDomain: 'Block sender domain @{{domain}}',
     downloadAttachment: 'Download attachment',
-    sentNoContent: 'Only the attachment name and size are kept for sent mail',
+    sentNoContent:
+      'Only the attachment name and size were stored when sending; file content is not kept',
     downloadDisabled:
       'Attachment download is disabled by the administrator; only names and sizes are shown',
     replyToLabel: 'Reply-To {{address}}',
@@ -120,7 +122,7 @@ export const mail = {
     bodyTitle: 'Message body',
     selectMessage: 'Select a message to start reading',
     selectHint:
-      'All mailboxes are shown by default. Click “Search mailboxes” in the sidebar to switch; press C to compose.',
+      'Messages from all mailboxes are shown by default. Use Search mailboxes on the left to filter to one mailbox, or press C to compose.',
   },
   compose: {
     title: 'New message',
@@ -137,10 +139,11 @@ export const mail = {
     from: 'From',
     selectFrom: 'Select a sender',
     noSendMailbox:
-      'No mailbox is available for sending. Create one in the sidebar first.',
+      'No mailbox is available for sending. Create a primary mailbox first.',
     noPermanentMailbox:
       'Only permanent mailboxes can send. Create a permanent mailbox first.',
-    draftRestored: 'Restored a local draft (saved only in this browser).',
+    draftRestored:
+      'Restored a local draft (saved only in this browser, without attachments).',
     clearDraft: 'Clear draft',
     to: 'To',
     cc: 'Cc',
@@ -154,7 +157,7 @@ export const mail = {
     subject: 'Subject',
     statusPending: 'Send result pending',
     statusHint:
-      'The network or provider timed out; the message may have been sent. Do not rewrite it; use the idempotency key below to check status.',
+      'The network or mail provider timed out, so the message may already have been sent. Do not write a new message; click Check status to verify the result.',
     queryStatus: 'Check status',
     send: 'Send',
     sending: 'Sending…',
@@ -221,9 +224,9 @@ export const mail = {
   create: {
     title: 'New mailbox',
     tempDescription:
-      'Good for sign-ups and verification codes. If any email arrives within {{ttl}}, the mailbox is kept permanently; otherwise it expires. It does not count toward your permanent mailbox limit.',
+      'Best for signing up on websites or receiving verification codes. Receive any email within {{ttl}} to keep the address permanently; if nothing arrives in time, it expires and is not renewed or restored. Does not use a primary mailbox slot.',
     permanentDescription:
-      'Good for everyday communication and long-term notifications. Supports normal send and receive (limited by your permanent mailbox limit).',
+      'Best for everyday communication and long-term notifications. Supports full sending and receiving, limited by your plan’s primary mailbox quota.',
     type: 'Mailbox type',
     permanent: 'Permanent',
     temp: 'Alias',
@@ -242,8 +245,7 @@ export const mail = {
       'Level-based quota: the hourly creation cap and allowed domains are configured per level by the admin.',
     agentGoApi: 'Go to API page for keys & prompt',
     prefix: 'Prefix',
-    prefixHint:
-      'Lowercase letters and digits only, at least {{min}} characters',
+    prefixHint: 'Lowercase letters and numbers only, {{min}}–32 chars',
     fullAddress: 'Full address: {{prefix}}@{{domain}}',
     noDomainHint: 'No domain available, cannot create right now',
     random: 'Random',
@@ -252,10 +254,11 @@ export const mail = {
     loadingDomains: 'Loading available domains…',
     domainsError: 'Failed to load available domains',
     noDomains:
-      'No domain is available for this mailbox type. Please contact the site administrator.',
+      'No domain is currently available for this mailbox type. Make sure the domain allows creating it, or ask the site administrator to adjust your plan’s domain list.',
     prefixRequired: 'Please enter an email prefix',
     senderName: 'Sender name',
-    senderNameHint: 'Leave empty to use your account nickname',
+    senderNameHint:
+      'Up to 60 characters. Leave blank to use your account nickname.',
     created: 'Created {{address}}',
     createFailed:
       'Failed to create mailbox. Check your connection and try again.',

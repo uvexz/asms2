@@ -24,23 +24,23 @@ export const email = {
   },
   welcome: {
     subject: 'Welcome to {{site}}',
-    greeting: 'Dear {{name}}, welcome to {{site}}.',
-    intro: '{{site}} is a lightweight email service. Key features include:',
+    greeting: 'Hi {{name}}, welcome to {{site}}.',
+    intro: '{{site}} gives you browser-based mail with these core features:',
     permanentTitle: 'Permanent mailboxes',
     permanentText:
-      'Fixed addresses for everyday sending and receiving. You can create several, limited by your plan.',
+      'Long-term addresses for regular sending and receiving. How many you can create depends on your plan’s primary mailbox quota.',
     tempTitle: 'Alias mailboxes',
     tempText:
-      'After creation, any received email during the trial period keeps the alias permanently; otherwise it expires automatically and does not count toward your permanent mailbox limit.',
+      'Great for site sign-ups and verification codes. Each alias has a site-configured trial window: receive any one email during it to keep the address permanently; if nothing arrives, it expires and never uses a primary mailbox slot.',
     apiTitle: 'API and Bitwarden',
     apiText:
       'Use an API key to send, read, and create mailboxes. It is compatible with the addy.io protocol, so you can create aliases directly from Bitwarden’s Generator → Username → Forwarded email alias.',
     telegramTitle: 'Telegram notifications',
     telegramText:
-      'Bind the bot in Settings to receive new mail in real time. Verification codes are detected and shown automatically; you can also create aliases with /new, read messages, and mark them as read.',
-    otherTitle: 'More',
+      'Link the bot in the Telegram notifications section of Settings → Profile to get real-time new mail alerts with verification codes highlighted, plus /new to create aliases, read bodies, and reply.',
+    otherTitle: 'More capabilities',
     otherText:
-      'Multiple domains, sending attachments, daily send quota, trash, and an admin panel.',
+      'Multiple domains, sending attachments (plan-dependent), daily send quotas, threaded conversations, and automatic retention cleanup.',
     openSource: 'asms2 is fully open source at {{url}} and can be self-hosted.',
     autoFooter: 'This is an automated message. Please do not reply.',
     fromName: 'System notification',

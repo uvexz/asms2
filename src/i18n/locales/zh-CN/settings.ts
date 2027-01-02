@@ -28,7 +28,8 @@ export const settings = {
   mailbox: {
     pageTitle: '邮箱管理 · 个人设置',
     heading: '邮箱管理',
-    description: '统一查看、复制、删除你名下的主邮箱与别名邮箱。',
+    description:
+      '查看、复制、导出和管理你名下的主邮箱、别名邮箱与 Agent 邮箱。',
     refresh: '刷新',
     newMailbox: '新建邮箱',
     loading: '加载中…',
@@ -39,9 +40,9 @@ export const settings = {
     noSubject: '（无主题）',
     noRecipient: '（无收件人）',
     permanentTitle: '主邮箱（{{count}}）',
-    permanentDescription: '永久有效，可正常收发',
+    permanentDescription: '长期有效，支持正常收发邮件。',
     tempTitle: '别名邮箱（{{count}}）',
-    tempDescription: '创建后 {{ttl}} 内收到任意邮件即永久保留，否则自动失效',
+    tempDescription: '创建后 {{ttl}} 内收到任意邮件即永久保留，否则自动失效。',
     agentTitle: 'Agent 邮箱（{{count}}）',
     agentDescription:
       '由 API Key 创建，固定 agent- 前缀、长期有效；可在此查看、导出或删除，发件仅限 API。',
@@ -54,7 +55,7 @@ export const settings = {
     senderNameTitle: '设置发件名',
     senderNameDescription: '设置 {{address}} 发信时显示的发件人名称。',
     senderNameLabel: '发件名',
-    senderNameHint: '留空则使用账号昵称：{{name}}',
+    senderNameHint: '最长 60 个字符，留空则使用账号昵称：{{name}}',
     senderNameSaved: '发件名已保存',
     editSenderAria: '设置 {{address}} 的发件名',
     save: '保存',
@@ -65,7 +66,7 @@ export const settings = {
     deleteAria: '删除 {{address}}',
     deleteTitle: '删除邮箱',
     deleteConfirm:
-      '确定删除「{{address}}」吗？删除后将无法再查看该邮箱中的邮件或继续收信，且该地址在冷却期内不能被重新注册。',
+      '确定删除「{{address}}」吗？删除后该邮箱会立即停止收信，你也将无法再查看其中的邮件；地址会进入冷却期，期间不能被重新注册。',
     deleted: '邮箱已删除',
     deleting: '删除中…',
     addressCopied: '地址已复制',
@@ -91,14 +92,15 @@ export const settings = {
     changedRevoked: '密码已更新，其他设备已下线',
     changed: '密码已更新',
     changeFailedNetwork: '修改密码失败，请检查网络后重试',
-    passwordDesc: '修改 {{account}} 的登录密码；改完后当前会话保持登录',
+    passwordDesc:
+      '修改 {{account}} 的登录密码。修改完成后，当前设备会保持登录状态。',
     currentPassword: '当前密码',
     newPassword: '新密码',
     newPasswordHint: '至少 8 位',
     confirmNewPassword: '确认新密码',
     revokeOthers: '同时退出其他设备上的登录',
     revokeOthersHint:
-      '怀疑账号泄露时建议开启；关闭则只改密码，其他设备保持登录。',
+      '怀疑账号泄露时建议开启：其他设备上的会话会全部下线，当前设备保持登录；关闭则只修改密码。',
     saving: '提交中…',
     changePassword: '修改密码',
     unknownDevice: '未知设备',
@@ -109,7 +111,8 @@ export const settings = {
     othersRevoked: '其他设备已全部下线',
     operationFailed: '操作失败，请检查网络后重试',
     devices: '登录设备',
-    devicesDesc: '列出当前账号的所有有效会话；发现陌生设备时立即让它下线',
+    devicesDesc:
+      '列出当前账号的全部有效登录会话。发现陌生设备时，可让它立即下线。',
     revokeOthersAction: '退出其他设备',
     processing: '处理中…',
     noSessions: '没有读取到有效会话。',
@@ -129,7 +132,7 @@ export const settings = {
     passkeyDeleted: 'Passkey 已删除',
     loginSecurity: '登录与安全',
     loginSecurityDesc:
-      '管理账号的邮箱验证状态，以及用于快捷登录的通行密钥（Passkey）',
+      '管理邮箱验证状态与 Passkey 通行密钥，用于验证账号归属和快捷登录。',
     emailVerification: '邮箱验证',
     sending: '发送中…',
     verified: '已验证',
@@ -169,7 +172,7 @@ export const settings = {
     ssoUnlinked: '已解绑',
     ssoTitle: '第三方账号',
     ssoDescription:
-      '绑定外部账号后，可直接通过对应平台快捷登录本站。为避免无法登录，请至少保留一种可用的登录方式',
+      '绑定外部账号后可直接通过该平台登录本站。绑定时平台账号邮箱须与本站邮箱一致；为避免无法登录，请至少保留一种可用的登录方式。',
     ssoRefresh: '刷新状态',
     ssoLoadFailed: '读取登录方式失败',
     ssoEmpty: '暂未关联任何外部登录账号。',
@@ -184,14 +187,15 @@ export const settings = {
     ssoNone: '当前站点暂未开放可绑定的第三方登录方式。',
     ssoUnlinkHint: '解绑仅影响本站登录方式，不会注销你在该平台的账号。',
     ssoUnlinkTitle: '解绑登录账号',
-    ssoUnlinkConfirm: '解绑后将无法再用「{{label}}」登录本站，确定继续吗？',
+    ssoUnlinkConfirm:
+      '解绑后将无法再用「{{label}}」登录本站。此操作不会影响你在该第三方平台上的账号，确定继续吗？',
     ssoUnlinking: '解绑中…',
     ssoCancel: '取消',
     dangerTitle: '注销账号',
     dangerDescription:
-      '永久删除账号及其全部数据：邮箱地址、邮件正文与附件、API Key、Telegram 绑定与登录会话都会一并清除，且无法恢复',
+      '永久删除当前账号及关联数据。注销完成后将立即退出登录，且无法撤销或恢复。',
     dangerRelease:
-      '注销后该邮箱地址会被释放，其他人可以重新注册；升级码兑换记录、等级与配额都会清零，客服无法代为恢复。',
+      '注销后，你的账号登录邮箱会立即释放供他人注册；名下所有邮箱、邮件、附件、API Key、Telegram 绑定与 Passkey 也会一并清除。',
     dangerDeleteAction: '注销当前账户',
     dangerStep: '第 {{step}} / 3 次确认',
     dangerCancel: '取消',
@@ -201,7 +205,8 @@ export const settings = {
     dangerContinue: '继续',
     dangerPermanently: '永久注销',
     dangerStep1Title: '注销账号（第 1 / 3 步）',
-    dangerStep1Desc: '这一步之后无法撤销，请先确认你真的不再需要这个账号。',
+    dangerStep1Desc:
+      '注销将在第 3 步验证身份后执行。请先确认你不再需要这个账号及其中的全部数据。',
     dangerStep2Title: '确认账号邮箱（第 2 / 3 步）',
     dangerStep2Desc: '输入当前账号的邮箱地址，确认你注销的是正确的账号。',
     dangerStep3Title: '验证身份（第 3 / 3 步）',
@@ -209,7 +214,7 @@ export const settings = {
     dangerList1: '全部邮箱与其中的邮件、附件会立即删除，无法找回',
     dangerList2: 'API Key、Telegram 绑定、Passkey 与登录会话一并失效',
     dangerList3: '当前等级、配额与升级码兑换记录清零',
-    dangerList4: '邮箱地址重新开放注册，可能被他人占用',
+    dangerList4: '账号登录邮箱立即重新开放注册，可能被他人占用',
     dangerTypePrefix: '请输入',
     dangerTypeSuffix: '以确认。',
     dangerAccountEmail: '账号邮箱',
@@ -224,10 +229,10 @@ export const settings = {
     pageTitle: '反垃圾 · 个人设置',
     heading: '反垃圾',
     description:
-      '接入你自己的 TypeSafe 决策模型（System One API），在收件时自动判断垃圾邮件，并按你选择的方式处理；手动黑名单也在这里统一管理。',
+      '使用你自己的 TypeSafe 决策模型（System One API）在收件时自动识别垃圾邮件，并选择命中后的处理方式。手动黑名单也在本页统一管理。',
     autoBlock: '自动屏蔽',
     autoBlockDesc:
-      '保存并启用后，之后收到的邮件会先交给决策模型判定；模型请求失败或超时会自动放行，不影响正常收件。',
+      '启用并保存后，之后收到的新邮件会先交给模型判断。模型超时、网络异常或返回格式错误时会自动放行邮件，避免误拦正常来信。',
     enabled: '已启用',
     needsConfig: '待完善配置',
     disabled: '未启用',
@@ -262,13 +267,13 @@ export const settings = {
     getKey: '获取 Key',
     usePreset: '使用此配置',
     disclaimer:
-      '免责声明：以上免费模型是开发者在网络上随机找到的、可提供免费决策模型的供应商，不代表开发者的推荐，开发者不对邮件内容泄露负责。建议你自行评估供应商的隐私与安全政策，或自行寻找更合适的服务。',
+      '隐私提示：以上免费模型由第三方独立运营。启用后，系统会把邮件发件人、主题和正文前 6000 个字符发送给该服务商进行判定，本站无法保证对方的数据处理方式。请自行评估其隐私与安全政策，或改用你信任的服务。',
     integrationTitle: '接入说明',
     integrationDesc: '反垃圾依赖 TypeSafe System One API 的 yes/no（noul）判定',
     integration1:
-      '系统会把发件人、主题和正文（截取前 6000 字符）发送给该模型，询问是否为垃圾邮件。',
+      '判定时，系统会把发件人、主题和正文前 6000 个字符发送给你配置的模型服务，询问是否为垃圾邮件。',
     integration2:
-      'noul 概率 ≥ 0.5 时判定为垃圾邮件。模型返回异常、超时或格式不符时按非垃圾邮件处理，不会误伤正常来信。',
+      '模型返回的垃圾邮件概率 ≥ 0.5 时判为垃圾邮件；模型异常、超时或返回格式不符时按正常邮件放行，并在处理记录中标记为「调用失败 · 已放行」。',
     integration3:
       'Base URL 默认拼接为 /v1/systemone；若你填写的是以 /v1 结尾的地址，则拼接为 /systemone。',
     savedEnabled: '反垃圾设置已保存并启用',
@@ -285,7 +290,7 @@ export const settings = {
     testSuccess: '测试成功：垃圾邮件概率 {{probability}}%',
     decisionTitle: '决策模型处理记录',
     decisionDesc:
-      '最近 30 天的判定结果，仅记录收件时的自动判定（不含手动「测试模型」）；请求失败或超时会自动放行。',
+      '展示最近 30 天的自动反垃圾判定结果，不含手动「测试模型」。模型调用失败但邮件已放行的情况也会记录。',
     decisionRefresh: '刷新',
     decisionLoading: '加载中…',
     decisionLoadFailed: '读取处理记录失败',
@@ -304,7 +309,7 @@ export const settings = {
   blocklist: {
     title: '黑名单',
     description:
-      '拉黑后新邮件直接丢弃，不会进入任何文件夹；拉黑时已有的邮件会移入回收站',
+      '拉黑后，匹配发件人的新邮件会被直接丢弃，不进入任何文件夹，也不会退信给发件人；拉黑时已存在的相关邮件会移入回收站。',
     kindAddress: '地址',
     kindDomain: '域名',
     kindPattern: '通配',
@@ -323,7 +328,7 @@ export const settings = {
     unblockFailed: '解除失败，请稍后重试',
     entriesTitle: '已拉黑',
     entriesDesc:
-      '解除后新邮件恢复接收；已移入回收站的邮件不会自动恢复，需要时请到回收站手动移回',
+      '解除后，该发件人的新邮件会恢复接收；已移入回收站的邮件不会自动恢复，需要时请到回收站手动移回。',
     refresh: '刷新',
     loadFailed: '读取黑名单失败',
     empty:
@@ -342,10 +347,10 @@ export const settings = {
     pageTitle: '收件规则 · 个人设置',
     heading: '收件规则',
     description:
-      '命中发件人条件的新邮件会在入库时自动归档、加星标、标为已读或移入回收站。黑名单与反垃圾已合并到「反垃圾」页面统一管理。',
+      '对之后收到的新邮件，按发件人与可选的主题关键词自动执行动作。规则不影响已入库的历史邮件；黑名单与自动反垃圾请在「反垃圾」页设置。',
     title: '收件规则',
     sectionDescription:
-      '发件人命中（且主题包含关键字，可选）时，新邮件入库即自动归档、加星标、标为已读或移入回收站；多条命中时叠加生效',
+      '发件人命中匹配条件（且主题包含指定关键词，可选）时，新邮件在入库时自动执行所选动作；多条规则同时命中时会叠加生效。',
     refresh: '刷新',
     sender: '发件人',
     senderPlaceholder: 'news@example.com、example.com 或 *@*.example.com',
@@ -374,14 +379,16 @@ export const settings = {
     createdOn: '创建于 {{time}}',
     delete: '删除',
     deleteTitle: '删除收件规则',
-    deleteDescription: '删除后新邮件不再按该规则处理；已处理过的邮件保持不变。',
+    deleteDescription:
+      '删除后，新收到的邮件不再按该规则处理；已经处理过的邮件保持现状。',
     cancel: '取消',
     deleting: '删除中…',
   },
   level: {
     pageTitle: '用户等级 · 个人设置',
     heading: '用户等级',
-    description: '查看当前等级与配额占用情况，可用管理员发放的升级码自助升级',
+    description:
+      '查看当前等级、配额占用与可升级路径，也可以使用管理员发放的升级码升级。',
     quotaSection: '配额与等级',
     currentLevel: '当前等级',
     permanentMailbox: '主邮箱',
@@ -409,7 +416,7 @@ export const settings = {
     caveatPrefix: '注意：{{caveats}}',
     upgradeCodeTitle: '升级码',
     upgradeCodeDescription:
-      '填入管理员发放的升级码即可升到对应等级；每个升级码每人只能使用一次，且只能升到比当前更高的等级',
+      '填入管理员发放的升级码即可升级。每个码每人只能使用一次，只能升到比当前更高的等级，且须在生效时间内并有余量。',
     upgradeCode: '升级码',
     redeem: '兑换',
     redeeming: '兑换中…',
@@ -430,7 +437,7 @@ export const settings = {
   telegram: {
     title: 'Telegram 通知',
     description:
-      '绑定后新邮件与验证码将在 Telegram 私聊中实时提醒，也可直接在对话里创建别名邮箱和查看来信内容',
+      '绑定后，新邮件与识别到的验证码会在 Telegram 私聊中实时推送。你也可以在对话里创建别名邮箱、查看来信，或回复文字邮件。',
     refresh: '刷新状态',
     loading: '加载中…',
     loadFailed: '读取 Telegram 状态失败',
@@ -441,7 +448,7 @@ export const settings = {
     generate: '生成绑定码',
     generating: '生成中…',
     bindInstructions:
-      '请在 10 分钟内复制下方命令并在私聊中发送给机器人，或点击链接直接跳转绑定：',
+      '请在 10 分钟内复制下方命令，在机器人私聊中发送；或点击链接直接跳转绑定：',
     copyCommand: '复制命令',
     openInTelegram: '在 Telegram 中打开',
     refreshHint: '发送指令后，点击右上角「刷新状态」即可查看绑定结果',
@@ -459,7 +466,8 @@ export const settings = {
     unbind: '解绑',
     unbindAria: '解绑 {{chat}}',
     unbindTitle: '解绑 Telegram 会话',
-    unbindConfirm: '确定不再向「{{chat}}」推送新邮件吗？',
+    unbindConfirm:
+      '确定不再向「{{chat}}」推送新邮件吗？解绑不会删除该 Telegram 会话，之后可重新生成绑定码绑定。',
     unbinding: '解绑中…',
     unbound: '已解绑',
     copyFailed: '复制失败，请手动选择',
@@ -468,7 +476,7 @@ export const settings = {
   push: {
     title: '更多推送方式',
     description:
-      '除 Telegram 外，还可通过 Bark、PushPlus、Server 酱、飞书、钉钉、企业微信等接收新邮件提醒（由 pushoo 统一发送）',
+      '除 Telegram 外，还可通过 Bark、PushPlus、Server 酱、飞书、钉钉、企业微信等通道接收新邮件摘要提醒（由 pushoo 发送）。推送通道仅用于通知，不能在通道内回信。',
     refresh: '刷新',
     loading: '加载中…',
     loadFailed: '读取推送配置失败',

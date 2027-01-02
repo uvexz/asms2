@@ -2,7 +2,7 @@ import type { CommonResource } from '../en/common'
 
 export const common = {
   meta: {
-    description: '簡潔輕量的網頁郵箱與別名郵箱服務',
+    description: '支援主郵箱、別名郵箱與 AI Agent 郵箱的網頁郵件服務',
   },
   actions: {
     save: '儲存',
@@ -134,7 +134,7 @@ export const common = {
     open: '開啟命令面板',
     title: '命令面板',
     searchCommands: '搜尋命令',
-    searchPlaceholder: '輸入命令、郵箱或郵件關鍵字…',
+    searchPlaceholder: '輸入命令、郵箱地址或郵件關鍵字…',
     listLabel: '命令',
     noMatch: '沒有相符的命令',
     loadingMailboxes: '正在讀取郵箱…',

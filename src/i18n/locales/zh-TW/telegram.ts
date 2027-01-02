@@ -14,7 +14,7 @@ export const telegram = {
     code: '驗證碼',
     time: '時間',
     otherRecipients: '其他收件人',
-    attachments: '附件：{{count}} 個（本站暫不支援下載附件）',
+    attachments: '附件：{{count}} 個（請到網頁端查看）',
     noSubject: '(無主旨)',
     emptyBody: '（無純文字內文，請到網頁端檢視）',
   },
@@ -41,17 +41,17 @@ export const telegram = {
   status: {
     blockedBanned: '此帳號已被停用，機器人暫不可用。',
     blockedVerify: '請先在網頁完成郵箱驗證，再使用機器人。',
-    privateOnly: '請在私聊中使用本機器人，群組裡不處理郵件內容。',
+    privateOnly: '本機器人只在私訊中處理郵件內容，請在私訊中使用。',
     textOnly: '只支援文字命令，傳送 /help 查看用法。',
     helpHint: '傳送 /help 查看可用命令。',
     needBind:
-      '目前會話還沒有綁定帳號。\n\n開啟網頁「個人設定 → Telegram 通知」產生綁定碼，然後傳送：\n/bind 綁定碼',
+      '目前工作階段還沒有綁定帳號。\n\n請打開網頁「個人設定 → 個人資料」頁，在「Telegram 通知」區塊產生綁定碼，然後傳送：\n/bind 綁定碼',
     notPush:
-      '只能回覆機器人推送的新郵件通知：對那則通知點「回覆」後輸入文字即可回信。',
+      '只能回覆機器人推送的新郵件通知：請對那則通知點「回覆」，再輸入文字回信。',
     replyTextOnly: '回信只支援文字，圖片、檔案、貼圖等暫不支援。',
     replyTooLong: '回信內容過長，最多 {{max}} 字。',
     notFoundReply: '找不到可回覆的原郵件。',
-    mailboxUnavailable: '原收件郵箱已不可用，無法回信。',
+    mailboxUnavailable: '原收件郵箱已停用或已刪除，無法回信。',
     alreadySent: '此回覆已寄送過，未重複寄送。',
     sent: '回信已寄送',
     replyFailed: '回信失敗：{{reason}}',
@@ -59,7 +59,8 @@ export const telegram = {
     bindFirst: '請先綁定帳號',
     expiredAction: '操作已失效，傳送 /help 重新開始。',
     cancelled: '已取消刪除。',
-    replyHint: '直接「回覆」這則訊息即可回信給寄件人（僅限文字）。',
+    replyHint:
+      '直接「回覆」這則訊息即可回信給寄件人（僅限文字，需原收件郵箱具備寄信權限）。',
     unbound: '已解除綁定。重新綁定請到網頁產生新的綁定碼。',
   },
   commands: {
@@ -75,7 +76,7 @@ export const telegram = {
       '收到新郵件會主動推送，點「查看正文」可直接閱讀；\n對推送訊息點「回覆」並輸入文字，即可回信給寄件人。',
     unknown: '未知命令 /{{command}}\n\n{{help}}',
     bindUsage:
-      '用法：/bind <綁定碼>\n綁定碼在網頁「個人設定 → Telegram 通知」產生。',
+      '用法：/bind &lt;綁定碼&gt;\n綁定碼在網頁「個人設定 → 個人資料」頁的「Telegram 通知」區塊產生。',
     unbindConfirm:
       '確認解除目前會話與站內帳號的綁定？解綁後不再接收新郵件推送。',
     unbindYes: '確認解除綁定',
@@ -85,8 +86,9 @@ export const telegram = {
     chatIdLabel: 'chat_id',
     startBound: '已綁定站內帳號，新郵件會推送到這裡。\n\n{{help}}',
     startWelcome:
-      '歡迎使用 asms2 郵件助手。\n\n綁定步驟：\n1. 開啟網頁「個人設定 → Telegram 通知」\n2. 點「產生綁定碼」\n3. 回來傳送 /bind 綁定碼\n\n綁定後可以在這裡收新郵件提醒、建立別名郵箱。',
-    bindAlready: '目前會話已經綁定了帳號，如需換綁請先 /unbind。',
+      '歡迎使用 asms2 郵件助手。\n\n綁定步驟：\n1. 打開網頁「個人設定 → 個人資料」頁，找到「Telegram 通知」區塊\n2. 點擊「產生綁定碼」\n3. 回到這裡傳送 /bind 綁定碼\n\n綁定後可以在這裡接收新郵件提醒、建立別名郵箱。',
+    bindAlready:
+      '目前工作階段已經綁定了帳號。如需更換綁定，請先傳送 /unbind 解除綁定。',
     bindInvalid: '綁定碼無效或已過期。請到網頁重新產生（10 分鐘內有效）。',
     bindChatTaken: '此 Telegram 會話已綁定其他帳號，請先在原帳號解除綁定。',
     bindLinkLimit: '一個帳號最多綁定 {{max}} 個 Telegram 會話。',
@@ -95,17 +97,19 @@ export const telegram = {
     bindSuccess: '綁定成功：<b>{{email}}</b>\n新郵件會推送到這裡。',
     newCreated: '別名郵箱已建立',
     newRetained: '期間收到任意郵件即永久保留。',
-    newRemainingPeriod: '{{remaining}}，期間收到任意郵件即永久保留。',
+    newRemainingPeriod:
+      '{{remaining}}，期間收到任意一封郵件即永久保留，否則到期失效。',
     newViewInbox: '查看收件',
     newCreateAnother: '再建一個',
     listEmpty: '還沒有郵箱，傳送 /new 建立一個別名郵箱。',
     listTitle: '我的郵箱',
     listCount: '我的郵箱（{{count}} 個）',
     backToList: '返回郵箱列表',
-    removeOnlyTemp: '只有別名郵箱可以在 Telegram 裡刪除，主郵箱請到網頁操作。',
+    removeOnlyTemp:
+      '只有別名郵箱可以在 Telegram 裡刪除。主郵箱請到網頁「郵箱管理」操作，Agent 郵箱請透過網頁或 API 刪除。',
     removeOnlyTempHere: '只有別名郵箱可以在這裡刪除。',
     removeConfirm:
-      '確認刪除 <code>{{address}}</code>？\n刪除後地址會進入冷卻期，無法立即重新註冊。',
+      '確認刪除 <code>{{address}}</code>？\n刪除後該地址會停止收信並進入冷卻期，冷卻期內無法重新註冊。',
     removeConfirmYes: '確認刪除',
     removeCancel: '取消',
     removeDeleted: '已刪除 <code>{{address}}</code>。',

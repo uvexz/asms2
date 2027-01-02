@@ -24,6 +24,7 @@
 | [database.md](./database.md)                         | 迁移流程、本地 SQLite 与 Turso、SQL 约束、备份                                        |
 | [development.md](./development.md)                   | 目录结构、别名、命令、质量门、改动流程                                                |
 | [status.md](./status.md)                             | 已完成范围、已验证链路、未实现项、已知风险                                            |
+| [ui-descriptions.md](./ui-descriptions.md)           | 面向用户的统一 UI 描述文案：主要页面、核心组件、交互行为、视觉层级与状态变化          |
 
 项目级硬性约定在根目录 [AGENTS.md](../AGENTS.md)，UI 规则也写在里面。
 

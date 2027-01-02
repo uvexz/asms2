@@ -27,7 +27,7 @@ export const settings = {
     pageTitle: 'Mailbox management · Settings',
     heading: 'Mailbox management',
     description:
-      'View, copy, and delete the permanent and alias mailboxes under your account.',
+      'View, copy, export, and manage your primary, alias, and Agent mailboxes.',
     refresh: 'Refresh',
     newMailbox: 'New mailbox',
     loading: 'Loading…',
@@ -38,10 +38,11 @@ export const settings = {
     noSubject: '(no subject)',
     noRecipient: '(no recipient)',
     permanentTitle: 'Permanent mailboxes ({{count}})',
-    permanentDescription: 'Always valid; can send and receive.',
+    permanentDescription:
+      'Long-lived and ready for regular sending and receiving.',
     tempTitle: 'Alias mailboxes ({{count}})',
     tempDescription:
-      'Any email received within {{ttl}} keeps it permanently; otherwise it expires automatically.',
+      'Receive any email within {{ttl}} of creation to keep it permanently; otherwise it expires automatically.',
     agentTitle: 'Agent mailboxes ({{count}})',
     agentDescription:
       'Created via an API key with the fixed agent- prefix. Long-lived; view, export, or delete them here. Sending is API-only.',
@@ -55,7 +56,8 @@ export const settings = {
     senderNameDescription:
       'Set the sender name shown when sending from {{address}}.',
     senderNameLabel: 'Sender name',
-    senderNameHint: 'Leave empty to use your account nickname: {{name}}',
+    senderNameHint:
+      'Up to 60 characters. Leave blank to use your account nickname: {{name}}',
     senderNameSaved: 'Sender name saved',
     editSenderAria: 'Set sender name for {{address}}',
     save: 'Save',
@@ -66,7 +68,7 @@ export const settings = {
     deleteAria: 'Delete {{address}}',
     deleteTitle: 'Delete mailbox',
     deleteConfirm:
-      'Delete “{{address}}”? You will no longer be able to view or receive mail there, and the address cannot be re-registered during the cooldown period.',
+      'Delete {{address}}? The mailbox will immediately stop receiving mail and you will no longer be able to view its messages. The address enters a cooldown period and cannot be registered again until it ends.',
     deleted: 'Mailbox deleted',
     deleting: 'Deleting…',
     addressCopied: 'Address copied',
@@ -94,14 +96,14 @@ export const settings = {
     changeFailedNetwork:
       'Failed to change password. Check your connection and try again.',
     passwordDesc:
-      'Change the sign-in password for {{account}}; the current session stays signed in.',
+      'Change the sign-in password for {{account}}. This device stays signed in after the change.',
     currentPassword: 'Current password',
     newPassword: 'New password',
     newPasswordHint: 'At least 8 characters',
     confirmNewPassword: 'Confirm new password',
     revokeOthers: 'Sign out other devices',
     revokeOthersHint:
-      'Recommended if you suspect compromise; otherwise only the password changes and other devices stay signed in.',
+      'Recommended if you suspect your account was compromised: all other devices are signed out while this device stays signed in. Turn off to change only the password.',
     saving: 'Saving…',
     changePassword: 'Change password',
     unknownDevice: 'Unknown device',
@@ -115,7 +117,7 @@ export const settings = {
     operationFailed: 'Operation failed. Check your connection and try again.',
     devices: 'Devices',
     devicesDesc:
-      'Lists all active sessions for this account; sign out unfamiliar devices immediately.',
+      'Lists every active sign-in session for your account. Sign out any device you do not recognize.',
     revokeOthersAction: 'Sign out other devices',
     processing: 'Processing…',
     noSessions: 'No active sessions found.',
@@ -138,7 +140,7 @@ export const settings = {
     passkeyDeleted: 'Passkey deleted',
     loginSecurity: 'Sign-in & security',
     loginSecurityDesc:
-      'Manage email verification and passkeys for quick sign-in',
+      'Manage email verification and Passkey credentials for account recovery and faster sign-in.',
     emailVerification: 'Email verification',
     sending: 'Sending…',
     verified: 'Verified',
@@ -188,7 +190,7 @@ export const settings = {
     ssoUnlinked: 'Unlinked',
     ssoTitle: 'Third-party accounts',
     ssoDescription:
-      'Link external accounts to sign in quickly. To avoid being locked out, keep at least one working sign-in method.',
+      'Link an external account to sign in directly through that provider. The provider email must match this account’s email when linking. Always keep at least one working sign-in method.',
     ssoRefresh: 'Refresh status',
     ssoLoadFailed: 'Failed to load sign-in methods',
     ssoEmpty: 'No external accounts are linked yet.',
@@ -206,14 +208,14 @@ export const settings = {
       'Unlinking only affects sign-in to this site; it does not delete your account on that platform.',
     ssoUnlinkTitle: 'Unlink sign-in account',
     ssoUnlinkConfirm:
-      'After unlinking, you will no longer be able to sign in with “{{label}}”. Continue?',
+      'You will no longer be able to sign in to this site with {{label}}. Your account on that third-party platform is not affected. Continue?',
     ssoUnlinking: 'Unlinking…',
     ssoCancel: 'Cancel',
     dangerTitle: 'Delete account',
     dangerDescription:
-      'Permanently delete the account and all its data: email addresses, message bodies and attachments, API keys, Telegram links, and sessions. This cannot be recovered.',
+      'Permanently delete this account and all associated data. You will be signed out immediately once deletion completes, and this cannot be undone.',
     dangerRelease:
-      'The email address is released and others can register it; upgrade-code redemptions, levels, and quotas are cleared. Support cannot restore them.',
+      'Your account sign-in email is released immediately for others to register. All your mailboxes, messages, attachments, API keys, Telegram links, and Passkeys are also permanently deleted.',
     dangerDeleteAction: 'Delete current account',
     dangerStep: 'Confirmation {{step}} / 3',
     dangerCancel: 'Cancel',
@@ -224,7 +226,7 @@ export const settings = {
     dangerPermanently: 'Delete permanently',
     dangerStep1Title: 'Delete account (step 1 / 3)',
     dangerStep1Desc:
-      'This cannot be undone. Make sure you really no longer need this account.',
+      'Deletion runs after identity verification in step 3. Make sure you no longer need this account or any of its data.',
     dangerStep2Title: 'Confirm account email (step 2 / 3)',
     dangerStep2Desc:
       'Enter the account email to confirm you are deleting the right account.',
@@ -237,7 +239,7 @@ export const settings = {
     dangerList3:
       'The current level, quota, and upgrade-code redemptions are cleared.',
     dangerList4:
-      'The email address becomes available for registration and may be taken by others.',
+      'Your account email is immediately open for registration again and may be taken by someone else',
     dangerTypePrefix: 'Type',
     dangerTypeSuffix: 'to confirm.',
     dangerAccountEmail: 'Account email',
@@ -252,10 +254,10 @@ export const settings = {
     pageTitle: 'Anti-spam · Settings',
     heading: 'Anti-spam',
     description:
-      'Connect your own TypeSafe decision model (System One API) to classify incoming mail automatically and handle it as you choose. Manual blocklist is managed here too.',
+      'Use your own TypeSafe decision model (System One API) to classify incoming spam automatically and choose what happens to matches. Manual blocklists are also managed on this page.',
     autoBlock: 'Automatic blocking',
     autoBlockDesc:
-      'Once enabled and saved, incoming mail is first judged by the model; failures or timeouts let it through so normal delivery is unaffected.',
+      'After enabling and saving, new incoming messages are checked by the model first. If the model times out, fails, or returns an invalid response, messages are delivered normally so legitimate mail is not blocked.',
     enabled: 'Enabled',
     needsConfig: 'Needs configuration',
     disabled: 'Disabled',
@@ -290,14 +292,14 @@ export const settings = {
     getKey: 'Get key',
     usePreset: 'Use this config',
     disclaimer:
-      'Disclaimer: these free models were found online by the developer and do not constitute an endorsement. The developer is not responsible for content leakage. Evaluate each provider’s privacy and security policy, or find a better service.',
+      'Privacy notice: these free models are operated by independent third parties. When enabled, the sender, subject, and first 6,000 characters of the message body are sent to that provider for classification. This site cannot control how they handle your data. Review their privacy and security policies or use a provider you trust.',
     integrationTitle: 'Integration notes',
     integrationDesc:
       'Anti-spam relies on TypeSafe System One API yes/no (noul) decisions.',
     integration1:
-      'The system sends the sender, subject, and first 6000 characters of the body to the model and asks whether it is spam.',
+      'For each check, the sender, subject, and first 6,000 characters of the body are sent to your configured model endpoint to ask whether the message is spam.',
     integration2:
-      'A noul probability ≥ 0.5 is treated as spam. Errors, timeouts, or malformed responses are treated as not spam so normal mail is not harmed.',
+      'A spam probability of ≥ 0.5 is treated as spam. Model errors, timeouts, or malformed responses are delivered as normal mail and logged as "Check failed · Delivered".',
     integration3:
       'The Base URL is appended with /v1/systemone by default; if it already ends with /v1, /systemone is appended.',
     savedEnabled: 'Anti-spam settings saved and enabled',
@@ -314,7 +316,7 @@ export const settings = {
     testSuccess: 'Test succeeded: spam probability {{probability}}%',
     decisionTitle: 'Decision model history',
     decisionDesc:
-      'Judgement results from the last 30 days. Only automatic checks on incoming mail are recorded; the manual “Test model” button is not included. Timeouts and failed requests are allowed through.',
+      'Shows automatic spam decisions from the last 30 days, excluding manual model tests. Checks that failed and allowed the message through are also listed.',
     decisionRefresh: 'Refresh',
     decisionLoading: 'Loading…',
     decisionLoadFailed: 'Failed to load decision history',
@@ -333,7 +335,7 @@ export const settings = {
   blocklist: {
     title: 'Blocklist',
     description:
-      'Blocked senders are discarded immediately and never enter any folder; existing messages are moved to trash when blocking.',
+      'New messages from blocked senders are discarded without entering any folder or bouncing back to the sender. Existing messages from that sender move to Trash when you block it.',
     kindAddress: 'Address',
     kindDomain: 'Domain',
     kindPattern: 'Pattern',
@@ -352,7 +354,7 @@ export const settings = {
     unblockFailed: 'Unblock failed. Please try again later.',
     entriesTitle: 'Blocked senders',
     entriesDesc:
-      'Unblocking restores delivery for new mail; messages already moved to trash are not restored automatically.',
+      'Unblocking lets new messages through again. Messages already moved to Trash stay there and must be moved back manually if needed.',
     refresh: 'Refresh',
     loadFailed: 'Failed to load blocklist',
     empty:
@@ -371,10 +373,10 @@ export const settings = {
     pageTitle: 'Inbound rules · Settings',
     heading: 'Inbound rules',
     description:
-      'New mail that matches a sender condition is archived, starred, marked read, or moved to trash on arrival. The blocklist and anti-spam now live on the Anti-spam page.',
+      'Automatically act on new incoming mail by sender and optional subject keyword. Rules do not apply to messages already stored. Manage blocklists and spam filtering on the Spam page.',
     title: 'Inbound rules',
     sectionDescription:
-      'When the sender matches (and the subject contains the optional keyword), new mail is archived, starred, marked read, or moved to trash on arrival; multiple matches stack.',
+      'When the sender matches (and the subject contains the keyword, if set), new mail runs the selected action as it arrives. Actions from multiple matching rules stack.',
     refresh: 'Refresh',
     sender: 'Sender',
     senderPlaceholder: 'news@example.com, example.com, or *@*.example.com',
@@ -404,7 +406,7 @@ export const settings = {
     delete: 'Delete',
     deleteTitle: 'Delete inbound rule',
     deleteDescription:
-      'After deletion, new mail is no longer handled by this rule; already processed mail stays unchanged.',
+      'After deletion, new messages will no longer be processed by this rule. Messages already processed are not changed.',
     cancel: 'Cancel',
     deleting: 'Deleting…',
   },
@@ -412,7 +414,7 @@ export const settings = {
     pageTitle: 'User level · Settings',
     heading: 'User level',
     description:
-      'View your current level and quota usage; redeem an upgrade code issued by an administrator to upgrade yourself.',
+      'Review your current plan, quota usage, and upgrade paths, or redeem an upgrade code from your administrator.',
     quotaSection: 'Quota & level',
     currentLevel: 'Current level',
     permanentMailbox: 'Permanent mailboxes',
@@ -440,7 +442,7 @@ export const settings = {
     caveatPrefix: 'Note: {{caveats}}',
     upgradeCodeTitle: 'Upgrade code',
     upgradeCodeDescription:
-      'Enter an upgrade code issued by an administrator to reach the matching level. Each code can be used once per person and only upgrades to a higher level.',
+      'Enter an upgrade code from your administrator to move up a plan. Each code can be used once per person, only upgrades to a higher plan, and must be within its active window with uses remaining.',
     upgradeCode: 'Upgrade code',
     redeem: 'Redeem',
     redeeming: 'Redeeming…',
@@ -461,7 +463,7 @@ export const settings = {
   telegram: {
     title: 'Telegram notifications',
     description:
-      'After binding, new mail and verification codes are pushed to your Telegram private chat in real time. You can also create alias mailboxes and read messages in the chat.',
+      'Once linked, new mail and detected verification codes are pushed to your Telegram private chat. You can also create alias mailboxes, read messages, and send text replies in the chat.',
     refresh: 'Refresh status',
     loading: 'Loading…',
     loadFailed: 'Failed to load Telegram status',
@@ -472,7 +474,7 @@ export const settings = {
     generate: 'Generate bind code',
     generating: 'Generating…',
     bindInstructions:
-      'Within 10 minutes, copy the command below and send it in a private chat with the bot, or open the link to bind directly:',
+      'Within 10 minutes, copy the command below and send it in a private chat with the bot, or use the link to bind directly:',
     copyCommand: 'Copy command',
     openInTelegram: 'Open in Telegram',
     refreshHint:
@@ -491,7 +493,8 @@ export const settings = {
     unbind: 'Unbind',
     unbindAria: 'Unbind {{chat}}',
     unbindTitle: 'Unbind Telegram chat',
-    unbindConfirm: 'Stop pushing new mail to “{{chat}}”?',
+    unbindConfirm:
+      'Stop sending new mail notifications to {{chat}}? Unlinking does not delete the Telegram chat, and you can generate a new bind code later to link again.',
     unbinding: 'Unbinding…',
     unbound: 'Unbound',
     copyFailed: 'Copy failed, please select manually',
@@ -501,7 +504,7 @@ export const settings = {
   push: {
     title: 'More push channels',
     description:
-      'Besides Telegram, receive new-mail alerts via Bark, PushPlus, Server Chan, Feishu, DingTalk, WeCom and more (powered by pushoo)',
+      'In addition to Telegram, receive new-mail summaries through Bark, PushPlus, ServerChan, Feishu, DingTalk, WeCom, and more (sent via pushoo). Push channels deliver notifications only and cannot be used to reply.',
     refresh: 'Refresh',
     loading: 'Loading…',
     loadFailed: 'Failed to load push settings',

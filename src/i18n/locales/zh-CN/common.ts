@@ -2,7 +2,7 @@ import type { CommonResource } from '../en/common'
 
 export const common = {
   meta: {
-    description: '简洁轻量的网页邮箱与别名邮箱服务',
+    description: '支持主邮箱、别名邮箱与 AI Agent 邮箱的网页邮件服务',
   },
   actions: {
     save: '保存',
@@ -134,7 +134,7 @@ export const common = {
     open: '打开命令面板',
     title: '命令面板',
     searchCommands: '搜索命令',
-    searchPlaceholder: '输入命令、邮箱或邮件关键词…',
+    searchPlaceholder: '输入命令、邮箱地址或邮件关键词…',
     listLabel: '命令',
     noMatch: '没有匹配的命令',
     loadingMailboxes: '正在读取邮箱…',

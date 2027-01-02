@@ -28,7 +28,8 @@ export const settings = {
   mailbox: {
     pageTitle: '郵箱管理 · 個人設定',
     heading: '郵箱管理',
-    description: '統一檢視、複製、刪除你名下的主郵箱與別名郵箱。',
+    description:
+      '檢視、複製、匯出和管理你名下的主郵箱、別名郵箱與 Agent 郵箱。',
     refresh: '重新整理',
     newMailbox: '新增郵箱',
     loading: '載入中…',
@@ -39,9 +40,9 @@ export const settings = {
     noSubject: '（無主旨）',
     noRecipient: '（無收件人）',
     permanentTitle: '主郵箱（{{count}}）',
-    permanentDescription: '永久有效，可正常收發',
+    permanentDescription: '長期有效，支援正常收發郵件。',
     tempTitle: '別名郵箱（{{count}}）',
-    tempDescription: '建立後 {{ttl}} 內收到任意郵件即永久保留，否則自動失效',
+    tempDescription: '建立後 {{ttl}} 內收到任意郵件即永久保留，否則自動失效。',
     agentTitle: 'Agent 郵箱（{{count}}）',
     agentDescription:
       '由 API Key 建立，固定 agent- 前綴、長期有效；可在此檢視、匯出或刪除，發件僅限 API。',
@@ -54,7 +55,7 @@ export const settings = {
     senderNameTitle: '設定寄件人名稱',
     senderNameDescription: '設定從 {{address}} 寄信時顯示的寄件人名稱。',
     senderNameLabel: '寄件人名稱',
-    senderNameHint: '留空則使用帳號暱稱：{{name}}',
+    senderNameHint: '最長 60 個字元，留空則使用帳號暱稱：{{name}}',
     senderNameSaved: '寄件人名稱已儲存',
     editSenderAria: '設定 {{address}} 的寄件人名稱',
     save: '儲存',
@@ -65,7 +66,7 @@ export const settings = {
     deleteAria: '刪除 {{address}}',
     deleteTitle: '刪除郵箱',
     deleteConfirm:
-      '確定刪除「{{address}}」嗎？刪除後將無法再檢視該郵箱中的郵件或繼續收信，且該地址在冷卻期內不能被重新註冊。',
+      '確定刪除「{{address}}」嗎？刪除後該郵箱會立即停止收信，你也將無法再檢視其中的郵件；地址會進入冷卻期，期間不能被重新註冊。',
     deleted: '郵箱已刪除',
     deleting: '刪除中…',
     addressCopied: '地址已複製',
@@ -91,14 +92,15 @@ export const settings = {
     changedRevoked: '密碼已更新，其他裝置已登出',
     changed: '密碼已更新',
     changeFailedNetwork: '修改密碼失敗，請檢查網路後重試',
-    passwordDesc: '修改 {{account}} 的登入密碼；修改後目前會話保持登入',
+    passwordDesc:
+      '修改 {{account}} 的登入密碼。修改完成後，目前裝置會保持登入狀態。',
     currentPassword: '目前密碼',
     newPassword: '新密碼',
     newPasswordHint: '至少 8 位',
     confirmNewPassword: '確認新密碼',
     revokeOthers: '同時登出其他裝置',
     revokeOthersHint:
-      '懷疑帳號洩漏時建議開啟；關閉則只改密碼，其他裝置保持登入。',
+      '懷疑帳號外洩時建議開啟：其他裝置上的工作階段會全部登出，目前裝置保持登入；關閉則只修改密碼。',
     saving: '提交中…',
     changePassword: '修改密碼',
     unknownDevice: '未知裝置',
@@ -109,7 +111,8 @@ export const settings = {
     othersRevoked: '其他裝置已全部登出',
     operationFailed: '操作失敗，請檢查網路後重試',
     devices: '登入裝置',
-    devicesDesc: '列出目前帳號的所有有效會話；發現陌生裝置時立即讓它登出',
+    devicesDesc:
+      '列出目前帳號的全部有效登入工作階段。發現陌生裝置時，可讓它立即登出。',
     revokeOthersAction: '登出其他裝置',
     processing: '處理中…',
     noSessions: '沒有讀取到有效會話。',
@@ -129,7 +132,7 @@ export const settings = {
     passkeyDeleted: 'Passkey 已刪除',
     loginSecurity: '登入與安全',
     loginSecurityDesc:
-      '管理帳號的郵箱驗證狀態，以及用於快速登入的通行金鑰（Passkey）',
+      '管理郵箱驗證狀態與 Passkey 通行金鑰，用於驗證帳號歸屬與快速登入。',
     emailVerification: '郵箱驗證',
     sending: '寄送中…',
     verified: '已驗證',
@@ -169,7 +172,7 @@ export const settings = {
     ssoUnlinked: '已解除綁定',
     ssoTitle: '第三方帳號',
     ssoDescription:
-      '綁定外部帳號後，可直接透過對應平台快速登入本站。為避免無法登入，請至少保留一種可用的登入方式',
+      '綁定外部帳號後可直接透過該平台登入本站。綁定時平台帳號郵箱須與本站郵箱一致；為避免無法登入，請至少保留一種可用的登入方式。',
     ssoRefresh: '重新整理狀態',
     ssoLoadFailed: '讀取登入方式失敗',
     ssoEmpty: '暫未關聯任何外部登入帳號。',
@@ -184,14 +187,15 @@ export const settings = {
     ssoNone: '目前站點暫未開放可綁定的第三方登入方式。',
     ssoUnlinkHint: '解除綁定僅影響本站登入方式，不會註銷你在該平台的帳號。',
     ssoUnlinkTitle: '解除綁定登入帳號',
-    ssoUnlinkConfirm: '解除綁定後將無法再用「{{label}}」登入本站，確定繼續嗎？',
+    ssoUnlinkConfirm:
+      '解除綁定後將無法再用「{{label}}」登入本站。此操作不會影響你在該第三方平台上的帳號，確定繼續嗎？',
     ssoUnlinking: '解除綁定中…',
     ssoCancel: '取消',
     dangerTitle: '註銷帳號',
     dangerDescription:
-      '永久刪除帳號及其全部資料：郵箱地址、郵件內文與附件、API Key、Telegram 綁定與登入會話都會一併清除，且無法復原',
+      '永久刪除目前帳號及關聯資料。註銷完成後將立即登出，且無法撤銷或復原。',
     dangerRelease:
-      '註銷後此郵箱地址會被釋放，其他人可以重新註冊；升級碼兌換記錄、等級與配額都會清零，客服無法代為復原。',
+      '註銷後，你的帳號登入郵箱會立即釋出供他人註冊；名下所有郵箱、郵件、附件、API 金鑰、Telegram 綁定與 Passkey 也會一併清除。',
     dangerDeleteAction: '註銷目前帳戶',
     dangerStep: '第 {{step}} / 3 次確認',
     dangerCancel: '取消',
@@ -201,7 +205,8 @@ export const settings = {
     dangerContinue: '繼續',
     dangerPermanently: '永久註銷',
     dangerStep1Title: '註銷帳號（第 1 / 3 步）',
-    dangerStep1Desc: '這一步之後無法撤銷，請先確認你真的不再需要此帳號。',
+    dangerStep1Desc:
+      '註銷將在第 3 步驗證身分後執行。請先確認你不再需要這個帳號及其中的全部資料。',
     dangerStep2Title: '確認帳號郵箱（第 2 / 3 步）',
     dangerStep2Desc: '輸入目前帳號的郵箱地址，確認你註銷的是正確的帳號。',
     dangerStep3Title: '驗證身分（第 3 / 3 步）',
@@ -209,7 +214,7 @@ export const settings = {
     dangerList1: '全部郵箱與其中的郵件、附件會立即刪除，無法找回',
     dangerList2: 'API Key、Telegram 綁定、Passkey 與登入會話一併失效',
     dangerList3: '目前等級、配額與升級碼兌換記錄清零',
-    dangerList4: '郵箱地址重新開放註冊，可能被他人佔用',
+    dangerList4: '帳號登入郵箱立即重新開放註冊，可能被他人佔用',
     dangerTypePrefix: '請輸入',
     dangerTypeSuffix: '以確認。',
     dangerAccountEmail: '帳號郵箱',
@@ -224,10 +229,10 @@ export const settings = {
     pageTitle: '反垃圾 · 個人設定',
     heading: '反垃圾',
     description:
-      '接入你自己的 TypeSafe 決策模型（System One API），在收信時自動判斷垃圾郵件，並按你選擇的方式處理；手動黑名單也在這裡統一管理。',
+      '使用你自己的 TypeSafe 決策模型（System One API）在收信時自動識別垃圾郵件，並選擇命中後的處理方式。手動黑名單也在本頁統一管理。',
     autoBlock: '自動封鎖',
     autoBlockDesc:
-      '儲存並啟用後，之後收到的郵件會先交給決策模型判定；模型請求失敗或逾時會自動放行，不影響正常收信。',
+      '啟用並儲存後，之後收到的新郵件會先交給模型判斷。模型逾時、網路異常或回傳格式錯誤時會自動放行郵件，避免誤攔正常來信。',
     enabled: '已啟用',
     needsConfig: '待完善設定',
     disabled: '未啟用',
@@ -262,13 +267,13 @@ export const settings = {
     getKey: '取得 Key',
     usePreset: '使用此設定',
     disclaimer:
-      '免責聲明：以上免費模型是開發者在網路上隨機找到的、可提供免費決策模型的供應商，不代表開發者的推薦，開發者不對郵件內容洩漏負責。建議你自行評估供應商的隱私與安全政策，或自行尋找更合適的服務。',
+      '隱私提示：以上免費模型由第三方獨立營運。啟用後，系統會把郵件寄件人、主旨和正文前 6000 個字元傳送給該服務商進行判定，本站無法保證對方的資料處理方式。請自行評估其隱私與安全政策，或改用你信任的服務。',
     integrationTitle: '接入說明',
     integrationDesc: '反垃圾依賴 TypeSafe System One API 的 yes/no（noul）判定',
     integration1:
-      '系統會把寄件人、主旨和內文（截取前 6000 字元）傳送給該模型，詢問是否為垃圾郵件。',
+      '判定時，系統會把寄件人、主旨和正文前 6000 個字元傳送給你設定的模型服務，詢問是否為垃圾郵件。',
     integration2:
-      'noul 機率 ≥ 0.5 時判定為垃圾郵件。模型傳回異常、逾時或格式不符時按非垃圾郵件處理，不會誤傷正常來信。',
+      '模型回傳的垃圾郵件機率 ≥ 0.5 時判為垃圾郵件；模型異常、逾時或回傳格式不符時按正常郵件放行，並在處理記錄中標記為「呼叫失敗 · 已放行」。',
     integration3:
       'Base URL 預設拼接為 /v1/systemone；若你填寫的是以 /v1 結尾的地址，則拼接為 /systemone。',
     savedEnabled: '反垃圾設定已儲存並啟用',
@@ -285,7 +290,7 @@ export const settings = {
     testSuccess: '測試成功：垃圾郵件機率 {{probability}}%',
     decisionTitle: '決策模型處理記錄',
     decisionDesc:
-      '最近 30 天的判定結果，僅記錄收信時的自動判定（不含手動「測試模型」）；請求失敗或逾時會自動放行。',
+      '顯示最近 30 天的自動反垃圾判定結果，不含手動「測試模型」。模型呼叫失敗但郵件已放行的情況也會記錄。',
     decisionRefresh: '重新整理',
     decisionLoading: '載入中…',
     decisionLoadFailed: '讀取處理記錄失敗',
@@ -304,7 +309,7 @@ export const settings = {
   blocklist: {
     title: '黑名單',
     description:
-      '封鎖後新郵件直接丟棄，不會進入任何資料夾；封鎖時既有的郵件會移入垃圾桶',
+      '封鎖後，符合條件的寄件人新郵件會被直接丟棄，不會進入任何資料夾，也不會退信給寄件人；封鎖時已存在的相關郵件會移入垃圾桶。',
     kindAddress: '地址',
     kindDomain: '網域',
     kindPattern: '萬用字元',
@@ -323,7 +328,7 @@ export const settings = {
     unblockFailed: '解除失敗，請稍後重試',
     entriesTitle: '已封鎖',
     entriesDesc:
-      '解除後新郵件恢復接收；已移入垃圾桶的郵件不會自動復原，需要時請到垃圾桶手動移回',
+      '解除封鎖後，該寄件人的新郵件會恢復接收；已移入垃圾桶的郵件不會自動恢復，需要時請到垃圾桶手動移回。',
     refresh: '重新整理',
     loadFailed: '讀取黑名單失敗',
     empty:
@@ -342,10 +347,10 @@ export const settings = {
     pageTitle: '收件規則 · 個人設定',
     heading: '收件規則',
     description:
-      '命中寄件人條件的新郵件會在入庫時自動封存、加星號、標為已讀或移入垃圾桶。黑名單與反垃圾已合併到「反垃圾」頁面統一管理。',
+      '對之後收到的新郵件，按寄件人與可選的主旨關鍵字自動執行動作。規則不影響已入庫的歷史郵件；黑名單與自動反垃圾請在「反垃圾」頁設定。',
     title: '收件規則',
     sectionDescription:
-      '寄件人命中（且主旨包含關鍵字，選填）時，新郵件入庫即自動封存、加星號、標為已讀或移入垃圾桶；多條命中時疊加生效',
+      '寄件人命中符合條件（且主旨包含指定關鍵字，可選）時，新郵件在入庫時自動執行所選動作；多條規則同時命中時會疊加生效。',
     refresh: '重新整理',
     sender: '寄件人',
     senderPlaceholder: 'news@example.com、example.com 或 *@*.example.com',
@@ -374,14 +379,16 @@ export const settings = {
     createdOn: '建立於 {{time}}',
     delete: '刪除',
     deleteTitle: '刪除收件規則',
-    deleteDescription: '刪除後新郵件不再按此規則處理；已處理過的郵件保持不變。',
+    deleteDescription:
+      '刪除後，新收到的郵件不再按該規則處理；已經處理過的郵件保持現狀。',
     cancel: '取消',
     deleting: '刪除中…',
   },
   level: {
     pageTitle: '使用者等級 · 個人設定',
     heading: '使用者等級',
-    description: '檢視目前等級與配額使用情況，可用管理員發放的升級碼自助升級',
+    description:
+      '查看目前等級、配額佔用與可升級路徑，也可以使用管理員發放的升級碼升級。',
     quotaSection: '配額與等級',
     currentLevel: '目前等級',
     permanentMailbox: '主郵箱',
@@ -409,7 +416,7 @@ export const settings = {
     caveatPrefix: '注意：{{caveats}}',
     upgradeCodeTitle: '升級碼',
     upgradeCodeDescription:
-      '填入管理員發放的升級碼即可升到對應等級；每個升級碼每人只能使用一次，且只能升到比目前更高的等級',
+      '填入管理員發放的升級碼即可升級。每個碼每人只能使用一次，只能升到比目前更高的等級，且須在生效時間內並有剩餘次數。',
     upgradeCode: '升級碼',
     redeem: '兌換',
     redeeming: '兌換中…',
@@ -430,7 +437,7 @@ export const settings = {
   telegram: {
     title: 'Telegram 通知',
     description:
-      '綁定後新郵件與驗證碼將在 Telegram 私聊中即時提醒，也可直接在對話裡建立別名郵箱和檢視來信內容',
+      '綁定後，新郵件與識別到的驗證碼會在 Telegram 私訊中即時推送。你也可以在對話裡建立別名郵箱、查看來信，或回覆文字郵件。',
     refresh: '重新整理狀態',
     loading: '載入中…',
     loadFailed: '讀取 Telegram 狀態失敗',
@@ -441,7 +448,7 @@ export const settings = {
     generate: '產生綁定碼',
     generating: '產生中…',
     bindInstructions:
-      '請在 10 分鐘內複製下方命令並在私聊中傳送給機器人，或點擊連結直接跳轉綁定：',
+      '請在 10 分鐘內複製下方命令，在機器人私訊中傳送；或點擊連結直接跳轉綁定：',
     copyCommand: '複製命令',
     openInTelegram: '在 Telegram 中開啟',
     refreshHint: '傳送指令後，點擊右上角「重新整理狀態」即可查看綁定結果',
@@ -459,7 +466,8 @@ export const settings = {
     unbind: '解除綁定',
     unbindAria: '解除綁定 {{chat}}',
     unbindTitle: '解除綁定 Telegram 會話',
-    unbindConfirm: '確定不再向「{{chat}}」推送新郵件嗎？',
+    unbindConfirm:
+      '確定不再向「{{chat}}」推送新郵件嗎？解除綁定不會刪除該 Telegram 工作階段，之後可重新產生綁定碼綁定。',
     unbinding: '解除綁定中…',
     unbound: '已解除綁定',
     copyFailed: '複製失敗，請手動選擇',
@@ -468,7 +476,7 @@ export const settings = {
   push: {
     title: '更多推送方式',
     description:
-      '除 Telegram 外，還可透過 Bark、PushPlus、Server 醬、飛書、釘釘、企業微信等接收新郵件提醒（由 pushoo 統一傳送）',
+      '除 Telegram 外，還可透過 Bark、PushPlus、Server 醬、飛書、釘釘、企業微信等管道接收新郵件摘要提醒（由 pushoo 傳送）。推送管道僅用於通知，不能在管道內回信。',
     refresh: '重新整理',
     loading: '載入中…',
     loadFailed: '讀取推送設定失敗',

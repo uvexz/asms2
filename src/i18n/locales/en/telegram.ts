@@ -12,7 +12,7 @@ export const telegram = {
     code: 'Code',
     time: 'Time',
     otherRecipients: 'Other recipients',
-    attachments: 'Attachments: {{count}} (download not supported on this site)',
+    attachments: 'Attachments: {{count}} (view on the web)',
     noSubject: '(no subject)',
     emptyBody: '(No plain-text body. Open the web app to view it.)',
   },
@@ -41,19 +41,19 @@ export const telegram = {
     blockedVerify:
       'Please verify your email on the website before using the bot.',
     privateOnly:
-      'Please use this bot in a private chat. Group messages are ignored.',
+      'This bot handles email only in private chats. Please message it directly.',
     textOnly: 'Only text commands are supported. Send /help for usage.',
     helpHint: 'Send /help to see available commands.',
     needBind:
-      'This chat is not bound to an account yet.\n\nOpen Settings → Telegram notifications on the website to generate a bind code, then send:\n/bind <code>',
+      'This chat is not linked to an account yet.\n\nOn the web, go to Settings → Profile and find the Telegram notifications section to generate a bind code, then send:\n/bind &lt;code&gt;',
     notPush:
-      'You can only reply to a new-mail notification from the bot. Reply to that notification and type your message.',
+      'You can only reply to new-mail notifications pushed by the bot. Tap Reply on that notification and enter text to reply.',
     replyTextOnly:
       'Replies support text only. Images, files, and stickers are not supported.',
     replyTooLong: 'The reply is too long. At most {{max}} characters.',
     notFoundReply: 'Could not find the original message to reply to.',
     mailboxUnavailable:
-      'The original mailbox is no longer available, so it cannot reply.',
+      'The original receiving mailbox is disabled or deleted, so you cannot reply from it.',
     alreadySent: 'This reply was already sent; it was not sent again.',
     sent: 'Reply sent',
     replyFailed: 'Reply failed: {{reason}}',
@@ -61,7 +61,8 @@ export const telegram = {
     bindFirst: 'Please bind an account first',
     expiredAction: 'This action has expired. Send /help to start over.',
     cancelled: 'Deletion cancelled.',
-    replyHint: 'Reply to this message to reply to the sender (text only).',
+    replyHint:
+      'Reply directly to this message to email the sender (text only, and the receiving mailbox must allow sending).',
     unbound: 'Unbound. To bind again, generate a new code on the website.',
   },
   commands: {
@@ -77,7 +78,7 @@ export const telegram = {
       'New mail is pushed automatically; tap “View message” to read it.\nReply to a push and type text to reply to the sender.',
     unknown: 'Unknown command /{{command}}\n\n{{help}}',
     bindUsage:
-      'Usage: /bind <code>\nGenerate the code in Settings → Telegram notifications on the website.',
+      'Usage: /bind &lt;code&gt;\nGenerate a bind code on the web under Settings → Profile in the Telegram notifications section.',
     unbindConfirm:
       'Unbind this chat from your account? You will stop receiving new-mail pushes.',
     unbindYes: 'Unbind',
@@ -87,9 +88,9 @@ export const telegram = {
     chatIdLabel: 'chat_id',
     startBound: 'Account bound. New mail will be pushed here.\n\n{{help}}',
     startWelcome:
-      'Welcome to the asms2 mail assistant.\n\nBinding steps:\n1. Open Settings → Telegram notifications on the website\n2. Click “Generate bind code”\n3. Come back and send /bind <code>\n\nAfter binding you can receive new-mail alerts and create alias mailboxes here.',
+      'Welcome to the asms2 mail assistant.\n\nTo link your account:\n1. Open Settings → Profile on the web and find the Telegram notifications section\n2. Tap Generate bind code\n3. Come back here and send /bind &lt;code&gt;\n\nOnce linked, you will get new-mail alerts here and can create alias mailboxes.',
     bindAlready:
-      'This chat is already bound. To switch accounts, /unbind first.',
+      'This chat is already linked to an account. To switch accounts, send /unbind first.',
     bindInvalid:
       'The bind code is invalid or expired. Generate a new one on the website (valid for 10 minutes).',
     bindChatTaken:
@@ -102,7 +103,7 @@ export const telegram = {
     newCreated: 'Alias mailbox created',
     newRetained: 'Any email received during this period keeps it permanently.',
     newRemainingPeriod:
-      '{{remaining}}. Any email received during this period keeps it permanently.',
+      '{{remaining}}. Receive any email during this window to keep the address permanently; otherwise it expires.',
     newViewInbox: 'View inbox',
     newCreateAnother: 'Create another',
     listEmpty: 'No mailboxes yet. Send /new to create an alias mailbox.',
@@ -110,10 +111,10 @@ export const telegram = {
     listCount: 'My mailboxes ({{count}})',
     backToList: 'Back to mailbox list',
     removeOnlyTemp:
-      'Only alias mailboxes can be deleted in Telegram. Manage permanent mailboxes on the website.',
+      'Only alias mailboxes can be deleted in Telegram. Manage primary mailboxes on the web under Mailbox settings, and delete Agent mailboxes via web or API.',
     removeOnlyTempHere: 'Only alias mailboxes can be deleted here.',
     removeConfirm:
-      'Delete <code>{{address}}</code>?\nThe address enters a cooldown period and cannot be re-registered immediately.',
+      'Delete <code>{{address}}</code>?\nIt will stop receiving mail immediately and enter a cooldown period before it can be registered again.',
     removeConfirmYes: 'Delete',
     removeCancel: 'Cancel',
     removeDeleted: 'Deleted <code>{{address}}</code>.',

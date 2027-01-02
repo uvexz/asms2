@@ -1,6 +1,6 @@
 export const common = {
   meta: {
-    description: 'A lightweight webmail and alias email service',
+    description: 'A webmail service for primary, alias, and AI Agent mailboxes',
   },
   actions: {
     save: 'Save',
@@ -133,7 +133,7 @@ export const common = {
     open: 'Open command palette',
     title: 'Command palette',
     searchCommands: 'Search commands',
-    searchPlaceholder: 'Type a command, mailbox, or keyword…',
+    searchPlaceholder: 'Type a command, mailbox address, or mail keyword…',
     listLabel: 'Commands',
     noMatch: 'No matching commands',
     loadingMailboxes: 'Loading mailboxes…',

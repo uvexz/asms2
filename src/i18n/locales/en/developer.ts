@@ -7,7 +7,7 @@ export const developer = {
   agentAccess: {
     title: 'AI Agent mailbox access',
     description:
-      'Create a dedicated API key for an AI Agent and copy a ready-to-paste prompt. Agent mailboxes use the agent- prefix and never expire; creation and sending are API-only (the web panel cannot send from them).',
+      'Create a dedicated API key for an AI Agent and generate a ready-to-use onboarding prompt. This key can only manage Agent mailboxes (create, read, reply, delete) and cannot access your primary or regular alias mailboxes.',
     copyTemplate: 'Copy prompt template (without key)',
     chipLongLived: 'Long-lived',
     chipScoped: 'Agent key restricted to Agent mailboxes',
@@ -21,7 +21,7 @@ export const developer = {
     copyFailed: 'Copy failed, please select and copy the text manually',
     readyTitle: 'Full prompt ready (includes this key in plaintext)',
     readyHint:
-      'The version with the embedded real key disappears when you close or reload this page. Copy the full prompt or the key above now.',
+      'Closing this notice or refreshing the page removes the version with the real key embedded. Copy the full prompt now or save the key separately above.',
     copyFullWithKey: 'Copy full prompt (with key)',
     dismissKeyAria: 'Clear plaintext key display',
     previewWithKey: 'Prompt preview (includes this key, shown only this once)',
@@ -40,13 +40,13 @@ export const developer = {
     deleteFailed: 'Delete failed',
     revoked: 'Revoked',
     description:
-      'Used by scripts, third-party programs, or clients such as Bitwarden to call this site’s API. The key is shown only once at creation; store it safely.',
+      'Use API keys for scripts, third-party apps, or Bitwarden. Each key is rate-limited to 120 requests per minute by default and shown in full only once at creation. Copy and save it immediately.',
     name: 'Name',
     namePlaceholder: 'e.g. Bitwarden / automation script',
     create: 'Create key',
     creating: 'Creating…',
     saveNow:
-      'Copy and save this API key now. After closing or refreshing the page, the full key cannot be viewed again:',
+      'Copy and save this API key now. Once you close this notice or refresh the page, the full key cannot be shown again:',
     copy: 'Copy',
     closeAria: 'Close key notice',
     loading: 'Loading API keys…',
@@ -61,7 +61,7 @@ export const developer = {
     revokeAria: 'Revoke {{name}}',
     revokeTitle: 'Revoke API key',
     revokeConfirm:
-      'Revoke “{{name}}”? All programs using this key will immediately lose access, and it cannot be restored.',
+      'Revoke {{name}}? Every app using this key will immediately lose access. This cannot be undone.',
     revoke: 'Revoke',
     cancel: 'Cancel',
     revoking: 'Revoking…',
@@ -77,7 +77,7 @@ export const developer = {
       'In Bitwarden’s Generator → Username → Forwarded email alias, choose Addy.io to create alias mailboxes on this site without leaving the password manager.',
     compatible: 'addy.io-compatible alias creation API',
     noForwarding:
-      'This site does not forward email: Bitwarden creates an alias mailbox, and received mail appears in this site’s mailbox list. Any email received within the {{ttl}} trial period keeps it permanently; otherwise it expires.',
+      'Note: this site does not forward mail to another inbox. Bitwarden creates a real alias mailbox on this site, and its mail appears in your mailbox list here. Receive any email within the {{ttl}} grace period to keep the address permanently; otherwise it expires.',
     step1Title: 'Open the generator in Bitwarden',
     step1Body:
       'Open the Generator of any login item, choose Forwarded email alias as the username type, and select Addy.io as the service.',
@@ -88,7 +88,7 @@ export const developer = {
     copy: 'Copy',
     step3Title: 'Enter the API Key',
     step3Body:
-      'Use an API key created above. A key bound to a single mailbox cannot create new mailboxes; create a key that is not bound to a mailbox.',
+      'Use a general API key created above. A key bound to a single mailbox cannot create new mailboxes; use one that is not bound to a specific mailbox.',
     bearerHint: 'Bitwarden calls with Authorization: Bearer <key>',
     step4Title: 'Enter the email domain',
     step4Body:
@@ -107,12 +107,12 @@ export const developer = {
   docs: {
     title: 'API docs',
     description:
-      'REST API for scripts and third-party integrations. The panel itself uses server functions and does not go through here.',
+      'REST endpoints for scripts and third-party integrations. Web panel actions use server functions directly and do not go through these endpoints.',
     baseUrl: 'Base URL',
     apiPrefix: 'All endpoints start with /api/v1',
     auth: 'Authentication',
     authDesc:
-      'Use either request header. Each key is rate-limited to 120 requests/minute by default; keys are stored hashed and never returned in plain text.',
+      'Authenticate with either a Bearer token or API key header. Each key is limited to 120 requests per minute by default and stored as a hash, so the server never returns the full key.',
     authHeaderNote:
       'After a key is bound to metadata.mailboxId, it can only operate on that mailbox: listing messages and mailboxes only shows it, and it cannot create new mailboxes or aliases.',
     endpoints: 'Endpoints',
@@ -161,7 +161,7 @@ export const developer = {
     fieldIdempotency: 'idempotencyKey',
     fieldIdempotencyDesc: 'Must be reused when retrying the same message',
     quotaNote:
-      'Alias mailboxes cannot send by default. The daily send quota resets at midnight in the site timezone; exceeding it returns 429.',
+      'Alias mailboxes cannot send by default. Daily send quotas reset at midnight in the site time zone; exceeding the limit returns 429.',
     sendStatus: 'Check send status',
     fieldIdemKey: 'idempotencyKey',
     fieldIdemKeyDesc: 'The idempotency key used when sending',
@@ -186,7 +186,7 @@ export const developer = {
     scenario: 'Scenario',
     webhook: 'Inbound webhook',
     webhookDesc:
-      'Called by the provider, without an API key. Signature failures return 401; recoverable errors return 5xx so the provider retries.',
+      'Called by your mail provider without a user API key. Signature failures return 401; recoverable processing errors return 5xx so the provider retries.',
     field: 'Field',
     type: 'Type',
     colDescription: 'Description',

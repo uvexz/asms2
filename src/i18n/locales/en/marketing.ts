@@ -184,67 +184,67 @@ export const marketing = {
     heroLine2: 'with alias mailboxes',
     heroLine3: 'and AI Agent mailboxes too.',
     heroDesc:
-      'Send and receive in your browser—no client required. Primary mailboxes follow your account quota; alias mailboxes last forever once they receive any email within {{ttl}}, and expire otherwise. Agent mailboxes use long-lived agent- addresses that AI can create and use via a dedicated API key.',
+      'Send and receive mail in your browser. Primary mailboxes work long-term within plan quotas; an alias mailbox is kept permanently once any email arrives within {{ttl}}, and expires otherwise. Agent mailboxes use a fixed agent- prefix, stay active long-term, and are created and used for sending by AI Agents via dedicated API keys.',
     heroCaption:
       'Web inbox · Alias trial {{ttl}} · Agent mailboxes via API only',
     agentTitle: 'A mailbox of its own for your AI Agent.',
     agentP1:
-      'When an AI Agent signs up for a service, receives a verification code, or handles confirmation emails, it does not need to touch your permanent or alias mailboxes. Agent mailboxes use the fixed agent- prefix (like agent-x7k9p2q1m4@your-domain), stay active long-term without an alias trial window, and never use your permanent mailbox quota.',
+      'AI Agents can register accounts or collect verification codes without using your primary or alias mailboxes. Agent mailboxes have a fixed agent- prefix (such as agent-x7k9p2q1m4@domain), last long-term with no alias trial window, and do not use primary mailbox slots.',
     agentP2:
-      'Create a dedicated Agent API key under Settings → API Access and copy a ready-to-paste prompt pre-filled with your site URL and key. The agent then follows the steps to create mailboxes, poll inbox, read bodies, reply, and clean up. An Agent-only key can never access your main or alias mailboxes. Agent mailboxes are created and sent from only via API (the web panel lets you read, export, and delete), with hourly creation limits and domains set per level.',
+      'Create an Agent key under Settings → API access and copy the prompt with your site URL and key already filled in. Your Agent can create mailboxes, poll for mail, read bodies, reply, and clean up. A dedicated key can only touch Agent mailboxes; the web panel lets you read, export, or delete Agent mailboxes, but not send from them. Hourly creation limits and allowed domains follow your plan.',
     tempTitle: 'Receive mail within {{ttl}} and it is kept for you.',
     tempP1:
-      'When signing up for a site or receiving a one-time code, create an alias mailbox on the fly. Within {{ttl}} of creation, any received email makes the address permanently retained, so you can sign in or verify again later.',
+      'Create an alias mailbox for website sign-ups or one-time codes. If any email arrives within the {{ttl}} trial window, the address becomes permanent automatically and keeps working for future logins or re-verification.',
     tempP2:
-      'If no email arrives during the trial, the address expires and is cleaned up, and it is not assigned to others during the cooldown, protecting your privacy.',
+      'If no email arrives before the window ends, the address expires automatically and enters cleanup. Expired aliases do not reactivate on their own, and cooldown rules prevent immediate reassignment.',
     telegramTitle: 'No more copying verification codes by hand.',
     telegramP1:
-      'After binding Telegram, new mail is pushed to your private chat with the sender, subject, and snippet, and verification codes are highlighted automatically for easy copying.',
+      'Link your Telegram private chat to get new mail pushed in real time with sender, subject, and snippet. Detected verification codes are highlighted in bold so you can copy them directly.',
     telegramP2:
-      'Send /new in the chat to create an alias mailbox anytime, or /list to browse your inbox without opening the web app. Notifications and actions are limited to your private chat and never trigger in groups, protecting mail privacy.',
+      'Send /new in the chat to create an alias mailbox or /list to view your mailboxes and unread counts. Commands and notifications work only in private chats, never in groups.',
     providersTitle:
       'Switch email providers freely, with a consistent experience.',
     providersP1:
-      'Connect providers such as Resend, AhaSend, and UnitPost for sending and receiving. Even if you change the underlying provider later, existing addresses and message history are fully retained.',
+      'Sending and receiving run through the mail provider bound to each domain, including Resend, AhaSend, and UnitPost. Switch providers and keep your existing addresses, message history, and the same interface.',
     providersP2:
-      'Administrators can also control, per domain, whether new permanent or alias mailboxes may be created and whether sending is open; changing creation permissions does not affect existing mailboxes.',
+      'Admins can control per domain whether new primary, alias, or Agent mailboxes can be created, and whether sending is enabled. Changing creation switches affects only new addresses; existing mailboxes are unaffected.',
     apiTitle: 'Open API for automation.',
     apiP1:
-      'After generating an API key in Settings, you can create mailboxes, send mail, and read the inbox via the API—ideal for automated testing or system notifications (default limit: 120 requests per minute). For security, the full key is shown only once at creation.',
+      'Generate an API key under Settings → API access to query domains, create and manage mailboxes, send mail, and read inboxes from scripts. Default rate limit is 120 requests per minute, and keys are shown in full only once at creation.',
     apiP2:
-      'Response formats, error codes, and parameter specs are consistent, making scripts stable and easy to debug.',
+      'Every endpoint returns consistent JSON and explicit error codes. Sending supports safe idempotency-key retries, and scoped keys restricted to Agent mailboxes keep automation isolated.',
     limitsTitle: 'Before you start',
     limitsCopy:
-      'To stay lightweight and secure, the following capabilities use specific designs or are not provided yet:',
+      'These trade-offs differ from traditional email. Some are deliberate design choices for simplicity and safety; others are not currently supported. Check that they fit your use case.',
     limits: [
       {
         title: 'Web and API only',
-        note: 'SMTP / IMAP is not provided, so third-party clients such as Outlook or Apple Mail cannot connect.',
+        note: 'No SMTP or IMAP server is provided, so Outlook, Apple Mail, and other mail clients cannot connect.',
       },
       {
         title: 'No bounce to senders',
-        note: 'Mail to nonexistent or expired addresses is discarded (only a diagnostic record is kept); no bounce is sent to the sender.',
+        note: 'Mail sent to nonexistent or expired addresses is discarded or logged as undelivered. The sender is never sent a bounce notice.',
       },
       {
         title: 'Attachments store metadata by default',
-        note: 'You can see attachment names and sizes when receiving; after an administrator configures S3-compatible storage, inbound attachments can be downloaded in the reader.',
+        note: 'Incoming attachments store name and size by default. Once an admin configures S3-compatible storage, inbound attachments can be downloaded in the reader. Outbound attachment content is not kept.',
       },
       {
         title: 'Search covers subject, sender, and body',
-        note: 'Subject and sender use fuzzy matching; when a keyword reaches 3 characters it is also included in full-text body search.',
+        note: 'Subject and sender match fuzzy text; keywords of 3 or more characters also search the full message body.',
       },
       {
         title: 'Threads merge automatically',
-        note: 'Messages in the same conversation are merged by Message-ID; the list collapses by thread and the reader can expand the whole conversation.',
+        note: 'Messages in the same conversation are grouped by Message-ID, collapsed per thread in the list, and expandable in the reader.',
       },
       {
         title: 'Admin panel cannot read mail',
-        note: 'For privacy, site administrators cannot view users’ message bodies in the admin panel.',
+        note: 'Admins can view mailbox metadata only. They cannot read users’ message bodies or send mail on their behalf.',
       },
     ],
     closingTitle: 'Start sending and receiving now',
     closingP1:
-      'After registering you can immediately create alias or permanent mailboxes; to call the API from scripts, generate an API key under Settings after signing in.',
+      'Sign in to create primary or alias mailboxes. For scripts or AI Agent integrations, generate an API key under Settings → API access.',
     terms: 'Terms of Service',
     privacy: 'Privacy Policy',
     githubAria: 'ASMS2 source repository (GitHub, opens in a new window)',

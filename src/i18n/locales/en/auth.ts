@@ -22,11 +22,11 @@ export const auth = {
     join: 'Join {{site}}',
     closedTitle: 'Registration closed',
     closedDescription:
-      'Self-service registration is not available. Contact the administrator to have an account created for you.',
+      'Self-service sign-up is temporarily closed. Contact the administrator to request an account.',
     whitelistBlocksAll:
       'Email registration is unavailable right now. Please contact the site administrator.',
     whitelistActive:
-      'Only email addresses on the allowed domains can register. Enter the prefix and choose an available suffix.',
+      'Registration is limited to specific email domains: enter the local part and choose an allowed domain suffix on the right.',
     prefixRequired: 'Please enter an email prefix.',
     domainNotAllowed:
       'This email domain is not allowed. Only {{domains}} can register.',
@@ -57,9 +57,9 @@ export const auth = {
     title: 'Reset password',
     checkInbox: 'Check your inbox',
     ifRegistered:
-      'If {{email}} is registered, we have sent a password reset email. Open the link in the email to set a new password.',
+      'If {{email}} is registered, we will send a password reset email. Follow the link in the message to set a new password.',
     notReceived:
-      'Did not receive it? Check your spam folder or confirm the address. The link is valid for 1 hour and can be used once.',
+      'Did not get it? Check your spam folder and confirm the address is correct. The link is valid for 1 hour and works only once.',
     retryOther: 'Try another email',
     backToLogin: 'Back to sign in',
     disabledTitle: 'Password recovery unavailable',
@@ -86,7 +86,7 @@ export const auth = {
     resend: 'Send a new reset email',
     newPasswordTitle: 'Set a new password',
     newPasswordDescription:
-      'Set a new sign-in password. After saving, sessions on your other devices will be signed out and must sign in again with the new password.',
+      'Set a new sign-in password (at least 8 characters). After saving, sessions on other signed-in devices will be signed out and must use the new password.',
     newPassword: 'New password',
     newPasswordPlaceholder: 'At least 8 characters',
     confirmNewPassword: 'Confirm new password',
@@ -101,12 +101,12 @@ export const auth = {
   verify: {
     title: 'Verify your email',
     sentTo:
-      'We sent a verification email to {{email}}. Open the link in the email to finish verification, then you can use your mailbox.',
+      'We sent a verification email to {{email}}. Click the link in the message to verify your address and start using your mailboxes.',
     resendHint:
-      'Did not receive it? Check your spam folder, or resend below (the link is valid for 1 hour).',
+      'Did not get the email? Check your spam folder, or send a new verification link below (valid for 1 hour).',
     resend: 'Resend verification email',
     sending: 'Sending…',
-    resendIn: 'Resend in {{seconds}}s',
+    resendIn: 'Resend available in {{seconds}}s',
     signOut: 'Sign out',
     resendSuccess: 'Verification email sent. Please check your inbox.',
     sendFailed: 'Sending failed. Please try again later.',

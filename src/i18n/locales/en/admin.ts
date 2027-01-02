@@ -19,7 +19,8 @@ export const admin = {
   overview: {
     pageTitle: 'Admin overview · Admin',
     heading: 'Admin overview',
-    description: 'View current site metrics and pending issues',
+    description:
+      'Monitor site totals, 14-day traffic trends, and webhook failures that need attention.',
     users: 'Users',
     mailboxes: 'Mailboxes',
     mailboxesHint: 'Currently active mailboxes (excluding deleted)',
@@ -37,13 +38,13 @@ export const admin = {
     trendsFailed: 'Failed to load trend data',
     guideTitle: 'Getting started',
     guide1:
-      '1. Add provider keys (Resend / UnitPost / AhaSend) under “Email providers” to enable sending and receiving.',
+      '1. Add a mail provider API key under Providers (such as Resend, UnitPost, or AhaSend) to enable outbound delivery.',
     guide2:
-      '2. Add a sending/receiving domain under “Domains”, configure the DNS records as prompted, and verify it.',
+      '2. Add a sending/receiving domain under Domains, publish the DNS records at your DNS host, and click Verify until it passes.',
     guide3:
-      '3. Create an inbound webhook endpoint under “Email providers”, then configure the address and signing secret in the provider dashboard.',
+      '3. Create an endpoint under Providers → Inbound Webhooks, and set the callback URL and signing secret in your provider console.',
     guide4:
-      '4. Confirm registration and alias TTL under “Site info”, and configure quotas and capabilities under “User levels”.',
+      '4. Check registration and alias expiry under Site Settings, configure quotas and permissions under User Levels, and set a default registration level.',
   },
   charts: {
     inbound: 'Received',
@@ -63,10 +64,10 @@ export const admin = {
     testFailed: 'Test failed',
     downloadTitle: 'Attachment download',
     downloadDesc:
-      'On first download, the attachment is fetched from the provider and stored in S3-compatible storage, then downloaded via a signed link valid for 5 minutes. When disabled, users only see attachment names.',
+      'When enabled, inbound attachments are fetched from the provider on first download, cached in S3-compatible storage, and served through signed links valid for 5 minutes. Without it, users see only names and sizes. Outbound attachments are not stored and cannot be downloaded.',
     enableDownload: 'Enable attachment download',
     enableDesc:
-      'Saving first runs a write/read/delete test; it will not enable if the test fails.',
+      'Saving runs a write, read, and delete probe first. Attachment downloads will not be enabled if the probe fails.',
     s3Title: 'S3 configuration',
     s3Desc:
       'Supports AWS S3, Cloudflare R2, MinIO, Alibaba Cloud OSS, and other S3-compatible services.',
@@ -90,7 +91,7 @@ export const admin = {
     pageTitle: 'Domains · Admin',
     title: 'Domains',
     description:
-      'After adding and verifying a domain, users can create mailboxes and send/receive with it. Cards are collapsed by default; drag the handle on the left to reorder, and the order syncs to all domain pickers.',
+      'Users can create mailboxes and send or receive mail on a domain once it is added and verified. Domain cards are collapsed by default. Drag the handle or press Up/Down to reorder; the order syncs to every domain dropdown.',
     addDomain: 'Add domain',
     loadFailed: 'Failed to load domains',
     empty:
@@ -99,7 +100,7 @@ export const admin = {
     verifyStatus: 'Verification status: {{status}}',
     deleteTitle: 'Delete domain',
     deleteConfirm:
-      'Delete “{{hostname}}”? If any mailbox records still exist under this domain (including deleted mailboxes still in retention), deletion is blocked to prevent data loss.',
+      'Delete {{hostname}}? Deletion is blocked if any mailbox records still belong to this domain, including deleted mailboxes still in their retention period.',
     delete: 'Delete',
     cancel: 'Cancel',
     deleting: 'Deleting…',
@@ -133,7 +134,7 @@ export const admin = {
     provider: 'Provider',
     selectProvider: 'Select a provider',
     togglesHint:
-      'These toggles only control whether new mailboxes can be created with this domain; existing mailboxes are unaffected. After saving, add the DNS records at your registrar, then return here and click “Verify”.',
+      'Creation switches only control whether new mailboxes can be created on this domain and do not affect existing mailboxes. After saving, add the DNS records at your DNS host and return to click Verify.',
     create: 'Create',
     creating: 'Creating…',
     errDomain: 'Please enter a domain',
@@ -145,15 +146,15 @@ export const admin = {
     markVerified: 'Mark verified',
     markingVerified: 'Marking…',
     manualHint:
-      'This provider cannot create domains or return DNS records automatically. After saving, click “Mark verified” on the domain card and enable “Receive mail”.',
+      'This provider cannot create domains or return DNS records via API. After saving, click Mark as verified on the domain card and turn on Receiving.',
     manualProviderHint:
-      'This provider cannot verify domains through an API. Complete the domain setup in the provider first, then click “Mark verified” here and enable “Receive mail”.',
+      'This provider cannot verify domains via API. Finish domain setup and DNS records with the provider first, then click Mark as verified here and turn on Receiving.',
   },
   providers: {
     pageTitle: 'Email providers · Admin',
     title: 'Email providers',
     description:
-      'Connect third-party email providers for sending and receiving. Secrets are stored encrypted; only the last four characters are shown for verification.',
+      'Connect mail providers for sending, domain management, or receiving. Each domain binds to one provider. Keys are stored encrypted, with only the last four characters shown.',
     addProvider: 'Add provider',
     listLoadFailed: 'Failed to load providers',
     empty:
@@ -175,7 +176,7 @@ export const admin = {
     deleteProviderAria: 'Delete provider {{label}}',
     webhookTitle: 'Inbound webhooks',
     webhookDescription:
-      'Configure inbound callbacks to receive mail collected by the provider. Creating an endpoint pre-generates the callback URL: create the webhook in the provider dashboard first, then return and save the signing secret.',
+      'Configure inbound webhooks to receive messages and delivery events from your provider. A new endpoint pre-generates a callback URL: add that URL in your provider console first, then paste the signing secret back here and save. Both steps are required before mail can arrive.',
     newEndpoint: 'New endpoint',
     webhookLoadFailed: 'Failed to load webhooks',
     webhookEmpty:
@@ -189,7 +190,7 @@ export const admin = {
     deleteWebhookAria: 'Delete webhook {{label}}',
     deleteProviderTitle: 'Delete provider',
     deleteProviderConfirm:
-      'Delete “{{label}}”? Deletion is refused while domains are still bound.',
+      'Delete {{label}}? Associated webhook endpoints will also be deleted. Deletion is blocked while any domains are still bound to this provider.',
     deleteWebhookTitle: 'Delete webhook endpoint',
     deleteWebhookConfirm:
       'Delete “{{label}}”? The address stops receiving events immediately.',
@@ -243,7 +244,7 @@ export const admin = {
     createFailedNetwork: 'Create failed. Check your connection and try again.',
     newWebhookTitle: 'New webhook endpoint',
     newWebhookDesc:
-      'Opening the dialog pre-generates a dedicated callback URL. Copy it to the provider dashboard to create the webhook, then paste the signing secret back here and save. Unsaved addresses are discarded when the dialog closes.',
+      'Opening this dialog pre-generates a callback URL. Copy it to your provider console to create the webhook, then paste the signing secret back here and save. If you close without saving, the pre-generated URL is discarded and a new one is generated next time.',
     newWebhookDescCloudflare:
       'This endpoint receives pushes from the Cloudflare Worker: after saving, use “Generate Worker code” to copy and deploy it. Configure the signing secret entered here as the Worker secret ASMS_WEBHOOK_SECRET.',
     provider: 'Provider',
@@ -259,7 +260,7 @@ export const admin = {
     retry: 'Retry',
     signingSecret: 'Signing secret',
     eventsHint:
-      'In the provider dashboard, subscribe only to mail-received and delivery-status events to reduce noise.',
+      'In your provider console, subscribe only to inbound mail and delivery status events to reduce noise.',
     creating2: 'Creating…',
     close: 'Close',
     guideButton: 'Setup Guide',
@@ -310,7 +311,7 @@ export const admin = {
       'Choose a random string of at least 8 characters. It is pushed to the VPS automatically when you click "Sync config to VPS" — no manual setup on the VPS is needed.',
     cloudflareTitle: '{{provider}} · Worker code',
     cloudflareDesc:
-      'Cloudflare Email Routing currently only supports receiving. Deploy the Worker code below to Cloudflare and route the domain’s mail to that Worker to push messages to this site.',
+      'Cloudflare Email Routing currently supports receiving only. Deploy the generated Worker code to Cloudflare and route domain mail to that Worker so messages are pushed to this site.',
     cloudflareNoEndpoint:
       'This provider has no inbound webhook endpoint yet. Create an endpoint with a signing secret to generate the Worker code.',
     cloudflareEndpointLabel: 'Endpoint name',
@@ -390,7 +391,7 @@ export const admin = {
     testSent: 'Sent {{count}} test messages',
     botTitle: 'Telegram bot',
     botDesc:
-      'Configure the Telegram bot for mail push and quick management. After saving credentials, click “Register / update” below to bind the callback.',
+      'Configure a Telegram bot for mail push and quick actions. After saving credentials and turning on Enable Telegram bot, click Register / Update in the Webhook card below to bind the callback.',
     saveConfig: 'Save config',
     saving: 'Saving…',
     enableBot: 'Enable Telegram bot',
@@ -402,7 +403,7 @@ export const admin = {
     lastError: 'Last error',
     webhookTitle: 'Webhook',
     webhookDesc:
-      'Used to receive bot interactions. If you change the site domain or reset the signing secret, click “Register / update” again.',
+      'Receives bot commands and button callbacks. If you change the site domain or reset the signing secret, click Register / Update again.',
     register: 'Register / update',
     registering: 'Registering…',
     sendTest: 'Send test message',
@@ -424,12 +425,13 @@ export const admin = {
     stepsDesc:
       'Follow these steps to configure the bot and enable notifications (see docs/telegram.md for advanced troubleshooting).',
     step1: 'In Telegram, open @BotFather and send /newbot to get a Bot Token.',
-    step2: 'Paste the token above, save, and turn on “Enable”.',
+    step2:
+      'Paste the token above, turn on the Enable Telegram bot switch, then click Save configuration.',
     step3:
       'Confirm the site URL under “Site info” is a public HTTPS URL (Telegram does not support HTTP).',
     step4: 'Click “Register / update”; a registered address means success.',
     step5:
-      'Users generate a bind code under Settings → Telegram notifications and send /bind <code> to the bot.',
+      'Users generate a bind code under Settings → Profile in the Telegram notifications section, then send /bind followed by the bind code in a private chat with the bot.',
     step6:
       'Use “Send test message” to verify that an admin-bound chat receives it.',
     copyPath: 'Copy webhook path',
@@ -448,7 +450,7 @@ export const admin = {
     statusDeleted: 'Deleted',
     title: 'Mailboxes',
     description:
-      'View all mailboxes on this site. A disabled address stops receiving and the user cannot send or receive with it; deleting tombstones the address and starts a retention period.',
+      'View mailbox metadata and status across the site. Disabling stops both receiving and sending, but users can still view, export, and delete. Deleting hides the address immediately and starts its retention period. Admins cannot read message bodies here.',
     searchAria: 'Search mailboxes',
     searchPlaceholder: 'Search mailboxes or users',
     search: 'Search',
@@ -479,11 +481,11 @@ export const admin = {
     deleteAria: 'Delete mailbox {{address}}',
     deleteTitle: 'Delete mailbox',
     deleteConfirm:
-      'Delete “{{address}}”? The address immediately stops sending and receiving and is hidden from the user; messages are cleaned up with the deleted-mailbox retention period.',
+      'Delete {{address}}? The address stops sending and receiving immediately and is hidden from the user. Its mail is purged when the deleted-mailbox retention period ends, and the address cannot be re-registered during cooldown.',
     deleting: 'Deleting…',
     disableTitle: 'Disable mailbox',
     disableConfirm:
-      'Disable “{{address}}”? The mailbox immediately stops receiving; the user can still view, export, and delete it.',
+      'Disable {{address}}? It will immediately stop receiving and sending mail, while the user can still view existing messages, export MBOX, and delete the mailbox.',
     cancel: 'Cancel',
     processing: 'Processing…',
     unit: 'mailboxes',
@@ -492,7 +494,7 @@ export const admin = {
     pageTitle: 'Users · Admin',
     title: 'Users',
     description:
-      'Manage roles, ban status, and per-user quota overrides (leave blank to follow the user level, then fall back to code defaults).',
+      'Manage user roles, bans, levels, and per-user quota overrides. Blank overrides follow the user’s level, and unset level values fall back to system defaults. Changes in an expanded row take effect after clicking Save.',
     searchAria: 'Search users',
     searchPlaceholder: 'Search by email',
     search: 'Search',
@@ -538,7 +540,7 @@ export const admin = {
     pageTitle: 'System logs · Admin',
     title: 'System logs',
     description:
-      'View admin audit logs, inbound/outbound callback events, and diagnostics for undelivered mail.',
+      'Inspect administrator audit trails, webhook event outcomes, and inbound messages that could not be delivered to a mailbox.',
     tabAria: 'Log type',
     tabAudit: 'Audit',
     tabWebhook: 'Webhook',
@@ -614,7 +616,7 @@ export const admin = {
     webhookSectionSummary: 'Business summary',
     webhookSectionPayload: 'Sanitized diagnostic snapshot',
     webhookPayloadHint:
-      'Diagnostic snapshot is sanitized: bodies store character counts only and attachments store metadata only.',
+      'Diagnostic snapshots are redacted: bodies keep character counts only, and attachments keep only filename, type, and size. Message bodies are never shown.',
     webhookClose: 'Close',
     webhookFrom: 'From',
     webhookTo: 'To',
@@ -648,7 +650,8 @@ export const admin = {
     save: 'Save',
     saving: 'Saving…',
     title: 'Site info',
-    description: 'Shown on the sign-in page, page titles, and footer',
+    description:
+      'Configure site identity, public URL, and branding, plus the site-wide announcement, alias expiry, retention cleanup, and registration switches.',
     name: 'Site name',
     siteDescription: 'Site description',
     url: 'Site URL',
@@ -667,7 +670,7 @@ export const admin = {
     announcementPreview: 'Preview',
     validityTitle: 'Validity & cleanup',
     validityDesc:
-      'Quotas, prefix minimums, sending, and attachment permissions are now configured per user level; only site-level validity and cleanup policies remain here.',
+      'Mailbox counts, prefix lengths, and sending or attachment permissions are configured per User Level. This section only controls site-wide trial windows, grace periods, cooldowns, and retention periods.',
     ttlLabel: 'Alias trial period (minutes)',
     ttlHint:
       'Mail received during the trial keeps it permanently; otherwise it expires',
@@ -681,10 +684,10 @@ export const admin = {
       'How long to keep records of mail to missing or expired addresses, for diagnostics',
     deletedMailboxLabel: 'Deleted mailbox retention (days)',
     deletedMailboxHint:
-      'After retention, messages and deletion records are purged; the address cannot be re-registered until its cooldown ends',
+      'Messages and deletion records are permanently purged when retention ends. The address still cannot be registered by others until its cooldown ends.',
     timezone: 'Site timezone',
     timezoneHint:
-      'Standard timezone identifier (e.g. Asia/Shanghai) used for the daily send quota reset',
+      'An IANA time zone such as Asia/Shanghai. Determines midnight reset for daily send quotas and day boundaries in admin charts.',
     togglesTitle: 'Feature toggles',
     togglesDesc:
       'Control registration, security checks, and mailbox permissions',
@@ -692,7 +695,7 @@ export const admin = {
     registrationHint: 'Disabling pauses new self-service sign-ups',
     captchaLabel: 'Built-in anti-abuse check',
     captchaHint:
-      'Automatically enables anti-abuse checks for registration, password sign-in, password recovery, and verification resend; no third-party captcha needed',
+      'Automatically runs proof-of-work (PoW) checks on sign-up, password sign-in, password recovery, and verification resends. No third-party CAPTCHA required.',
     tempSendLabel: 'Allow alias mailboxes to send',
     tempSendHint:
       'When enabled, users can send from alias mailboxes (receive-only by default)',
@@ -702,7 +705,7 @@ export const admin = {
     pageTitle: 'Sign-in settings · Admin',
     title: 'Sign-in settings',
     description:
-      'Manage the sign-in and registration methods available to users (keep at least one). When adding or editing third-party sign-in, the panel shows the full callback URL to copy into the provider dashboard.',
+      'Manage sign-in and sign-up methods (keep at least one enabled). When adding or editing social login, copy the full callback URL shown in the dialog into the provider’s OAuth console.',
     saved: 'Sign-in settings saved',
     addMethod: 'Add sign-in method',
     loadFailed: 'Failed to load sign-in methods',
@@ -721,14 +724,14 @@ export const admin = {
     enable: 'Enable',
     deleteMethodTitle: 'Delete sign-in method',
     deleteMethodConfirm:
-      'Delete “{{name}}”? The user’s credential for this method is kept and sign-in works again if you re-add it.',
+      'Delete {{name}}? Existing user credentials for this method are kept and will work again if you add the same login method back.',
     delete: 'Delete',
     cancel: 'Cancel',
     deleting: 'Deleting…',
     processing: 'Processing…',
     disableMethodTitle: 'Disable sign-in method',
     disableMethodConfirm:
-      'Disable “{{name}}”? Users will no longer be able to sign in this way.',
+      'Disable {{name}}? Users can no longer sign in with this method. Their linked credentials are kept.',
     disable: 'Disable',
     verificationLabel: 'Enable email verification',
     verificationHintOn:
@@ -861,7 +864,7 @@ export const admin = {
     saveFailed: 'Save failed. Check your connection and try again.',
     editTitle: 'Edit level',
     newTitle: 'New level',
-    desc: 'Leave domains empty to allow all domains for that mailbox type',
+    desc: 'Leave a domain allowlist empty for no restriction. Creating a mailbox still requires that domain’s own creation switch for the type to be on.',
     name: 'Level name',
     namePlaceholder: 'e.g. Basic / Pro',
     sort: 'Order (higher is higher level)',
@@ -884,12 +887,12 @@ export const admin = {
     agentDomains: 'Available Agent domains (none selected = unlimited)',
     allowSend: 'Allow sending',
     allowSendHint:
-      'When off, this level cannot send mail; alias mailboxes are still limited by the site toggle',
+      'When off, this level cannot send any mail. Alias sending still requires the site-wide Allow alias sending switch.',
     allowSendAttach: 'Allow sending attachments',
     allowSendAttachHint: 'When off, compose cannot include attachments',
     allowReceiveAttach: 'Allow receiving attachments',
     allowReceiveAttachHint:
-      'When off, attachment metadata is not stored on receipt',
+      'When off, incoming mail stores only body content and skips attachment metadata.',
     upgradeHintLabel: 'Upgrade guidance text',
     upgradeHintPlaceholder:
       'Shown when quota runs out, e.g. contact an administrator to upgrade to Pro',
@@ -909,7 +912,7 @@ export const admin = {
     pageTitle: 'Upgrade codes · Admin',
     title: 'Upgrade codes',
     description:
-      'Users redeem a code to reach the specified level. Each user can redeem a code once, and only upgrades to a higher level.',
+      'Redeeming a code moves a user to its target level. Each user can redeem a given code once, only to a level above their current one, and within its active dates and total use limit.',
     newCode: 'New upgrade code',
     loadFailed: 'Failed to load upgrade codes',
     empty: 'No upgrade codes yet. Create one and send the code to users.',
@@ -919,7 +922,7 @@ export const admin = {
     deleted: 'Upgrade code deleted',
     deleteTitle: 'Delete upgrade code',
     deleteConfirm:
-      'Delete code “{{code}}”? It has been redeemed {{count}} times; redemption records are deleted too, but users who already upgraded keep their level.',
+      'Delete code {{code}}? It has been redeemed {{count}} times. Redemption records are deleted too, but users who already upgraded keep their level.',
     delete: 'Delete',
     cancel: 'Cancel',
     deleting: 'Deleting…',
@@ -982,7 +985,7 @@ export const admin = {
     filterMail: 'Mail',
     filterSecurity: 'Security',
     activityEmpty:
-      'No activity yet. Logging starts now; earlier actions are visible in sessions and mailboxes below.',
+      'No activity recorded yet. Logging accumulates from when it was enabled; check active sessions and mailboxes below for current state.',
     categoryEmpty: 'No records in this category',
     loadMore: 'Load more',
     loadingMore: 'Loading…',

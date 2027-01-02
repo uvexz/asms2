@@ -21,7 +21,7 @@ export const admin = {
   overview: {
     pageTitle: '管理概览 · 管理后台',
     heading: '管理概览',
-    description: '查看站点当前运营数据与待处理异常',
+    description: '查看站点运行数据、近 14 天收发趋势与待处理的回调异常。',
     users: '用户',
     mailboxes: '邮箱',
     mailboxesHint: '当前有效邮箱（不含已删除）',
@@ -37,13 +37,13 @@ export const admin = {
     trendsFailed: '趋势数据加载失败',
     guideTitle: '初始化指引',
     guide1:
-      '1. 在「发信服务」中添加 Resend / UnitPost / AhaSend 等邮件服务商的密钥，打通基础收发能力。',
+      '1. 在「发信服务」添加邮件服务商密钥（如 Resend、UnitPost、AhaSend），打通基础发信通道。',
     guide2:
-      '2. 在「域名管理」中添加用于收发的域名，按提示在 DNS 服务商处配置解析记录并完成验证。',
+      '2. 在「域名管理」添加收发域名，在 DNS 解析商处配置系统给出的记录并点击「验证」直至通过。',
     guide3:
-      '3. 在「发信服务」中创建收件 Webhook 端点，将生成的地址与签名密钥配置到服务商后台以接收来信。',
+      '3. 在「发信服务 → 收件 Webhook」新建端点，将回调地址与签名密钥配置到服务商控制台以接收来信。',
     guide4:
-      '4. 在「站点信息」中确认新用户注册与别名邮箱有效期，在「用户等级」中配置配额与能力。',
+      '4. 在「站点信息」确认开放注册与别名邮箱考察期，在「用户等级」配置配额与权限，并将一个等级设为注册默认。',
   },
   charts: {
     inbound: '收件',
@@ -63,9 +63,10 @@ export const admin = {
     testFailed: '测试失败',
     downloadTitle: '附件下载',
     downloadDesc:
-      '附件首次下载时从服务商拉取并转存到 S3 兼容存储，之后通过 5 分钟有效的签名链接下载。未开启时用户只能看到附件名。',
+      '开启后，收件附件在首次下载时从服务商拉取并转存到 S3 兼容存储，之后通过 5 分钟有效的签名链接下载。未开启时用户只能看到附件名与大小；发件附件因不保存内容无法下载。',
     enableDownload: '开启附件下载',
-    enableDesc: '保存时会先做一次写入、读取、删除测试，失败则不会开启',
+    enableDesc:
+      '保存配置时会先做一次写入、读取、删除测试；测试失败则不会开启附件下载。',
     s3Title: 'S3 配置',
     s3Desc: '支持 AWS S3、Cloudflare R2、MinIO、阿里云 OSS 等 S3 兼容服务',
     keyPrefix: '对象键前缀',
@@ -87,7 +88,7 @@ export const admin = {
     pageTitle: '域名管理 · 管理后台',
     title: '域名管理',
     description:
-      '添加并完成域名验证后，用户即可使用该域名创建邮箱并收发邮件。卡片默认折叠，拖拽左侧手柄可调整域名顺序，排序会同步到所有域名选择列表',
+      '添加域名并完成验证后，用户才能使用该域名创建邮箱和收发邮件。域名卡片默认折叠；拖拽手柄或按上下方向键可调整顺序，顺序会同步到所有域名选择列表。',
     addDomain: '添加域名',
     loadFailed: '域名列表加载失败',
     empty:
@@ -96,7 +97,7 @@ export const admin = {
     verifyStatus: '验证状态：{{status}}',
     deleteTitle: '删除域名',
     deleteConfirm:
-      '确定删除「{{hostname}}」吗？若该域名下仍存在邮箱记录（包括已删除但仍在保留期的邮箱），系统将阻止删除以防数据丢失。',
+      '确定删除「{{hostname}}」吗？若该域名下仍存在邮箱记录（包括已删除但仍在保留期内的邮箱），系统将阻止删除以防数据丢失。',
     delete: '删除',
     cancel: '取消',
     deleting: '删除中…',
@@ -129,7 +130,7 @@ export const admin = {
     provider: '服务商',
     selectProvider: '选择服务商',
     togglesHint:
-      '上述开关仅控制能否使用该域名创建新邮箱，不影响已有邮箱正常收发。保存后将获取所需 DNS 记录，请前往你的域名解析商处添加记录，再回到此处点击「验证」。',
+      '新建权限开关只控制能否用该域名创建新邮箱，不影响已有邮箱的收发。保存后请到域名解析商处添加 DNS 记录，再回到此处点击「验证」。',
     create: '创建',
     creating: '创建中…',
     errDomain: '请填写域名',
@@ -140,15 +141,15 @@ export const admin = {
     markVerified: '标记已验证',
     markingVerified: '标记中…',
     manualHint:
-      '该服务商不支持自动创建域名或返回 DNS 记录；保存后请在域名卡片里点「标记已验证」并开启「接收邮件」。',
+      '该服务商不支持自动创建域名或返回 DNS 记录。保存后请在域名卡片中点击「标记已验证」，并开启「接收邮件」。',
     manualProviderHint:
-      '该服务商不支持通过 API 验证域名：请先在服务商侧完成域名接入，再回来点「标记已验证」并开启「接收邮件」。',
+      '该服务商不支持通过 API 验证域名。请先在服务商侧完成域名接入与 DNS 配置，再回来点击「标记已验证」并开启「接收邮件」。',
   },
   providers: {
     pageTitle: '发信服务 · 管理后台',
     title: '发信服务',
     description:
-      '接入第三方邮件服务商以提供发信与收件能力。密钥加密保存，界面仅展示末四位用于核对',
+      '接入邮件服务商以提供发信、域名管理或收件能力。一个域名绑定一家服务商；密钥加密保存，界面只展示末四位用于核对。',
     addProvider: '添加服务商',
     listLoadFailed: '服务商列表加载失败',
     empty:
@@ -170,7 +171,7 @@ export const admin = {
     deleteProviderAria: '删除服务商 {{label}}',
     webhookTitle: '收件 Webhook',
     webhookDescription:
-      '配置收件回调以接收服务商代收的邮件。新建端点时会先预生成回调地址，先在服务商控制台创建 Webhook，再回来填写签名密钥保存',
+      '配置收件回调以接收服务商代收的邮件与投递状态。新建端点会预生成回调地址：先复制到服务商控制台创建 Webhook，再回来粘贴签名密钥并保存，两步都完成后才能正常收件。',
     newEndpoint: '新建端点',
     webhookLoadFailed: 'Webhook 列表加载失败',
     webhookEmpty:
@@ -183,7 +184,8 @@ export const admin = {
     copyUrlSuccess: 'Webhook URL 已复制',
     deleteWebhookAria: '删除 Webhook {{label}}',
     deleteProviderTitle: '删除服务商',
-    deleteProviderConfirm: '确定删除「{{label}}」吗？仍有域名绑定时会被拒绝。',
+    deleteProviderConfirm:
+      '确定删除「{{label}}」吗？关联的 Webhook 端点配置会一并删除；若仍有域名绑定该服务商，系统将拒绝删除。',
     deleteWebhookTitle: '删除 Webhook 端点',
     deleteWebhookConfirm:
       '确定删除「{{label}}」吗？删除后该地址立即停止接收事件。',
@@ -232,7 +234,7 @@ export const admin = {
     createFailedNetwork: '创建失败，请检查网络后重试',
     newWebhookTitle: '新建 Webhook 端点',
     newWebhookDesc:
-      '打开窗口时会预生成专属回调地址；先复制到服务商控制台创建 Webhook，再把拿到的签名密钥填回这里保存。关闭窗口后未保存的地址不会保留',
+      '打开窗口时会预生成专属回调地址。请先复制到服务商控制台创建 Webhook，再把拿到的签名密钥粘贴回这里保存。未保存就关闭窗口时，预生成的地址不会保留，下次打开会重新生成。',
     newWebhookDescCloudflare:
       'Cloudflare 端点用于 Worker 推送：保存后到「生成 Worker 代码」复制代码部署；这里填写的签名密钥要同步配置到 Worker 的 ASMS_WEBHOOK_SECRET',
     provider: '服务商',
@@ -246,7 +248,7 @@ export const admin = {
     retry: '重试',
     signingSecret: '签名密钥',
     eventsHint:
-      '建议在服务商控制台仅勾选邮件接收与投递状态事件，以减少无效请求干扰。',
+      '建议在服务商控制台只勾选邮件接收与投递状态相关事件，减少无效请求。',
     creating2: '创建中…',
     close: '关闭',
     guideButton: '配置文档',
@@ -296,7 +298,7 @@ export const admin = {
       '填至少 8 位的随机字符串。点「同步配置到 VPS」时会自动推送给 Agent，无需在 VPS 上手动配置该密钥。',
     cloudflareTitle: '{{provider}} · Worker 代码',
     cloudflareDesc:
-      'Cloudflare Email Routing 现阶段仅支持收件。把下面的 Worker 代码部署到 Cloudflare，并让域名来信转到这个 Worker，即可把邮件推送到本站。',
+      'Cloudflare Email Routing 现阶段仅支持收件。把生成的 Worker 代码部署到 Cloudflare，并让域名来信转给这个 Worker，即可把邮件推送到本站。',
     cloudflareNoEndpoint:
       '该服务商还没有收件 Webhook 端点。先创建一个端点并填写签名密钥，随后即可生成 Worker 代码。',
     cloudflareEndpointLabel: '端点名称',
@@ -372,7 +374,7 @@ export const admin = {
     testSent: '已发送 {{count}} 条测试消息',
     botTitle: 'Telegram 机器人',
     botDesc:
-      '配置 Telegram 机器人以启用邮件推送与快捷管理；保存凭据后，请点击下方「注册 / 更新」完成回调绑定',
+      '配置 Telegram 机器人以启用邮件推送与快捷管理。保存凭据并开启「启用 Telegram 机器人」开关后，请点击下方 Webhook 卡片的「注册 / 更新」完成回调绑定。',
     saveConfig: '保存配置',
     saving: '保存中…',
     enableBot: '启用 Telegram 机器人',
@@ -384,7 +386,7 @@ export const admin = {
     lastError: '最近错误',
     webhookTitle: 'Webhook',
     webhookDesc:
-      '用于接收机器人消息交互；若更换站点域名或重置签名密钥，请务必重新点击「注册 / 更新」',
+      '用于接收机器人消息与按钮交互。若更换了站点域名或重置了签名密钥，请务必重新点击「注册 / 更新」。',
     register: '注册 / 更新',
     registering: '注册中…',
     sendTest: '发送测试消息',
@@ -405,12 +407,13 @@ export const admin = {
     stepsDesc:
       '按以下步骤即可完成机器人配置并启用通知（进阶排障可参阅项目 docs/telegram.md）',
     step1: '在 Telegram 找 @BotFather，发送 /newbot 获取 Bot Token。',
-    step2: '把 Token 填到上面并保存，打开「启用」开关。',
+    step2:
+      '把 Token 填到上方，打开「启用 Telegram 机器人」开关，然后点击「保存配置」。',
     step3:
       '确认「站点信息」中的站点地址为可公网访问的 HTTPS 网址（Telegram 不支持 HTTP）。',
     step4: '点「注册 / 更新」，看到已注册地址即成功。',
     step5:
-      '用户到「个人设置 → Telegram 通知」生成绑定码，在机器人里发送 /bind 绑定码 完成绑定。',
+      '用户到「个人设置 → 个人资料」页的「Telegram 通知」区块生成绑定码，在机器人私聊里发送 /bind 绑定码 完成绑定。',
     step6: '用「发送测试消息」验证管理员自己已绑定的会话能收到。',
     copyPath: '复制 Webhook 路径',
     resetTitle: '重置 Webhook Secret',
@@ -428,7 +431,7 @@ export const admin = {
     statusDeleted: '已删除',
     title: '邮箱管理',
     description:
-      '查看本站所有邮箱。停用后该地址不再收信，用户侧不能继续使用收发；删除会墓碑化地址并进入保留期。',
+      '查看全站邮箱的元数据与状态。停用后该地址停止收信也不能发信，但用户仍可查看、导出和删除；删除会立即隐藏地址并进入保留期。管理员无法在此查看邮件正文。',
     searchAria: '搜索邮箱',
     searchPlaceholder: '搜索邮箱或用户',
     search: '搜索',
@@ -459,11 +462,11 @@ export const admin = {
     deleteAria: '删除邮箱 {{address}}',
     deleteTitle: '删除邮箱',
     deleteConfirm:
-      '确定删除「{{address}}」吗？删除后该地址立即停止收发，用户侧也会隐藏；邮件会随已删除邮箱的保留期一并清理。',
+      '确定删除「{{address}}」吗？删除后该地址会立即停止收发并在用户侧隐藏；邮件随「已删除邮箱保留期」到期一并清理，地址冷却期内不能被重新注册。',
     deleting: '删除中…',
     disableTitle: '停用邮箱',
     disableConfirm:
-      '确定停用「{{address}}」吗？停用后该邮箱立即停止收信；用户仍可查看、导出并删除该邮箱。',
+      '确定停用「{{address}}」吗？停用后该邮箱立即停止收信，也不能作为发件邮箱发信；用户仍可查看历史邮件、导出 MBOX 和删除该邮箱。',
     cancel: '取消',
     processing: '处理中…',
     unit: '个邮箱',
@@ -472,7 +475,7 @@ export const admin = {
     pageTitle: '用户管理 · 管理后台',
     title: '用户管理',
     description:
-      '管理用户角色、封禁状态与个人覆盖配额（留空即沿用用户等级，再回落到代码默认值）',
+      '管理用户角色、封禁状态、用户等级与个人配额覆盖。覆盖配额留空时沿用等级配置，等级未设值时回落到系统默认配额。展开修改后需点击「保存」生效。',
     searchAria: '搜索用户',
     searchPlaceholder: '按邮箱搜索',
     search: '搜索',
@@ -517,7 +520,7 @@ export const admin = {
     pageTitle: '系统日志 · 管理后台',
     title: '系统日志',
     description:
-      '查看管理员操作审计、收发回调事件记录，以及未能投递成功的来信排查日志',
+      '查看管理员操作审计、服务商回调事件的处理结果，以及未能投递到邮箱的来信排查记录。',
     tabAria: '日志类型',
     tabAudit: '审计',
     tabWebhook: 'Webhook',
@@ -589,7 +592,7 @@ export const admin = {
     webhookSectionSummary: '业务摘要',
     webhookSectionPayload: '脱敏诊断快照',
     webhookPayloadHint:
-      '诊断快照已脱敏：正文仅保留字符长度，附件仅保留文件名、类型与大小。',
+      '诊断快照已脱敏：正文仅保留字符长度，附件仅保留文件名、类型与大小，不展示邮件正文原文。',
     webhookClose: '关闭',
     webhookFrom: '发件人',
     webhookTo: '收件人',
@@ -622,7 +625,8 @@ export const admin = {
     save: '保存',
     saving: '保存中…',
     title: '站点信息',
-    description: '展示在登录页、页面标题与页脚',
+    description:
+      '配置站点名称、对外地址与品牌信息，以及全站公告、别名邮箱有效期、数据清理策略和注册功能开关。',
     name: '站点名称',
     siteDescription: '站点描述',
     url: '站点地址',
@@ -641,7 +645,7 @@ export const admin = {
     announcementPreview: '预览',
     validityTitle: '有效期与清理',
     validityDesc:
-      '配额、前缀最短长度、发件与附件权限已全部改为按用户等级配置；这里只保留站点级有效期与清理策略',
+      '邮箱数量、前缀长度、发件与附件权限均在「用户等级」中配置。此处仅设置站点级的考察期、宽限期、冷却时间与数据保留期限。',
     ttlLabel: '别名邮箱考察期（分钟）',
     ttlHint: '考察期内收到邮件即永久保留，否则失效',
     graceLabel: '失效后保留（分钟）',
@@ -653,17 +657,17 @@ export const admin = {
     orphanHint: '收件地址不存在或已失效时，来信记录的保留天数，用于异常排查',
     deletedMailboxLabel: '已删除邮箱保留（天）',
     deletedMailboxHint:
-      '保留期满后将彻底清除邮件及删除记录；地址冷却期未结束前仍不可被他人重新注册',
+      '保留期满后将彻底清除邮件与删除记录；若地址冷却期尚未结束，仍不能被他人重新注册。',
     timezone: '站点时区',
     timezoneHint:
-      '标准时区标识（如 Asia/Shanghai），用于确定每日发件额度的零点重置时间',
+      '填写标准 IANA 时区标识（如 Asia/Shanghai），用于确定每日发件额度的零点重置时间与后台统计分日。',
     togglesTitle: '功能权限开关',
     togglesDesc: '控制站点的注册开放状态、安全校验与邮箱使用权限',
     registrationLabel: '开放注册',
     registrationHint: '关闭后将暂停新用户自助注册',
     captchaLabel: '内置防刷校验',
     captchaHint:
-      '在注册、密码登录、找回密码及重发验证邮件时自动启用防刷验证，无需第三方验证码服务',
+      '在注册、密码登录、找回密码及重发验证邮件时自动执行工作量证明（PoW）校验，不依赖第三方验证码服务。',
     tempSendLabel: '允许别名邮箱发信',
     tempSendHint: '开启后允许用户使用别名邮箱对外发信（默认仅支持接收邮件）',
     domainChoice: '允许用户选择域名',
@@ -672,7 +676,7 @@ export const admin = {
     pageTitle: '登录设置 · 管理后台',
     title: '登录设置',
     description:
-      '管理用户可用的登录与注册方式（至少保留一种）。添加或编辑第三方登录时，面板会显示完整回调地址，可直接复制到服务商控制台',
+      '管理用户可用的登录与注册方式（至少保留一种启用方式）。添加或编辑第三方登录时，弹窗会显示完整回调地址，可复制到对应平台的 OAuth 控制台。',
     saved: '白名单配置已保存',
     addMethod: '添加登录方式',
     loadFailed: '登录方式加载失败',
@@ -690,14 +694,14 @@ export const admin = {
     enable: '启用',
     deleteMethodTitle: '删除登录方式',
     deleteMethodConfirm:
-      '确定删除「{{name}}」吗？该方式的用户凭证会保留，重新添加后可继续登录。',
+      '确定删除「{{name}}」吗？已保存的用户凭证会保留，之后重新添加同类型登录方式时可继续使用。',
     delete: '删除',
     cancel: '取消',
     deleting: '删除中…',
     processing: '处理中…',
     disableMethodTitle: '停用登录方式',
     disableMethodConfirm:
-      '确定停用「{{name}}」吗？停用后用户不能再通过该方式登录。',
+      '确定停用「{{name}}」吗？停用后用户不能再通过该方式登录，已绑定的用户凭证会保留。',
     disable: '停用',
     verificationLabel: '开启邮箱验证',
     verificationHintOn:
@@ -823,7 +827,7 @@ export const admin = {
     saveFailed: '保存失败，请检查网络后重试',
     editTitle: '编辑等级',
     newTitle: '新建等级',
-    desc: '留空域名 = 不限制该类型邮箱的可用域名',
+    desc: '域名白名单不选择任何域名时表示不限（实际创建仍需域名自身开启对应类型的新建开关）。',
     name: '等级名称',
     namePlaceholder: '如：基础版 / 专业版',
     sort: '排序（越大等级越高）',
@@ -844,11 +848,12 @@ export const admin = {
     aliasDomains: '别名邮箱可用域名（不选 = 不限）',
     agentDomains: 'Agent 邮箱可用域名（不选 = 不限）',
     allowSend: '允许发信',
-    allowSendHint: '关闭后该等级不能发送邮件；别名邮箱仍受站点开关限制',
+    allowSendHint:
+      '关闭后该等级不能发送任何邮件；别名邮箱发信仍需站点开启「允许别名邮箱发信」。',
     allowSendAttach: '支持发送附件',
     allowSendAttachHint: '关闭后写信不能携带附件',
     allowReceiveAttach: '支持接收附件',
-    allowReceiveAttachHint: '关闭后收件不落库附件元数据',
+    allowReceiveAttachHint: '关闭后收件不记录附件元数据，仅保存正文内容。',
     upgradeHintLabel: '升级引导文案',
     upgradeHintPlaceholder: '额度用尽时展示，如：联系管理员升级到专业版',
     autoUpgrade: '自动升级',
@@ -867,7 +872,7 @@ export const admin = {
     pageTitle: '升级码 · 管理后台',
     title: '升级码',
     description:
-      '用户填入升级码后升到指定等级；同一用户对同一升级码只能兑换一次，且只会升到比当前更高的等级',
+      '用户兑换升级码后会升到指定等级。同一用户对同一个码只能兑换一次，且只能升到比当前更高的等级；兑换受生效时间与使用次数限制。',
     newCode: '新建升级码',
     loadFailed: '升级码列表加载失败',
     empty: '还没有升级码。新建一个并把码发给用户即可。',
@@ -877,7 +882,7 @@ export const admin = {
     deleted: '升级码已删除',
     deleteTitle: '删除升级码',
     deleteConfirm:
-      '确定删除升级码「{{code}}」吗？已兑换 {{count}} 次，兑换记录会一并删除，已升级的用户等级不变。',
+      '确定删除升级码「{{code}}」吗？该码已兑换 {{count}} 次，兑换记录会一并删除；已升级用户的等级保持不变。',
     delete: '删除',
     cancel: '取消',
     deleting: '删除中…',
@@ -938,7 +943,7 @@ export const admin = {
     filterMail: '收发',
     filterSecurity: '安全',
     activityEmpty:
-      '暂无活动记录。日志从现在开始记录，更早的行为可查看下方会话与邮箱。',
+      '暂无活动记录。日志从功能启用后开始累计，更早的状态可参考下方会话与邮箱列表。',
     categoryEmpty: '该分类下暂无记录',
     loadMore: '加载更多',
     loadingMore: '加载中…',
